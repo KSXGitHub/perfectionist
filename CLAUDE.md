@@ -687,10 +687,11 @@ Do not add a crate for a suggestion that is not `MachineApplicable`:
 `cargo fix` skips it, so no round would rewrite anything. An
 [applicability fixture](#applicability-fixtures) pins it instead.
 
-Give the crate the code shape the rule reports on, a
-`#[cfg(test)] mod tests` asserting what that code does at runtime, and
-a `report()` function the fixture's `cli` package prints. Put it in
-whichever fixture already declares the dependencies it needs.
+Give the crate the code shape the rule reports on, and a
+`#[cfg(test)] mod tests` asserting what that code does at runtime.
+Have the fixture print something derived from the shape, so the stored
+output covers it too. Put the crate in whichever fixture already
+declares the dependencies it needs.
 
 Record with [`just bless`](#re-recording-a-fixture) and read the diff.
 That diff is the only check on the rewrites: if a rule never fired,
