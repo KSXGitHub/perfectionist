@@ -1,0 +1,11 @@
+--- a/utf8_conversion_for_literal_comparison_conversions.rs
++++ b/utf8_conversion_for_literal_comparison_conversions.rs
+@@ -30,7 +30,7 @@ fn an_expect_between_rewritten(path: &Path) -> bool {
+ // Bad: a lossy conversion, which the rule reads beside the ones that
+ // report ill-formed input instead of replacing it.
+ fn a_lossy_conversion(path: &Path) -> bool {
+-    path.to_string_lossy() == "main.rs"
++    path.as_os_str() == "main.rs"
+ }
+ 
+ // Good: `a_lossy_conversion` as the rule asks for it. The replacement

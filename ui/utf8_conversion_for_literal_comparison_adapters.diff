@@ -1,0 +1,62 @@
+--- a/utf8_conversion_for_literal_comparison_adapters.rs
++++ b/utf8_conversion_for_literal_comparison_adapters.rs
+@@ -17,7 +17,7 @@ use std::str;
+ // Bad: the conversion reached through an `Option` adapter. The
+ // comparison already carries the `Some` the adapter answers with.
+ fn through_an_option_adapter(path: &Path) -> bool {
+-    path.file_name().and_then(|name| name.to_str()) == Some("main.rs")
++    path.file_name().map(|value| value.as_encoded_bytes()) == Some(b"main.rs")
+ }
+ 
+ // Good: `through_an_option_adapter` as the rule asks for it, keeping
+@@ -34,7 +34,7 @@ fn through_an_option_adapter_rewritten(path: &Path) -> bool {
+ // a slice: the comparand is typed before the operand it meets, so
+ // nothing has named the type the array would reach for.
+ fn an_adapter_with_the_literal_on_the_left(path: &Path) -> bool {
+-    Some("main.rs") == path.file_name().and_then(|name| name.to_str())
++    Some(b"main.rs".as_slice()) == path.file_name().map(|value| value.as_encoded_bytes())
+ }
+ 
+ // Good: `an_adapter_with_the_literal_on_the_left` as the rule asks for
+@@ -47,8 +47,8 @@ fn an_adapter_with_the_literal_on_the_left_rewritten(path: &Path) -> bool {
+ // an equality.
+ fn through_an_option_adapter_in_a_match(path: &Path) -> bool {
+     matches!(
+-        path.file_name().and_then(|name| name.to_str()),
+-        Some("lib.rs" | "main.rs"),
++        path.file_name().map(|value| value.as_encoded_bytes()),
++        Some(b"lib.rs" | b"main.rs"),
+     )
+ }
+ 
+@@ -65,8 +65,8 @@ fn through_an_option_adapter_in_a_match_rewritten(path: &Path) -> bool {
+ // adapter's `Option` survives the rewrite, so that arm survives it
+ // too.
+ fn an_adapter_keeps_the_failure_arm(path: &Path) -> u8 {
+-    match path.file_name().and_then(|name| name.to_str()) {
+-        Some("main.rs") => 1,
++    match path.file_name().map(|value| value.as_encoded_bytes()) {
++        Some(b"main.rs") => 1,
+         Some(_) | None => 0,
+     }
+ }
+@@ -84,8 +84,8 @@ fn an_adapter_keeps_the_failure_arm_rewritten(path: &Path) -> u8 {
+ // its own, so the pattern names two `Some`s.
+ fn through_a_map_adapter(path: &Path) -> bool {
+     matches!(
+-        path.file_name().map(|name| name.to_str()),
+-        Some(Some("main.rs")),
++        path.file_name().map(|value| value.as_encoded_bytes()),
++        Some(b"main.rs"),
+     )
+ }
+ 
+@@ -101,7 +101,7 @@ fn through_a_map_adapter_rewritten(path: &Path) -> bool {
+ // Bad: an adapter over a byte slice, which holds the bytes the
+ // comparison wants, so the rewrite drops the closure outright.
+ fn through_an_adapter_over_bytes(chunk: Option<&[u8]>) -> bool {
+-    matches!(chunk.map(|bytes| str::from_utf8(bytes)), Some(Ok("yes")))
++    matches!(chunk, Some(b"yes"))
+ }
+ 
+ // Good: `through_an_adapter_over_bytes` as the rule asks for it, the

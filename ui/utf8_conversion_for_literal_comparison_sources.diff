@@ -1,0 +1,74 @@
+--- a/utf8_conversion_for_literal_comparison_sources.rs
++++ b/utf8_conversion_for_literal_comparison_sources.rs
+@@ -16,10 +16,10 @@ use std::str;
+ 
+ // Bad: an equality over an OS string, which can keep its literal.
+ fn equality_over_os_strings(value: &OsStr, owned: OsString) {
+-    if value.to_str() == Some("true") {}
+-    if value.to_str() != Some("true") {}
++    if value == "true" {}
++    if value != "true" {}
+     // The literal may sit on either side.
+-    if Some("true") == value.to_str() {}
++    if "true" == value {}
+     if owned.into_string().unwrap() == "true" {}
+ }
+ 
+@@ -35,8 +35,8 @@ fn equality_over_os_strings_rewritten(value: &OsStr, owned: OsString) {
+ // Bad: an equality over a path, which reaches its `OsStr` through
+ // `as_os_str`.
+ fn equality_over_paths(path: &Path, owned: PathBuf) {
+-    if path.to_str() == Some("main.rs") {}
+-    if owned.to_str() == Some("main.rs") {}
++    if path.as_os_str() == "main.rs" {}
++    if owned.as_os_str() == "main.rs" {}
+ }
+ 
+ // Good: `equality_over_paths` as the rule asks for it. Comparing the
+@@ -50,8 +50,8 @@ fn equality_over_paths_rewritten(path: &Path, owned: PathBuf) {
+ // Bad: an equality over a byte buffer, which is already its own native
+ // form.
+ fn equality_over_bytes(bytes: &[u8], owned: Vec<u8>, boxed: Box<[u8]>) {
+-    if str::from_utf8(bytes) == Ok("yes") {}
+-    if String::from_utf8_lossy(bytes) == "yes" {}
++    if bytes == b"yes" {}
++    if bytes == b"yes" {}
+     if String::from_utf8(owned).unwrap() == "yes" {}
+     if str::from_utf8(&boxed).unwrap() == "yes" {}
+ }
+@@ -68,7 +68,7 @@ fn equality_over_bytes_rewritten(bytes: &[u8], owned: Vec<u8>, boxed: Box<[u8]>)
+ // Bad: an equality over a fixed-size buffer, which meets a
+ // byte-string literal only at its own length.
+ fn equality_over_a_fixed_buffer(buffer: [u8; 3]) -> bool {
+-    str::from_utf8(&buffer) == Ok("yes")
++    &buffer[..] == b"yes"
+ }
+ 
+ // Good: `equality_over_a_fixed_buffer` as the rule asks for it, sliced
+@@ -80,7 +80,7 @@ fn equality_over_a_fixed_buffer_rewritten(buffer: [u8; 3]) -> bool {
+ // Bad: an equality over a C string, whose byte view drops the
+ // terminator the literal never names.
+ fn equality_over_c_strings(value: &CStr, owned: CString) {
+-    if value.to_str() == Ok("yes") {}
++    if value.to_bytes() == b"yes" {}
+     if owned.to_str().unwrap() == "yes" {}
+ }
+ 
+@@ -95,7 +95,7 @@ fn equality_over_c_strings_rewritten(value: &CStr, owned: CString) {
+ // Bad: a dereferenced source, whose brackets the rewrite has to keep,
+ // a method appended to `*path` binding tighter than the `*` does.
+ fn a_dereferenced_source(path: &&Path) -> bool {
+-    (*path).to_str() == Some("main.rs")
++    (*path).as_os_str() == "main.rs"
+ }
+ 
+ // Good: `a_dereferenced_source` as the rule asks for it, the brackets
+@@ -107,7 +107,7 @@ fn a_dereferenced_source_rewritten(path: &&Path) -> bool {
+ // Bad: a closure parameter, carrying a second layer of reference that
+ // the comparison does not reach through.
+ fn through_a_second_reference(names: &[&OsStr]) -> bool {
+-    names.iter().any(|name| name.to_str() == Some("main.rs"))
++    names.iter().any(|name| *name == "main.rs")
+ }
+ 
+ // Good: `through_a_second_reference` as the rule asks for it, with the
