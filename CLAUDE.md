@@ -683,8 +683,8 @@ another rule rewrites the code it produces, or rustfmt reformats that
 code into something a rule reports on. Otherwise cover the rewrite
 with a `.fixed` file beside the rule's UI fixture.
 
-Do not add a shape for a suggestion that is not `MachineApplicable`:
-`cargo fix` skips it, so no round would rewrite anything. An
+Do not add a shape for a suggestion that is not `MachineApplicable`,
+because `cargo fix` skips it and no round would rewrite anything. An
 [applicability fixture](#applicability-fixtures) pins it instead.
 
 A shape is a module of the fixture's `shapes` crate. Give it the code
@@ -695,17 +695,18 @@ whichever fixture already declares the dependencies it needs.
 
 Give a shape its own crate only when the rule reads the project's
 layout rather than one item, when it needs a dependency the other
-modules do not, or when it needs a proc macro. Every linter and every
-fixer costs a fixed amount per crate.
+modules do not, or when it needs a proc macro, because every linter
+and every fixer costs a fixed amount per crate.
 
-Record with [`just bless`](#re-recording-a-fixture) and read the diff.
-That diff is the only check on the rewrites: if a rule never fired,
-its lines are missing from the recording and no test says so.
+Record the expectations with [`just bless`](#re-recording-a-fixture),
+then read the diff it leaves, because a blessing run records whatever
+the rules did: if a rule never fired on the new shape, its lines are
+absent and nothing fails.
 
-Only the rule under test may fire on a shape. A fixture is linted
-like any other crate here, doc comments included, and must report
-nothing by the last round. Store it formatted, since each round ends
-with rustfmt.
+Only the rule under test may fire on a shape, because a fixture is
+linted like any other crate here, doc comments included, and must
+report nothing by the last round. Store it formatted, because each
+round ends with rustfmt.
 
 ## Generated documentation site (`tools/gen-docs/`)
 
