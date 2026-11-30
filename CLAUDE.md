@@ -675,32 +675,35 @@ and a stored one the fixture has outgrown.
 
 ## Fixtures for the autofixes
 
-The fixtures under `tests/fixtures/autofix/` are whole cargo projects
-that [`utils/src/autofix.rs`](utils/src/autofix.rs) drives through
-the autofixes; its module docs carry the model.
+Each directory under `tests/fixtures/autofix/` holds one cargo project
+and the output expected from driving it through the autofixes.
+[`utils/src/autofix.rs`](utils/src/autofix.rs) drives them; its module
+documentation defines the terms.
 
-A crate belongs in one of those projects only if it needs a *round*:
-a rewrite that another rule's rewrite feeds, or that the formatter
-leaves more work after. A rewrite one pass applies and nothing reacts
-to needs no project driven through rounds. One that needs a round is
-named after the rule, sits in the fixture whose dependency list it
-needs, and holds the shape, a `#[cfg(test)] mod tests` asserting what
-the shape *does*, and a line in what the fixture's `main` prints. A
-rewrite the rule marks below `MachineApplicable` does not belong in a
-fixture project at all. The fixer applies every `MachineApplicable`
-suggestion and skips every other, so a round over such a shape would
-pin rustfix's behaviour rather than any decision of this plugin's; the
-decision the plugin makes is which applicability to attach, and an
-[applicability fixture](#applicability-fixtures) pins that.
+Add a crate only when the rewrite interacts with something else:
+another rule rewrites the code it produces, or rustfmt reformats that
+code into something a rule reports on. Otherwise cover the rewrite
+with a `.fixed` file beside the rule's UI fixture.
 
-Re-record with [`just bless`](#re-recording-a-fixture) and read the
-diff of the expectations: that diff is the review, since a shape the
-rule never reached leaves it short rather than failing.
+Do not add a crate for a suggestion that is not `MachineApplicable`.
+`cargo fix` applies those and skips all others. That is `cargo fix`'s
+behaviour, not this plugin's; the plugin only picks each suggestion's
+applicability, which an
+[applicability fixture](#applicability-fixtures) pins.
 
-A fixture project is linted like any other crate, doc comments
-included, so all of it has to settle: keep it dull, or a second rule
-lands in the diff instead of the rewrite. Store the tree formatted
-unless the rule needs otherwise, since the round ends with rustfmt.
+Give the crate the code shape the rule reports on, a
+`#[cfg(test)] mod tests` asserting what that code does at runtime, and
+a `report()` function the fixture's `cli` package prints. Put it in
+whichever fixture already declares the dependencies it needs.
+
+Record with [`just bless`](#re-recording-a-fixture) and read the diff.
+That diff is the only check on the rewrites: if a rule never fired,
+its lines are missing from the recording and no test says so.
+
+Only the rule under test may fire on the crate. A fixture is linted
+like any other crate here, doc comments included, and must report
+nothing by the last round. Store it formatted, since each round ends
+with rustfmt.
 
 ## Generated documentation site (`tools/gen-docs/`)
 
