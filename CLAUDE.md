@@ -677,19 +677,15 @@ and a stored one the fixture has outgrown.
 
 Each directory under `tests/fixtures/autofix/` holds one cargo project
 and the output expected from driving it through the autofixes.
-[`utils/src/autofix.rs`](utils/src/autofix.rs) drives them; its module
-documentation defines the terms.
 
 Add a crate only when the rewrite interacts with something else:
 another rule rewrites the code it produces, or rustfmt reformats that
 code into something a rule reports on. Otherwise cover the rewrite
 with a `.fixed` file beside the rule's UI fixture.
 
-Do not add a crate for a suggestion that is not `MachineApplicable`.
-`cargo fix` applies those and skips all others. That is `cargo fix`'s
-behaviour, not this plugin's; the plugin only picks each suggestion's
-applicability, which an
-[applicability fixture](#applicability-fixtures) pins.
+Do not add a crate for a suggestion that is not `MachineApplicable`:
+`cargo fix` skips it, so no round would rewrite anything. An
+[applicability fixture](#applicability-fixtures) pins it instead.
 
 Give the crate the code shape the rule reports on, a
 `#[cfg(test)] mod tests` asserting what that code does at runtime, and
