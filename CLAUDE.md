@@ -688,10 +688,10 @@ Do not add a shape for a suggestion that is not `MachineApplicable`:
 [applicability fixture](#applicability-fixtures) pins it instead.
 
 A shape is a module of the fixture's `shapes` crate. Give it the code
-the rule reports on, a `#[cfg(test)] mod tests` asserting what that
-code does at runtime, and a `report()` function the fixture's `cli`
-package prints. Put it in whichever fixture already declares the
-dependencies it needs.
+the rule reports on, and a `#[cfg(test)] mod tests` asserting what
+that code does at runtime. Have the fixture print something derived
+from the shape, so the stored output covers it too. Put it in
+whichever fixture already declares the dependencies it needs.
 
 Give a shape its own crate only when the rule reads the project's
 layout rather than one item, when it needs a dependency the other
