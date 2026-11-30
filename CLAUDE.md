@@ -683,8 +683,8 @@ another rule rewrites the code it produces, or rustfmt reformats that
 code into something a rule reports on. Otherwise cover the rewrite
 with a `.fixed` file beside the rule's UI fixture.
 
-Do not add a crate for a suggestion that is not `MachineApplicable`:
-`cargo fix` skips it, so no round would rewrite anything. An
+Do not add a crate for a suggestion that is not `MachineApplicable`,
+because `cargo fix` skips it and no round would rewrite anything. An
 [applicability fixture](#applicability-fixtures) pins it instead.
 
 Give the crate the code shape the rule reports on, and a
@@ -693,14 +693,15 @@ Have the fixture print something derived from the shape, so the stored
 output covers it too. Put the crate in whichever fixture already
 declares the dependencies it needs.
 
-Record with [`just bless`](#re-recording-a-fixture) and read the diff.
-That diff is the only check on the rewrites: if a rule never fired,
-its lines are missing from the recording and no test says so.
+Record the expectations with [`just bless`](#re-recording-a-fixture),
+then read the diff it leaves, because a blessing run records whatever
+the rules did: if a rule never fired on the new shape, its lines are
+absent and nothing fails.
 
-Only the rule under test may fire on the crate. A fixture is linted
-like any other crate here, doc comments included, and must report
-nothing by the last round. Store it formatted, since each round ends
-with rustfmt.
+Only the rule under test may fire on the crate, because a fixture is
+linted like any other crate here, doc comments included, and must
+report nothing by the last round. Store it formatted, because each
+round ends with rustfmt.
 
 ## Generated documentation site (`tools/gen-docs/`)
 
