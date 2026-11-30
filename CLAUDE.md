@@ -653,8 +653,8 @@ performs the normalisation and explains how.
 
 ## Re-recording a fixture
 
-`just bless` updates the `.stderr` and `.diff` fixtures. Read the
-diff it leaves.
+`just bless` updates the `.stderr` and `.diff` fixtures and the
+autofix expectations. Read the diff it leaves.
 
 ## Applicability fixtures
 
@@ -672,6 +672,35 @@ produces.
 [`just bless`](#re-recording-a-fixture) records a `.diff` from what
 rustfix produced, including the first one for a fixture that has none
 and a stored one the fixture has outgrown.
+
+## Fixtures for the autofixes
+
+Each directory under `tests/fixtures/autofix/` holds one cargo project
+and the output expected from driving it through the autofixes.
+
+Add a crate only when the rewrite interacts with something else:
+another rule rewrites the code it produces, or rustfmt reformats that
+code into something a rule reports on. Otherwise cover the rewrite
+with a `.fixed` file beside the rule's UI fixture.
+
+Do not add a crate for a suggestion that is not `MachineApplicable`,
+because `cargo fix` skips it and no round would rewrite anything. An
+[applicability fixture](#applicability-fixtures) pins it instead.
+
+Give the crate the code shape the rule reports on, and a
+`#[cfg(test)] mod tests` asserting what that code does at runtime.
+Have the fixture print something derived from the shape, so the stored
+output covers it too. Put the crate in whichever fixture already
+declares the dependencies it needs.
+
+Record the expectations with [`just bless`](#re-recording-a-fixture),
+then read the diff it leaves, because a blessing run records whatever
+the rules did: if a rule never fired on the new shape, its lines are
+absent and nothing fails.
+
+Only the rule under test may fire on the crate, because a fixture is
+linted like any other crate here and must report nothing by the last
+round. Store it formatted, because each round ends with rustfmt.
 
 ## Generated documentation site (`tools/gen-docs/`)
 
