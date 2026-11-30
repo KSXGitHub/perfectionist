@@ -699,9 +699,8 @@ the rules did: if a rule never fired on the new shape, its lines are
 absent and nothing fails.
 
 Only the rule under test may fire on the crate, because a fixture is
-linted like any other crate here, doc comments included, and must
-report nothing by the last round. Store it formatted, because each
-round ends with rustfmt.
+linted like any other crate here and must report nothing by the last
+round. Store it formatted, because each round ends with rustfmt.
 
 ## Generated documentation site (`tools/gen-docs/`)
 
