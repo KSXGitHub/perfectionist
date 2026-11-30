@@ -6,7 +6,6 @@ use super::unified;
 use crate::autofix::snapshot::Snapshot;
 use text_block_macros::text_block_fnl;
 
-/// A snapshot from `(path, contents)` pairs.
 fn snapshot(files: &[(&str, &str)]) -> Snapshot {
     files
         .iter()

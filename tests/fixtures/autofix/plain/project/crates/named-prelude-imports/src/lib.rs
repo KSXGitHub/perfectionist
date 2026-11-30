@@ -24,7 +24,6 @@ pub mod prelude {
 use crate::prelude::Widget;
 use crate::thing::Gadget;
 
-/// What this crate contributes to the fixture's output.
 pub fn report() -> String {
     format!("named_prelude_imports: {} {}\n", Widget(5).0, Gadget(6).0)
 }

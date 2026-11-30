@@ -1,13 +1,13 @@
 --- a/crates/redundant-derive-more-forward-template/src/lib.rs
 +++ b/crates/redundant-derive-more-forward-template/src/lib.rs
-@@ -5,7 +5,6 @@
+@@ -4,7 +4,6 @@
+ //! `perfectionist::redundant_derive_more_forward_template` deletes.
  
- /// A name, displayed as the string it wraps.
  #[derive(derive_more::Display)]
 -#[display("{_0}")]
  pub struct Name(pub String);
  
- /// What this crate contributes to the fixture's output.
+ pub fn report() -> String {
 --- a/crates/shapes/src/folded_command_setter.rs
 +++ b/crates/shapes/src/folded_command_setter.rs
 @@ -8,7 +8,7 @@
@@ -18,7 +18,7 @@
 +    start.without_envs(names.iter())
  }
  
- /// What this module contributes to the fixture's output.
+ pub fn report() -> String {
 --- a/crates/shapes/src/mutating_command_builder.rs
 +++ b/crates/shapes/src/mutating_command_builder.rs
 @@ -25,7 +25,7 @@
@@ -29,4 +29,4 @@
 +    count_args(&mut Command::new("ls").with_arg("chained"))
  }
  
- /// The number of arguments `command` carries.
+ fn count_args(command: &mut Command) -> usize {

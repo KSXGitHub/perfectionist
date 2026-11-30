@@ -24,7 +24,6 @@ pub fn check(file: &Path, actual: &str, what: &str) -> Result<(), String> {
     compare(file, actual, what)
 }
 
-/// Store `actual` as the text `file` holds.
 pub fn record(file: &Path, actual: &str) {
     let parent = file.parent().expect("an expectation file has a parent");
     fs::create_dir_all(parent)

@@ -31,15 +31,12 @@ mod normalise;
 /// diagnostics for the stored expectation.
 #[derive(Default)]
 pub struct Reported {
-    /// Every lint reported, deduplicated and in ascending order.
-    ///
     /// Only a diagnostic carrying a code is counted, which is every
     /// lint and no cargo or rustc summary ("2 warnings emitted", "For
     /// more information about this error, try ...").
     pub lints: BTreeSet<String>,
 
-    /// Each diagnostic as rustc rendered it, normalised and
-    /// deduplicated.
+    /// Each diagnostic as rustc rendered it, normalised.
     ///
     /// A check covers every target, so a finding in a file the lib
     /// and the lib-test both compile is reported once per target,

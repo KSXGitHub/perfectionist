@@ -29,7 +29,6 @@ pub fn summary() -> String {
     )
 }
 
-/// What this module contributes to the fixture's output.
 pub fn report() -> String {
     format!("macro_trailing_comma: {}\n", summary())
 }
