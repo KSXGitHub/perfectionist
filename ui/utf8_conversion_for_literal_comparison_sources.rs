@@ -1,3 +1,5 @@
+// run-rustfix
+// rustfix-only-machine-applicable
 // edition:2024
 //
 // Which values this rule reads as holding something other than UTF-8,

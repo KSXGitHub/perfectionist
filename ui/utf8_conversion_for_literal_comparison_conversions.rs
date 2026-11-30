@@ -1,3 +1,5 @@
+// run-rustfix
+// rustfix-only-machine-applicable
 // edition:2024
 //
 // What this rule reads around a conversion: the calls it looks through

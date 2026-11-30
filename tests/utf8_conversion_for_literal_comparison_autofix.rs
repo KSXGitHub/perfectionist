@@ -6,10 +6,10 @@
 //!
 //! Not the suggestion text, which the `ui/` sweep pins. A `.stderr`
 //! cannot show applicability at all, and applicability is what decides
-//! whether `cargo dylint --fix` touches a suggestion, so the fixer is
-//! the only thing that answers two questions: whether the spliced text
-//! parses and type-checks where it lands, and whether the rewrite that
-//! drops a panic is held back.
+//! whether `cargo dylint --fix` touches a suggestion. What is left is
+//! whether the spliced text parses and type-checks where it lands, and
+//! whether the rewrite that drops a panic is held back, which is what
+//! the fixer answers over a cargo project carrying a `dylint.toml`.
 //!
 //! The shapes that earned the test are each a way the rewrite could
 //! compile as something other than the comparison it replaced, or fail
