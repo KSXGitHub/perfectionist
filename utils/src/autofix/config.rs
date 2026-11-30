@@ -34,7 +34,6 @@ pub struct Run {
     /// failure report.
     pub name: String,
 
-    /// How many rounds this run takes.
     pub rounds: usize,
 }
 

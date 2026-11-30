@@ -8,4 +8,4 @@
 +    format!("{} labels", labels().len())
  }
  
- /// What this crate contributes to the fixture's output.
+ pub fn report() -> String {

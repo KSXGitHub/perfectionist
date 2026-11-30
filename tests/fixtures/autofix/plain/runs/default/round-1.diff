@@ -8,8 +8,8 @@
 -use std::collections::HashMap;
 +use std::collections::{BTreeMap, HashMap};
  
- /// What this crate contributes to the fixture's output.
  pub fn report() -> String {
+     let ordered: BTreeMap<u8, u8> = BTreeMap::from([(1, 2)]);
 --- a/crates/macro-trailing-comma/src/lib.rs
 +++ b/crates/macro-trailing-comma/src/lib.rs
 @@ -17,17 +17,14 @@
@@ -31,7 +31,7 @@
 +    format!("{} labels", labels().len(),)
  }
  
- /// What this crate contributes to the fixture's output.
+ pub fn report() -> String {
 --- a/crates/named-prelude-imports/src/lib.rs
 +++ b/crates/named-prelude-imports/src/lib.rs
 @@ -21,8 +21,7 @@
@@ -42,5 +42,5 @@
 -use crate::thing::Gadget;
 +use crate::thing::{Gadget, Widget};
  
- /// What this crate contributes to the fixture's output.
  pub fn report() -> String {
+     format!("named_prelude_imports: {} {}\n", Widget(5).0, Gadget(6).0)

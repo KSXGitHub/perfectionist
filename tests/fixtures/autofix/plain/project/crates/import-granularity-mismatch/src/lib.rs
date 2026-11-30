@@ -4,7 +4,6 @@
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 
-/// What this crate contributes to the fixture's output.
 pub fn report() -> String {
     let ordered: BTreeMap<u8, u8> = BTreeMap::from([(1, 2)]);
     let hashed: HashMap<u8, u8> = HashMap::from([(3, 4)]);

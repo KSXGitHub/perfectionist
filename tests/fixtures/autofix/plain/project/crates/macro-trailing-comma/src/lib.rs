@@ -30,7 +30,6 @@ pub fn summary() -> String {
     )
 }
 
-/// What this crate contributes to the fixture's output.
 pub fn report() -> String {
     format!("macro_trailing_comma: {}\n", summary())
 }

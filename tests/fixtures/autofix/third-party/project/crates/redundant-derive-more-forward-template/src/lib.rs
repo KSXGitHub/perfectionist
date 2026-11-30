@@ -3,12 +3,10 @@
 //! already forwards to, which
 //! `perfectionist::redundant_derive_more_forward_template` deletes.
 
-/// A name, displayed as the string it wraps.
 #[derive(derive_more::Display)]
 #[display("{_0}")]
 pub struct Name(pub String);
 
-/// What this crate contributes to the fixture's output.
 pub fn report() -> String {
     format!(
         "redundant_derive_more_forward_template: {}\n",

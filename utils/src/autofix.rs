@@ -385,7 +385,6 @@ fn expect_success_when(outcome: round::Outcome, report: &mut Report, when: &str)
     ));
 }
 
-/// The build cache the fixture `name` owns.
 pub fn cache_dir(repository_dir: &Path, name: &str) -> PathBuf {
     repository_dir.join(CACHE).join(name)
 }

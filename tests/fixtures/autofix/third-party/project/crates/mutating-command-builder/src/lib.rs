@@ -28,12 +28,10 @@ pub fn chained_arg_count() -> usize {
     count_args(Command::new("ls").arg("chained"))
 }
 
-/// The number of arguments `command` carries.
 fn count_args(command: &mut Command) -> usize {
     command.get_args().count()
 }
 
-/// What this crate contributes to the fixture's output.
 pub fn report() -> String {
     format!("mutating_command_builder: {}\n", chained_arg_count())
 }

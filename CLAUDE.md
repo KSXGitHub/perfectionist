@@ -686,9 +686,12 @@ to needs no project driven through rounds. One that needs a round is
 named after the rule, sits in the fixture whose dependency list it
 needs, and holds the shape, a `#[cfg(test)] mod tests` asserting what
 the shape *does*, and a line in what the fixture's `main` prints. A
-rewrite the rule withholds has even less reason to be there: a round
-over it would pin `cargo fix`'s handling of a suggestion it declines
-to apply, which is uniform and is no decision of this plugin's.
+rewrite the rule marks below `MachineApplicable` does not belong in a
+fixture project at all. The fixer applies every `MachineApplicable`
+suggestion and skips every other, so a round over such a shape would
+pin rustfix's behaviour rather than any decision of this plugin's; the
+decision the plugin makes is which applicability to attach, and an
+[applicability fixture](#applicability-fixtures) pins that.
 
 Re-record with [`just bless`](#re-recording-a-fixture) and read the
 diff of the expectations: that diff is the review, since a shape the

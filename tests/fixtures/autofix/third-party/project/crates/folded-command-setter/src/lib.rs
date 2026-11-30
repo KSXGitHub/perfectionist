@@ -11,7 +11,6 @@ pub fn without_each(names: &[&str]) -> Command {
     names.iter().fold(start, CommandExtra::without_env)
 }
 
-/// What this crate contributes to the fixture's output.
 pub fn report() -> String {
     let removed = without_each(&["ALPHA", "BETA"]).get_envs().count();
     format!("folded_command_setter: {removed}\n")
