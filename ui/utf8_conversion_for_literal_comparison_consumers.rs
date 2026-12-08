@@ -247,4 +247,139 @@ fn the_comparand_comes_from_a_macro(value: &OsStr) -> bool {
     value.to_str() == wrapped!("true")
 }
 
+// Bad: an `if let` asking whether the value is one word, where the
+// `Some` carries a question about encoding that the body never asks.
+fn an_if_let_over_an_os_string(value: &OsStr) -> u8 {
+    if let Some("true") = value.to_str() {
+        1
+    } else {
+        0
+    }
+}
+
+// Good: `an_if_let_over_an_os_string` as the rule asks for it. The
+// pattern names the word, and the `else` answers every other input as
+// it did before.
+fn an_if_let_over_an_os_string_rewritten(value: &OsStr) -> u8 {
+    if let b"true" = value.as_encoded_bytes() {
+        1
+    } else {
+        0
+    }
+}
+
+// Bad: an `if let` naming two words in one alternation.
+fn an_if_let_names_two_words(value: &OsStr) -> u8 {
+    if let Some("true" | "yes") = value.to_str() {
+        1
+    } else {
+        0
+    }
+}
+
+// Good: `an_if_let_names_two_words` as the rule asks for it, each word
+// spelled as the bytes it is.
+fn an_if_let_names_two_words_rewritten(value: &OsStr) -> u8 {
+    if let b"true" | b"yes" = value.as_encoded_bytes() {
+        1
+    } else {
+        0
+    }
+}
+
+// Bad: the `let` clause of a `let` chain. The clause either matches or
+// the whole condition is false, which is what the pattern asks either
+// way, so the clauses beside it leave the rewrite alone.
+fn a_let_chain_clause(value: &OsStr, strict: bool) -> u8 {
+    if let Some("true") = value.to_str()
+        && strict
+    {
+        1
+    } else {
+        0
+    }
+}
+
+// Good: `a_let_chain_clause` as the rule asks for it, the clause
+// beside it standing where it was written.
+fn a_let_chain_clause_rewritten(value: &OsStr, strict: bool) -> u8 {
+    if let b"true" = value.as_encoded_bytes()
+        && strict
+    {
+        1
+    } else {
+        0
+    }
+}
+
+// Bad: a let-else, whose `else` answers every input the pattern does
+// not name.
+fn a_let_else_over_a_c_string(value: &CStr) -> u8 {
+    let Ok("yes") = value.to_str() else {
+        return 0;
+    };
+    1
+}
+
+// Good: `a_let_else_over_a_c_string` as the rule asks for it. The
+// comparison left behind cannot fail, so the `Ok` goes with the
+// conversion.
+fn a_let_else_over_a_c_string_rewritten(value: &CStr) -> u8 {
+    let b"yes" = value.to_bytes() else {
+        return 0;
+    };
+    1
+}
+
+// Bad: a `while let`, where the loop's exit answers every input the
+// pattern does not name.
+fn a_while_let_over_an_os_string(values: &mut Vec<&OsStr>) -> usize {
+    let mut seen = 0;
+    while let Some("more") = values.pop().and_then(|value| value.to_str()) {
+        seen += 1;
+    }
+    seen
+}
+
+// Good: `a_while_let_over_an_os_string` as the rule asks for it. The
+// adapter's `Option` survives the rewrite, so the `Some` stands.
+fn a_while_let_over_an_os_string_rewritten(values: &mut Vec<&OsStr>) -> usize {
+    let mut seen = 0;
+    while let Some(b"more") = values.pop().map(|value| value.as_encoded_bytes()) {
+        seen += 1;
+    }
+    seen
+}
+
+// Not flagged: the pattern names the conversion's own failure, which
+// asks whether the input is ill-formed. The bytes hold no answer to
+// that.
+fn an_if_let_names_the_failure(value: &OsStr) -> u8 {
+    if let None = value.to_str() {
+        1
+    } else {
+        0
+    }
+}
+
+// Not flagged: the pattern asks only whether the conversion succeeded,
+// which is that same question read the other way round.
+fn an_if_let_tests_validity(value: &OsStr) -> u8 {
+    if let Some(_) = value.to_str() {
+        1
+    } else {
+        0
+    }
+}
+
+// Not flagged: the pattern binds the decoded text, so the conversion
+// is what lets the body use it.
+fn an_if_let_binds_the_text(path: &Path) -> Option<String> {
+    if let Some(name) = path.to_str() {
+        Some(name.to_owned())
+    } else {
+        None
+    }
+}
+
 fn main() {}

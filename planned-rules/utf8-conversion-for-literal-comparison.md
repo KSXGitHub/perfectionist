@@ -31,10 +31,15 @@ Implemented:
 - Every conversion in [(a)](#a-the-conversion) but
   `Path::display()`, each optionally under `unwrap` or `expect`.
 - Every source in [(b)](#b-the-source-type).
-- Both consumers in [(c)](#c-the-consumer) that collapse to an `==`
-  or a `match`, with `matches!` counted as a `match`, under the arm
-  conditions of [(d)](#d-the-outcomes-the-conversion-distinguishes)
-  and every exemption.
+- Every consumer in [(c)](#c-the-consumer): an `==`, a `match`, with
+  `matches!` counted as a `match`, and the one pattern of an `if let`,
+  a `while let` or a let-else, under the arm conditions of
+  [(d)](#d-the-outcomes-the-conversion-distinguishes) and every
+  exemption. A single pattern is held to one condition the arms of a
+  `match` are not: where a `match` keeps an arm naming the
+  conversion's own failure, a lone `if let None = flag.to_str()` is
+  left alone, because asking whether the input is ill-formed is the
+  one question the bytes hold no answer to.
 - The conversion reached through an `Option::map` or
   `Option::and_then` whose closure converts its own parameter. This
   goes beyond what [Difficulty](#difficulty) calls the core, which
@@ -43,18 +48,15 @@ Implemented:
   occurs: both sites the rule reports in this repository are written
   that way, and the closure is local, so none of the dataflow the
   deferred tier needs is involved.
-- The fix for both consumers, as a multipart suggestion. An equality
-  replaces its two operands and a `match` replaces its scrutinee and
-  every literal arm, which is why one span replacement could not
-  carry it. It is `MachineApplicable` except where it drops an
-  `unwrap` or `expect`, and so a panic, where it is
-  `MaybeIncorrect`.
+- The fix for every consumer, as a multipart suggestion. An equality
+  replaces its two operands, and a consumer reading patterns replaces
+  its scrutinee along with every pattern that named literals, which is
+  why one span replacement could not carry it. It is
+  `MachineApplicable` except where it drops an `unwrap` or `expect`,
+  and so a panic, where it is `MaybeIncorrect`.
 
 Pending:
 
-- **`if let` and let-else consumers.** Each collapses to one boolean
-  like an `==` does, so [(d)](#d-the-outcomes-the-conversion-distinguishes)
-  stays satisfied; only the HIR shapes are unread.
 - **A `Result` adapter.** `Option::map` and `Option::and_then` are
   read where `Result::map` and `Result::and_then` are not, since an
   `Err` carries a payload the rewrite would have to preserve.
@@ -383,8 +385,9 @@ Every use of the conversion's result must be one of these:
 
 - An `==` or `!=` whose other operand is a string literal, or a
   `Some` / `Ok` of one. Either operand may be the literal.
-- A `match`, `matches!`, `if let` or let-else whose patterns are
-  string literals, `Some` / `Ok` of string literals, and wildcards,
+- A `match`, `matches!`, `if let`, `while let` or let-else whose
+  patterns are string literals, `Some` / `Ok` of string literals, and
+  wildcards,
   with **no** arm binding the decoded text. An arm that binds it
   (`Some(other) => f(other)`, or a guard reading the binding) is
   using the value as text, which is what the conversion is for.

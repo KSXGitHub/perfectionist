@@ -62,4 +62,64 @@ LL ~     match value.as_encoded_bytes() {
 LL ~         b"true" if strict => 1,
    |
 
+warning: this converts to UTF-8 only to measure the result against string literals
+  --> $DIR/utf8_conversion_for_literal_comparison_consumers.rs:LL:CC
+   |
+LL |     if let Some("true") = value.to_str() {
+   |                           ^^^^^^^^^^^^^^
+   |
+help: compare the value without converting it
+   |
+LL -     if let Some("true") = value.to_str() {
+LL +     if let b"true" = value.as_encoded_bytes() {
+   |
+
+warning: this converts to UTF-8 only to measure the result against string literals
+  --> $DIR/utf8_conversion_for_literal_comparison_consumers.rs:LL:CC
+   |
+LL |     if let Some("true" | "yes") = value.to_str() {
+   |                                   ^^^^^^^^^^^^^^
+   |
+help: compare the value without converting it
+   |
+LL -     if let Some("true" | "yes") = value.to_str() {
+LL +     if let b"true" | b"yes" = value.as_encoded_bytes() {
+   |
+
+warning: this converts to UTF-8 only to measure the result against string literals
+  --> $DIR/utf8_conversion_for_literal_comparison_consumers.rs:LL:CC
+   |
+LL |     if let Some("true") = value.to_str()
+   |                           ^^^^^^^^^^^^^^
+   |
+help: compare the value without converting it
+   |
+LL -     if let Some("true") = value.to_str()
+LL +     if let b"true" = value.as_encoded_bytes()
+   |
+
+warning: this converts to UTF-8 only to measure the result against string literals
+  --> $DIR/utf8_conversion_for_literal_comparison_consumers.rs:LL:CC
+   |
+LL |     let Ok("yes") = value.to_str() else {
+   |                     ^^^^^^^^^^^^^^
+   |
+help: compare the value without converting it
+   |
+LL -     let Ok("yes") = value.to_str() else {
+LL +     let b"yes" = value.to_bytes() else {
+   |
+
+warning: this converts to UTF-8 only to measure the result against string literals
+  --> $DIR/utf8_conversion_for_literal_comparison_consumers.rs:LL:CC
+   |
+LL |     while let Some("more") = values.pop().and_then(|value| value.to_str()) {
+   |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: compare the value without converting it
+   |
+LL -     while let Some("more") = values.pop().and_then(|value| value.to_str()) {
+LL +     while let Some(b"more") = values.pop().map(|value| value.as_encoded_bytes()) {
+   |
+
 warning: N warnings emitted

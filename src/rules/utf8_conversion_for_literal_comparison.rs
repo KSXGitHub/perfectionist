@@ -1,6 +1,6 @@
 use crate::common::{DefaultState, hir_in_external_macro, is_author_written_match};
 use crate::rule_index::{Register, rule};
-use rustc_hir::{BinOpKind, Expr, ExprKind};
+use rustc_hir::{BinOpKind, Expr, ExprKind, LetStmt};
 use rustc_lint::{LateContext, LateLintPass, LintStore};
 use rustc_session::{declare_tool_lint, impl_lint_pass};
 
@@ -8,7 +8,7 @@ mod consumer;
 mod emit;
 mod source;
 
-use consumer::{Consumer, literal_operand, literal_patterns};
+use consumer::{Consumer, literal_operand, literal_pattern, literal_patterns};
 use source::Converted;
 
 declare_tool_lint! {
@@ -117,28 +117,56 @@ impl<'tcx> LateLintPass<'tcx> for Utf8ConversionForLiteralComparison {
         let Some((consumed, converted, consumer)) = consumed_conversion(cx, expr) else {
             return;
         };
-        // The span reported is the converted operand's rather than the
-        // whole comparison's, because `matches!` builds the `match` it
-        // is read through: that `match` carries an expansion span where
-        // its scrutinee carries the author's. The operand is also what
-        // the rewrite replaces, so the two agree.
-        //
-        // An operand a macro built is the macro author's rather than
-        // the caller's, and the help would describe a rewrite of the
-        // definition. `report_in_external_macro: false` covers only
-        // another crate's macro, so a same-crate `macro_rules!` needs
-        // this.
-        if consumed.span.from_expansion() {
-            return;
-        }
-        // A derive may stamp a user span on every token it synthesises,
-        // which leaves the check above nothing to find; the enclosing
-        // item's span is what still says where the expression lives.
-        if hir_in_external_macro(cx, consumed.hir_id, consumed.span) {
-            return;
-        }
-        emit::report(cx, consumed, &converted, &consumer);
+        report_author_written(cx, consumed, &converted, &consumer);
     }
+
+    /// A let-else is the `let` statement this rule reads. Its `else`
+    /// answers the input the pattern does not match, which is what
+    /// lets one pattern stand where a `match` needs an arm for each
+    /// outcome; a `let` statement without that `else` is one rustc
+    /// rejects for naming a refutable pattern.
+    fn check_local(&mut self, cx: &LateContext<'tcx>, local: &'tcx LetStmt<'tcx>) {
+        let (Some(initialiser), Some(_)) = (local.init, local.els) else {
+            return;
+        };
+        let Some(converted) = source::converted(cx, initialiser) else {
+            return;
+        };
+        let Some(consumer) = literal_pattern(local.pat) else {
+            return;
+        };
+        report_author_written(cx, initialiser, &converted, &consumer);
+    }
+}
+
+/// Report `consumed`, unless it is a macro's own text rather than the
+/// author's.
+fn report_author_written<'tcx>(
+    cx: &LateContext<'tcx>,
+    consumed: &'tcx Expr<'tcx>,
+    converted: &Converted<'tcx>,
+    consumer: &Consumer,
+) {
+    // The span reported is the converted expression's rather than the
+    // consumer's, because `matches!` builds the `match` it is read
+    // through: that `match` carries an expansion span where its
+    // scrutinee carries the author's. The converted expression is also
+    // what the rewrite replaces, so the two agree.
+    //
+    // An operand a macro built is the macro author's rather than the
+    // caller's, and the help would describe a rewrite of the
+    // definition. `report_in_external_macro: false` covers only another
+    // crate's macro, so a same-crate `macro_rules!` needs this.
+    if consumed.span.from_expansion() {
+        return;
+    }
+    // A derive may stamp a user span on every token it synthesises,
+    // which leaves the check above nothing to find; the enclosing
+    // item's span is what still says where the expression lives.
+    if hir_in_external_macro(cx, consumed.hir_id, consumed.span) {
+        return;
+    }
+    emit::report(cx, consumed, converted, consumer);
 }
 
 /// The conversion `expr` consumes against literals, and how it
@@ -165,6 +193,12 @@ fn consumed_conversion<'tcx>(
         ExprKind::Match(scrutinee, arms, match_source) if is_author_written_match(match_source) => {
             let converted = source::converted(cx, scrutinee)?;
             Some((scrutinee, converted, literal_patterns(arms)?))
+        }
+        // An `if let`, a `while let` and each clause of a `let` chain
+        // are this one shape.
+        ExprKind::Let(binding) => {
+            let converted = source::converted(cx, binding.init)?;
+            Some((binding.init, converted, literal_pattern(binding.pat)?))
         }
         _ => None,
     }

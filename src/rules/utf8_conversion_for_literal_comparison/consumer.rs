@@ -4,7 +4,10 @@
 //! The consumers that qualify measure the text and nothing else. An
 //! equality names one literal; a `match` names several and may also
 //! distinguish outcomes a byte comparison cannot, which is the
-//! condition [`literal_patterns`] enforces.
+//! condition [`literal_patterns`] enforces. An `if let`, a `while let`
+//! and a let-else name one pattern each, and what that pattern leaves
+//! over is answered by the form itself rather than by a second
+//! pattern, which is why [`literal_pattern`] counts no wildcards.
 
 use super::source::{Converted, converted};
 use rustc_ast::LitKind;
@@ -12,14 +15,14 @@ use rustc_hir::{Arm, Expr, ExprKind, Lit, Pat, PatExprKind, PatKind, QPath};
 use rustc_lint::LateContext;
 use rustc_span::{Span, Symbol};
 
-/// One arm's pattern, and the literals it names in source order.
+/// One pattern, and the literals it names in source order.
 ///
-/// The arm's whole pattern is what the rewrite replaces, rather than
-/// each literal inside it. `Some("a") | Some("b")` and
-/// `Some("a" | "b")` name the same pair and want the same replacement,
-/// and spans that nest cannot both be edited in one suggestion.
-pub(super) struct LiteralArm {
-    pub(super) pattern: Span,
+/// The whole pattern is what the rewrite replaces, rather than each
+/// literal inside it. `Some("a") | Some("b")` and `Some("a" | "b")`
+/// name the same pair and take the same replacement, and spans that
+/// nest cannot both be edited in one suggestion.
+pub(super) struct LiteralPattern {
+    pub(super) span: Span,
     pub(super) literals: Vec<Symbol>,
 }
 
@@ -47,11 +50,12 @@ pub(super) enum Consumer {
         /// operand answers with on its own.
         literal_leads: bool,
     },
-    /// A `match` whose arms name literals and wildcards.
+    /// The patterns the text is matched against: a `match`'s arms, or
+    /// the one pattern an `if let`, a `while let` or a let-else names.
     Patterns {
-        /// Every arm that names literals.
-        arms: Vec<LiteralArm>,
-        /// The arm catching everything else, where it names the
+        /// Every pattern that names literals.
+        patterns: Vec<LiteralPattern>,
+        /// The `match` arm catching everything else, where it names the
         /// conversion's own failure as `None` or `Err(_)` rather than
         /// as `_`. A rewrite handing the `match` the value's own form
         /// hands it something that is neither an `Option` nor a
@@ -141,14 +145,14 @@ fn is_some_or_ok(callee: &Expr<'_>) -> bool {
 /// cannot separate ill-formed input from valid input that is none of
 /// the literals, so those two have to reach one wildcard arm.
 pub(super) fn literal_patterns(arms: &[Arm<'_>]) -> Option<Consumer> {
-    let mut literal_arms = Vec::new();
+    let mut patterns = Vec::new();
     let mut wildcards = 0_usize;
     let mut failure = None;
     for arm in arms {
         let mut literals = Vec::new();
         match pattern_literals(arm.pat, &mut literals)? {
-            Reach::Literals => literal_arms.push(LiteralArm {
-                pattern: arm.pat.span,
+            Reach::Literals => patterns.push(LiteralPattern {
+                span: arm.pat.span,
                 literals,
             }),
             Reach::Wildcard => wildcards += 1,
@@ -161,10 +165,35 @@ pub(super) fn literal_patterns(arms: &[Arm<'_>]) -> Option<Consumer> {
     // The non-literal cases reach one arm, so ill-formed input and
     // unlisted text already share an outcome. Two wildcard-shaped arms
     // mean the `match` told them apart, which the rewrite cannot.
-    (wildcards == 1 && !literal_arms.is_empty()).then_some(Consumer::Patterns {
-        arms: literal_arms,
-        failure,
-    })
+    (wildcards == 1 && !patterns.is_empty()).then_some(Consumer::Patterns { patterns, failure })
+}
+
+/// `pat` read as the one pattern a rewrite replaces, where it names
+/// only literals.
+///
+/// An `if let`, a `while let` and a let-else each name one pattern, and
+/// the input it does not match is answered by the form itself: an
+/// `else` block, or the loop's exit. So the wildcard accounting
+/// [`literal_patterns`] performs has nothing to count here, and a
+/// pattern that reaches anything but literals is one the rewrite has
+/// no literal to put in place of.
+///
+/// A pattern naming the conversion's own failure is rejected where a
+/// `match` arm naming it is kept: `if let None = flag.to_str()` asks
+/// whether the input is ill-formed, and the bytes hold no answer to
+/// that.
+pub(super) fn literal_pattern(pat: &Pat<'_>) -> Option<Consumer> {
+    let mut literals = Vec::new();
+    match pattern_literals(pat, &mut literals)? {
+        Reach::Literals => Some(Consumer::Patterns {
+            patterns: vec![LiteralPattern {
+                span: pat.span,
+                literals,
+            }],
+            failure: None,
+        }),
+        Reach::Wildcard | Reach::Failure => None,
+    }
 }
 
 /// What an arm's pattern reaches.

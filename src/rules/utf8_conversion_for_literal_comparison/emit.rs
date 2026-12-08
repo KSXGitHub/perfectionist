@@ -112,10 +112,10 @@ fn rewrite(
                 applicability = Applicability::MaybeIncorrect;
             }
         }
-        Consumer::Patterns { arms, failure } => {
+        Consumer::Patterns { patterns, failure } => {
             edits.push((scrutinee, value));
-            for arm in arms {
-                edits.push((arm.pattern, pattern_text(view, reached, &arm.literals)));
+            for pattern in patterns {
+                edits.push((pattern.span, pattern_text(view, reached, &pattern.literals)));
             }
             // Reaching the conversion directly, the rewrite hands the
             // `match` the value's own form, which is neither an
