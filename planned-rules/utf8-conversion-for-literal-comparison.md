@@ -57,13 +57,24 @@ Implemented:
 
 Pending:
 
-- **A `Result` adapter.** `Option::map` and `Option::and_then` are
-  read where `Result::map` and `Result::and_then` are not, since an
-  `Err` carries a payload the rewrite would have to preserve.
 - Everything [Difficulty](#difficulty) lists as a follow-up:
   `starts_with` / `ends_with`, `Path::display()` consumed by
   `to_string()`, the conversion bound to a local first, and a
   conversion inside a `format!` template.
+
+Retracted, so not to be reintroduced as pending:
+
+- **A `Result` adapter.** `Option::map` and `Option::and_then` are
+  read where `Result::map` and `Result::and_then` are not. The `==`
+  form such a tier would report compares two `Result`s, whose own fix
+  is to stop comparing `Result`s rather than to respell a literal as
+  bytes. The pattern form would need
+  [(d)](#d-the-outcomes-the-conversion-distinguishes) re-derived
+  rather than inherited: under a fallible conversion the receiver
+  nests as `Result<Result<&str, Utf8Error>, E>`, whose `Err(e)` and
+  `Ok(Err(..))` are two failure states carrying different payloads
+  that one byte comparison collapses, where `Option<Option<&str>>`
+  collapses losslessly because neither `None` carries anything.
 
 ## Statement
 

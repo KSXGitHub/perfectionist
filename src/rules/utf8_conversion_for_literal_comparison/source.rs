@@ -66,8 +66,9 @@ fn through_option<'tcx>(cx: &LateContext<'tcx>, expr: &'tcx Expr<'tcx>) -> Optio
     }
     // Only an `Option` receiver, since the comparison's wrapper is a
     // `Some`. A `Result` reaches the same text through the same
-    // adapters, and its `Err` carries a payload the rewrite would have
-    // to preserve, so it is left out of this tier.
+    // adapters and is deliberately left out: an `==` against an `Ok`
+    // compares two `Result`s, whose own fix is to stop comparing
+    // `Result`s rather than to respell a literal as bytes.
     let ty::Adt(option, _) = cx.typeck_results().expr_ty(receiver).peel_refs().kind() else {
         return None;
     };
