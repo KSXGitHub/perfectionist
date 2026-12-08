@@ -512,7 +512,7 @@ govern it, and fix what fails; where a convention names a grep or a
 sweep, run it. A passage written with a convention in mind still has
 to be read against it. The
 [`review-prose`](.claude/skills/review-prose/SKILL.md) skill is that
-pass, step by step, and [Skills](#skills) says when it runs.
+pass.
 
 ## When the implementation is complete
 
@@ -623,38 +623,8 @@ automated self-lint did not run.
 
 ## Skills
 
-A skill is a procedure written down once so that it runs the same
-way every time: a directory under `.claude/skills/` holding a
-`SKILL.md` and any scripts it calls. Claude Code lists each skill by
-the `description` in its frontmatter and loads one when a task fits
-that description, and a user runs one by name as `/<name>`. Any other
-agent reads the `SKILL.md` this section links.
-
-Each skill runs at a fixed point. "Every pull request" means before
-the pull request is opened, over the branch, and again before more
-commits are pushed to it, over those commits.
-
-| Skill                                                      | Runs                                      | Only when                                   |
-|------------------------------------------------------------|-------------------------------------------|---------------------------------------------|
-| [`review-prose`](.claude/skills/review-prose/SKILL.md)     | Before every commit, over the staged diff | Always                                      |
-| [`mutation-test`](.claude/skills/mutation-test/SKILL.md)   | On every pull request                     | The commits add or edit a test or a fixture |
-| [`coverage-holes`](.claude/skills/coverage-holes/SKILL.md) | On every pull request                     | The commits add or edit Rust code           |
-
-Any skill can also be run by hand, as `/<name> <revision range>` in
-Claude Code, and then covers that range. A skill meant to run only
-by hand carries `disable-model-invocation: true` in its frontmatter,
-which stops Claude Code from loading it unasked, and its row reads
-"By hand".
-
-A skill's `description` repeats its row, because the description is
-the text Claude Code matches a task against. Change the two together.
-
-In Claude Code, a hook in `.claude/settings.json` refuses a
-`git commit` whose staged tree `review-prose` has not recorded as
-reviewed. Claude Code runs a project's hooks only once its folder is
-trusted. The pull-request rows have no hook: whether one applies
-takes reading the diff, and a pull request can be opened through more
-tools than a hook can match.
+Each skill under `.claude/skills/` says in the `description` of its
+`SKILL.md` when it runs. Run it at that point.
 
 ## The docs-site JavaScript
 
