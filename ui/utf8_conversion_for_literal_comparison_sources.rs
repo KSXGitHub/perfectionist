@@ -121,13 +121,21 @@ fn through_a_second_reference_rewritten(names: &[&OsStr]) -> bool {
 }
 
 // Not flagged: the receiver is already a `str`, which has no non-UTF-8
-// native form to compare instead.
+// native form to compare instead. The method it names is one the rule
+// reads as a conversion, so the receiver's type is all that keeps the
+// rule off it.
 fn the_receiver_is_already_text(text: &str) -> bool {
-    text.to_lowercase() == "true"
+    text.to_str() == Some("true")
 }
 
 trait DecodeText {
     fn to_str(&self) -> Option<&str>;
+}
+
+impl DecodeText for str {
+    fn to_str(&self) -> Option<&str> {
+        None
+    }
 }
 
 impl DecodeText for Vec<u16> {
