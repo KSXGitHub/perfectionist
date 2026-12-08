@@ -39,6 +39,16 @@ instrumented build then leaves the ordinary one under `target/debug` alone, and
 `cargo llvm-cov clean` finds the cargo `CACHEDIR.TAG` it requires before it
 deletes anything, which `target/` itself can lack.
 
+`cargo llvm-cov clean --workspace` deletes the profiles of earlier runs and the
+workspace's build artifacts, so every workspace crate is rebuilt with coverage
+and the report holds this run alone. Without it, a build that an earlier run
+left in `target/coverage` without coverage is reused as it is, because the
+coverage flags reach the compiler through a `RUSTC_WRAPPER`, and cargo does not
+rebuild when the wrapper or its flags change. The report then reads as though
+no test ran the change. Keep it, and run every target the change needs inside
+the one block: a second block cleans again, and its report holds only its own
+targets.
+
 ```bash
 export CARGO_TARGET_DIR="$PWD/target/coverage"
 source <(cargo llvm-cov show-env --sh)
@@ -52,9 +62,26 @@ cargo llvm-cov report --text --output-dir target/coverage
 
 Run the test targets that hold the tests the change adds or edits: the `ui`
 target for a fixture under `ui/`, the target under `tests/` for a directory
-under `ui-toml/` or a crate under `tests/fixtures/`, and
-`--package <package> --lib` for a unit test. Their profiles add up into one
-report.
+under `ui-toml/`, and `--package <package> --lib` for a unit test. Their
+profiles add up into one report.
+
+Leave out the targets that run `cargo dylint` over a crate under
+`tests/fixtures/`. They load a library cached under
+`target/integration-fixtures` or `target/autofix-fixtures`, outside the block's
+target directory:
+
+- A library an ordinary run cached there is not rebuilt under the block, so
+  those targets measure nothing.
+- A library first built under the block stays there with coverage, and every
+  later ordinary run of those targets writes `.profraw` files into the fixture
+  directories, where the autofix tests fail on them. If one of those targets
+  ran under the block, delete `target/integration-fixtures/dylint/libraries`
+  and each `target/autofix-fixtures/*/dylint/libraries`, which the next
+  ordinary run rebuilds.
+
+Where a fixture under `ui/` or `ui-toml/` can reach the code that the
+`tests/fixtures/` targets test, run its target instead. A line that only those
+targets reach reads as a hole, so check a hole against them before settling it.
 
 ## 2. Find the holes the change adds
 
@@ -68,13 +95,32 @@ this skill was given. It prints each run of lines that the change adds and the
 report records as never run. A hole outside the change is not this skill's
 business, even when the change's tests come near it.
 
-The LCOV report is per line, so a line that ran is not a hole there even when
-part of it never did: the right side of a `||` that never ran, or a `?` that
-never returned early. The text report holds an annotated copy of each source
-file under `target/coverage/text/coverage/`, at the file's absolute path
-with `.txt` appended, and marks each region of a line that never ran with a
-`^0` on the line beneath it. Read it for every file the change touches, and
-treat a `^0` under a line the change adds as a hole.
+Before it prints a hole, the script checks that the report measured the change.
+It leaves out tests and fixtures, which no report lists. It fails when the
+report lists a file the change adds lines to without any line of it run, or
+lists none of those files: it names them on stderr, prints no hole, and exits
+with status 1. A failed check means that the measurement failed or that no
+target in the run reaches those files, not that every line of them is a hole.
+Run step 1 again with the targets that reach them, and delete no code on a
+report that failed the check.
+
+Where the report lists some of the files the change adds lines to and not
+others, the check covers the listed ones, and the script names the others on
+stderr. No report lists a file with no function, such as `src/rules.rs`, or a
+file whose name cargo-llvm-cov's default filter drops, such as
+`src/rules/excessive_inline_tests.rs`, and no report can show the coverage of
+the second kind. Any other file the script names there was not compiled by the
+run, so run a target that compiles it.
+
+The LCOV report counts lines and the text report counts regions within a line,
+and the two can disagree: a `?` that never returned early, or the right side of
+a `||` that never ran, leaves its line counted as run in the LCOV report while
+the text report marks the region as never run. Settle a hole on the text
+report. It holds an annotated copy of each source file under
+`target/coverage/text/coverage/`, at the file's absolute path with `.txt`
+appended, and marks each region that never ran with a `^0` on the line beneath
+it. Read it for every file the change touches, and treat a `^0` under a line
+the change adds as a hole.
 
 ## 3. Settle each hole
 
