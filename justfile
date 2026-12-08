@@ -65,10 +65,6 @@ warmup-integration-tests:
 install-dev-tools:
   cargo --config 'target."cfg(all())".linker="cc"' run --locked --target-dir target/dev-tools-cc --package _dev_tools -- "$(pwd)" install
 
-# Record the staged tree as reviewed by the review-prose skill
-record-reviewed-tree:
-  cargo --config 'target."cfg(all())".linker="cc"' run --locked --quiet --target-dir target/dev-tools-cc --package _reviewed_tree -- record
-
 # Set up git hooks
 install-git-hooks:
   git config core.hooksPath .githooks

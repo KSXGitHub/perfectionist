@@ -77,7 +77,7 @@ A fix to a Rust file goes through `just all` like any other change to one.
 Before a commit, once the fixes are staged, run:
 
 ```bash
-just record-reviewed-tree
+.claude/skills/review-prose/scripts/reviewed-tree.bash record
 ```
 
 It records the staged tree. In Claude Code, the hook in

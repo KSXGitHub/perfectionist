@@ -7,8 +7,7 @@
           {
             "type": "command",
             "if": "Bash(git commit *)",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" && cargo --config 'target.\"cfg(all())\".linker=\"cc\"' run --locked --quiet --target-dir target/dev-tools-cc --package _reviewed_tree -- check || exit 2",
-            "timeout": 600
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/skills/review-prose/scripts/reviewed-tree.bash check"
           }
         ]
       }

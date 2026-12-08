@@ -47,19 +47,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "_reviewed_tree"
-version = "0.0.0"
-dependencies = [
- "clap",
- "command-extra",
- "derive_more",
- "pipe-trait",
- "serde",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
 name = "_utils"
 version = "0.0.0"
 dependencies = [
