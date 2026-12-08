@@ -8,7 +8,7 @@
 
 use super::source::{Converted, converted};
 use rustc_ast::LitKind;
-use rustc_hir::{Arm, Expr, ExprKind, Pat, PatExpr, PatExprKind, PatKind, QPath};
+use rustc_hir::{Arm, Expr, ExprKind, Lit, Pat, PatExprKind, PatKind, QPath};
 use rustc_lint::LateContext;
 use rustc_span::{Span, Symbol};
 
@@ -215,8 +215,8 @@ fn pattern_literals(pat: &Pat<'_>, literals: &mut Vec<Symbol>) -> Option<Reach> 
         // A unit variant and a literal are both `PatKind::Expr`, so
         // which one this is decided by the `PatExpr` inside.
         PatKind::Expr(pattern) => match pattern.kind {
-            PatExprKind::Lit { .. } => {
-                literals.push(string_pattern(pattern)?);
+            PatExprKind::Lit { lit, .. } => {
+                literals.push(string_pattern(pattern.span, lit)?);
                 Some(Reach::Literals)
             }
             // A `None` arm is where the conversion's report reaches an
@@ -244,16 +244,13 @@ fn pattern_literals(pat: &Pat<'_>, literals: &mut Vec<Symbol>) -> Option<Reach> 
 
 /// The string a literal pattern carries, where it carries one written
 /// by the author.
-fn string_pattern(pattern: &PatExpr<'_>) -> Option<Symbol> {
-    if pattern.span.from_expansion() {
+fn string_pattern(span: Span, literal: Lit) -> Option<Symbol> {
+    if span.from_expansion() {
         return None;
     }
     // Negation is not tested: a string literal cannot carry one, and
     // the `LitKind::Str` test below excludes every literal that can.
-    let PatExprKind::Lit { lit, .. } = pattern.kind else {
-        return None;
-    };
-    match lit.node {
+    match literal.node {
         LitKind::Str(value, _) => Some(value),
         _ => None,
     }

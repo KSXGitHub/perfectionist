@@ -90,10 +90,13 @@ fn through_option<'tcx>(cx: &LateContext<'tcx>, expr: &'tcx Expr<'tcx>) -> Optio
 
 /// Whether the [`Conversion`] converted the closure's own parameter.
 fn converts_own_parameter(body: &Body<'_>, conversion: &Conversion<'_>) -> bool {
-    let [parameter] = body.params else {
-        return false;
-    };
-    let Some(bound) = crate::common::binding_hir_id(parameter.pat) else {
+    // `map` and `and_then` take a closure of one parameter, so the
+    // first parameter is the only one.
+    let Some(bound) = body
+        .params
+        .first()
+        .and_then(|parameter| crate::common::binding_hir_id(parameter.pat))
+    else {
         return false;
     };
     let ExprKind::Path(rustc_hir::QPath::Resolved(_, path)) = conversion.source.kind else {
