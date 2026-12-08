@@ -11,8 +11,7 @@ declare_tool_lint! {
     ///
     /// Flags an `if` or `if let` whose `else` branch does nothing but
     /// leave, while the branch before it holds at least
-    /// `min_then_statements` (default `2`) statements, its tail
-    /// expression included.
+    /// `min_then_statements` statements, its tail expression included.
     ///
     /// A branch leaves by a bare `return`, `break`, or `continue`.
     /// Where the `if` is the last expression of a function body, a
@@ -39,9 +38,10 @@ declare_tool_lint! {
     ///
     /// `clippy::manual_let_else` (`pedantic`) rewrites a `let x = match
     /// .. { Some(x) => x, None => return }` into `let ... else`; it does
-    /// not look at an `if let` with a body. `clippy::needless_else` and
-    /// `clippy::redundant_else` handle an `else` after a diverging
-    /// `then`, the mirror image of this shape.
+    /// not look at an `if let` with a body.
+    ///
+    /// `clippy::needless_else` and `clippy::redundant_else` handle an
+    /// `else` after a diverging `then`, the mirror image of this shape.
     ///
     /// ### Example
     ///
