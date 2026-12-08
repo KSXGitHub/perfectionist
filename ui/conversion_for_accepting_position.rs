@@ -9,8 +9,9 @@
 #![register_tool(perfectionist)]
 #![allow(dead_code, unused, reason = "ui fixture")]
 
+use std::borrow::Cow;
 use std::ffi::{OsStr, OsString};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 // Bad: a string literal wrapped in the type of the other operand,
 // where `OsStr` has compared equal to `str` since Rust 1.0.0.
@@ -42,6 +43,12 @@ fn viewed_string(name: &str, owned: &String) -> bool {
 // byte-string literal.
 fn viewed_buffer(buffer: &Vec<u8>) -> bool {
     buffer.as_slice() == b"magic"
+}
+
+// Bad: a view taken of a `Cow`, whose payload is what decides the
+// family it compares in.
+fn viewed_cow(text: &str, owned: &Cow<'_, str>) -> bool {
+    text == owned.as_ref()
 }
 
 // Bad: an ordering operator is read as an equality is, because `OsStr`
@@ -76,6 +83,52 @@ fn wrapper_under_an_option(path: &Path) -> bool {
 // `clippy::cmp_owned`'s report rather than this rule's.
 fn allocating_conversion(name: &str) -> bool {
     name == "owned".to_owned()
+}
+
+// Not flagged: an allocating constructor is not one of the two this
+// rule reads, which both hand back a borrow.
+fn allocating_constructor(path: &Path) -> bool {
+    path == PathBuf::from("a/b")
+}
+
+// Not flagged: `OsStr::new` and `Path::new` are the constructors this
+// rule reads, and a `new` on any other type is left where it is.
+fn unrecognised_constructor(value: Box<u32>) -> bool {
+    value == Box::new(7)
+}
+
+// Not flagged: the conversion leaves the type unchanged, which is
+// `clippy::useless_asref`'s report rather than this rule's.
+fn conversion_to_the_type_it_started_in(left: &Path, right: &Path) -> bool {
+    left == Path::new(right)
+}
+
+// Not flagged: a sequence of something other than bytes is not a type
+// this rule can name, so it declines rather than assume how the
+// elements compare.
+fn non_byte_sequence(counts: &Vec<i32>, other: &[i32]) -> bool {
+    counts.as_slice() == other
+}
+
+struct Name;
+
+impl PartialEq<&str> for Name {
+    fn eq(&self, _: &&str) -> bool {
+        false
+    }
+}
+
+impl PartialEq<&String> for Name {
+    fn eq(&self, _: &&String) -> bool {
+        false
+    }
+}
+
+// Not flagged: the other operand is a type whose equality this rule
+// cannot name, and a third-party equality could compare anything, so
+// no rewrite of it preserves a known answer.
+fn unnameable_other_operand(key: Name, owned: &String) -> bool {
+    key == owned.as_str()
 }
 
 struct Label(String);

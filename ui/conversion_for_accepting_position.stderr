@@ -30,6 +30,12 @@ warning: `as_slice` converts a value this comparison already accepts
 LL |     buffer.as_slice() == b"magic"
    |     ^^^^^^^^^^^^^^^^^ help: compare against the value directly: `buffer`
 
+warning: `as_ref` converts a value this comparison already accepts
+  --> $DIR/conversion_for_accepting_position.rs:LL:CC
+   |
+LL |     text == owned.as_ref()
+   |             ^^^^^^^^^^^^^^ help: compare against the value directly: `owned`
+
 warning: `OsStr::new` converts a value this comparison already accepts
   --> $DIR/conversion_for_accepting_position.rs:LL:CC
    |

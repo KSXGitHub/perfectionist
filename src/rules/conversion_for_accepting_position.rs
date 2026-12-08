@@ -211,10 +211,13 @@ impl<'tcx> LateLintPass<'tcx> for ConversionForAcceptingPosition {
         // and `<` on `PartialOrd` without this rule mapping operators
         // to traits itself. A comparison rustc built in, between two
         // integers among them, resolves to no method and leaves here.
-        let Some(method) = cx.typeck_results().type_dependent_def_id(expr.hir_id) else {
-            return;
-        };
-        let Some(comparison_trait) = cx.tcx.trait_of_assoc(method) else {
+        // The method an operator does resolve to is always a trait's,
+        // so the two steps are one.
+        let Some(comparison_trait) = cx
+            .typeck_results()
+            .type_dependent_def_id(expr.hir_id)
+            .and_then(|method| cx.tcx.trait_of_assoc(method))
+        else {
             return;
         };
         if inside_impl_of(cx, expr.hir_id, comparison_trait) {
