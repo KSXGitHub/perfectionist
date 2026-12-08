@@ -17,11 +17,8 @@ Only bare single identifiers whose name resolves to an item in
 the enclosing module's scope are flagged; a backticked word that
 names nothing in scope is left alone.
 
-A publicly-reachable item that mentions a *private* (not
-publicly-reachable) item is also left alone: turning that mention
-into a link would make rustdoc's `rustdoc::private_intra_doc_links`
-fire under a plain `cargo doc`, and a public item leaning on a
-private one is a separate concern from this rule's.
+A publicly-reachable item that mentions a *private* one is
+reported too, with no link offered.
 
 ## Why restrict this?
 
@@ -33,6 +30,11 @@ rustdoc's `rustdoc::broken_intra_doc_links` lint catch the day a
 rename leaves the prose pointing at a type that no longer
 exists. Spelling every in-scope mention as a link keeps the
 documentation navigable and the references checked.
+
+The preference is sharper where a publicly-reachable item names
+a *private* one: the name is one its reader cannot look up, and
+it can be renamed at will, being no part of the API it appears
+in. A link does not answer either objection.
 
 ## Example
 
@@ -54,7 +56,7 @@ pub fn install(manifest: &PackageManifest, store: &Store) {}
 
 When a backticked word names a *foreign* symbol that merely
 shares its name with an in-scope item, rewriting `` `Foo` `` to
-`` [`Foo`] `` links to the *local* item — a wrong reference that
+`` [`Foo`] `` links to the *local* item, a wrong reference that
 still compiles. The rule therefore only suggests the link
 rather than applying it automatically. For an external target,
 write an explicit reference link instead:
@@ -71,9 +73,10 @@ Configure via `dylint.toml` under `["perfectionist::bare_identifier_reference"]`
 
 Identifiers the rule never suggests linking, even when they
 resolve in scope. Empty by default. Use this for a name a doc
-comment deliberately mentions without wanting a cross-reference
-— a historical type kept for context, or a word that happens to
-collide with an in-scope item but is meant as prose.
+comment deliberately mentions without wanting a
+cross-reference: a historical type kept for context, or a word
+that happens to collide with an in-scope item but is meant as
+prose.
 
 ### Field: `reference_scope`
 
@@ -162,8 +165,8 @@ Every name reached through a `use` is left alone.
 
 Also items from within that module's own subtree (e.g. reached
 through `use self::child::Item`), but still not names that reach
-outside the module — `use super::...`, `use crate::...`, and
-imports from other crates.
+outside the module, meaning `use super::...`, `use crate::...`,
+and imports from other crates.
 
 ##### Choice: `"crate"`
 
@@ -171,9 +174,10 @@ imports from other crates.
 
 Any item defined anywhere in the current crate (first-party), but
 nothing from another crate. A project's own items are where
-documentation drifts — a rename leaves a stale mention — while the
-standard library and third-party crates are stable and outside the
-project's control, so a bare mention of them is low risk.
+documentation drifts, a rename leaving a stale mention, while
+the standard library and third-party crates are stable and
+outside the project's control, so a bare mention of them is low
+risk.
 
 ##### Choice: `"third_party"`
 
@@ -188,5 +192,5 @@ worth checking but the frozen standard library is not.
 
 - _Rust:_ `Anywhere`
 
-Any name that resolves in scope, however it got there — including
-the standard library.
+Any name that resolves in scope, however it got there, the
+standard library included.

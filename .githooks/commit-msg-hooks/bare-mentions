@@ -2,12 +2,12 @@
 # commit-msg check: reject any commit message that contains a bare
 # "@handle" mention. GitHub autolinks "@foo" as a user/team mention
 # unless it is wrapped in backticks, so an unescaped handle both reads
-# as a mention GitHub may not intend and needlessly pings a real
+# as a mention the author may not intend and needlessly pings a real
 # person. Pure text, runs for every commit.
 set -euo pipefail
 
 msg_file="$1"
-lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib"
+lib_dir="$(dirname "${BASH_SOURCE[0]}")/../lib"
 source "$lib_dir/comment-char.sh"
 source "$lib_dir/message-body.sh"
 comment_char=$(git_comment_char)

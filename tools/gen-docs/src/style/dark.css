@@ -1,4 +1,4 @@
-/* Dark theme — the dark colour layer (override tiers 2 and 3).
+/* Dark theme: the dark colour layer (override tiers 2 and 3).
  * Mirrors the same selectors as light.css with only colour
  * declarations, and like light.css uses no CSS custom properties.
  *
@@ -115,13 +115,19 @@
   html:not([color-scheme-override="light"]) article.rule {
     border-top-color: #21262d;
   }
-  html:not([color-scheme-override="light"]) article.rule h2 .lint-prefix {
+  html:not([color-scheme-override="light"]) article.rule:focus-visible .rule-heading {
+    outline-color: #4493f8;
+  }
+  html:not([color-scheme-override="light"]) article.rule .rule-heading .lint-prefix {
     color: #8b949e;
   }
-  html:not([color-scheme-override="light"]) article.rule h2 .rule-jump-link {
+  html:not([color-scheme-override="light"]) article.rule .rule-heading .rule-anchor {
     color: #8b949e;
   }
-  html:not([color-scheme-override="light"]) article.rule h2 .rule-jump-link:hover {
+  html:not([color-scheme-override="light"]) article.rule .rule-heading .rule-jump-link {
+    color: #8b949e;
+  }
+  html:not([color-scheme-override="light"]) article.rule .rule-heading .rule-jump-link:hover {
     color: #4493f8;
   }
   html:not([color-scheme-override="light"]) article.rule .source {
@@ -236,6 +242,90 @@
     border-color: #4493f8;
     background: rgba(56, 139, 253, 0.15);
   }
+  html:not([color-scheme-override="light"]) .search-toggle {
+    background: #0d1117;
+    border-color: #30363d;
+    color: #e6edf3;
+    box-shadow: 0 1px 3px rgba(1, 4, 9, 0.5);
+  }
+  html:not([color-scheme-override="light"]) .search-toggle:hover {
+    background: #161b22;
+  }
+  html:not([color-scheme-override="light"]) .search-toggle:focus-visible {
+    outline-color: #4493f8;
+  }
+  html:not([color-scheme-override="light"]) .filter-toggle {
+    background: #0d1117;
+    border-color: #30363d;
+    color: #e6edf3;
+  }
+  html:not([color-scheme-override="light"]) .filter-toggle:hover {
+    background: #161b22;
+  }
+  html:not([color-scheme-override="light"]) .filter-toggle:focus-visible {
+    outline-color: #4493f8;
+  }
+  html:not([color-scheme-override="light"]) .filter-input {
+    background: #0d1117;
+    border-color: #30363d;
+    color: #e6edf3;
+  }
+  html:not([color-scheme-override="light"]) .filter-input:focus-visible {
+    outline-color: #4493f8;
+  }
+  html:not([color-scheme-override="light"]) .search-overlay {
+    background: rgba(1, 4, 9, 0.6);
+  }
+  html:not([color-scheme-override="light"]) .search-dialog {
+    background: #0d1117;
+    border-color: #30363d;
+    box-shadow: 0 8px 32px rgba(1, 4, 9, 0.6);
+  }
+  html:not([color-scheme-override="light"]) .search-box {
+    border-bottom-color: #21262d;
+  }
+  html:not([color-scheme-override="light"]) .search-input {
+    background: #0d1117;
+    border-color: #30363d;
+    color: #e6edf3;
+  }
+  html:not([color-scheme-override="light"]) .search-input:focus-visible {
+    outline-color: #4493f8;
+  }
+  html:not([color-scheme-override="light"]) .search-close {
+    background: rgba(13, 17, 23, 0.82);
+    border-color: #30363d;
+    color: #8b949e;
+  }
+  html:not([color-scheme-override="light"]) .search-close:hover {
+    background: #161b22;
+    color: #e6edf3;
+  }
+  html:not([color-scheme-override="light"]) .search-close:focus-visible {
+    background: #161b22;
+    color: #e6edf3;
+    outline-color: #4493f8;
+  }
+  html:not([color-scheme-override="light"]) .search-result {
+    color: #e6edf3;
+  }
+  html:not([color-scheme-override="light"]) .search-result[aria-selected="true"] {
+    background: #161b22;
+  }
+  html:not([color-scheme-override="light"]) .search-result-name {
+    color: #4493f8;
+    background: none;
+  }
+  html:not([color-scheme-override="light"]) .search-result-text {
+    color: #8b949e;
+  }
+  html:not([color-scheme-override="light"]) .search-empty {
+    color: #8b949e;
+  }
+  html:not([color-scheme-override="light"]) .match-highlight {
+    background: rgba(187, 128, 9, 0.4);
+    color: #e6edf3;
+  }
 }
 
 html[color-scheme-override="dark"] {
@@ -333,13 +423,19 @@ html[color-scheme-override="dark"] .state-inactive {
 html[color-scheme-override="dark"] article.rule {
   border-top-color: #21262d;
 }
-html[color-scheme-override="dark"] article.rule h2 .lint-prefix {
+html[color-scheme-override="dark"] article.rule:focus-visible .rule-heading {
+  outline-color: #4493f8;
+}
+html[color-scheme-override="dark"] article.rule .rule-heading .lint-prefix {
   color: #8b949e;
 }
-html[color-scheme-override="dark"] article.rule h2 .rule-jump-link {
+html[color-scheme-override="dark"] article.rule .rule-heading .rule-anchor {
   color: #8b949e;
 }
-html[color-scheme-override="dark"] article.rule h2 .rule-jump-link:hover {
+html[color-scheme-override="dark"] article.rule .rule-heading .rule-jump-link {
+  color: #8b949e;
+}
+html[color-scheme-override="dark"] article.rule .rule-heading .rule-jump-link:hover {
   color: #4493f8;
 }
 html[color-scheme-override="dark"] article.rule .source {
@@ -453,6 +549,90 @@ html[color-scheme-override="dark"] .config-action[aria-pressed="true"] {
   color: #4493f8;
   border-color: #4493f8;
   background: rgba(56, 139, 253, 0.15);
+}
+html[color-scheme-override="dark"] .search-toggle {
+  background: #0d1117;
+  border-color: #30363d;
+  color: #e6edf3;
+  box-shadow: 0 1px 3px rgba(1, 4, 9, 0.5);
+}
+html[color-scheme-override="dark"] .search-toggle:hover {
+  background: #161b22;
+}
+html[color-scheme-override="dark"] .search-toggle:focus-visible {
+  outline-color: #4493f8;
+}
+html[color-scheme-override="dark"] .filter-toggle {
+  background: #0d1117;
+  border-color: #30363d;
+  color: #e6edf3;
+}
+html[color-scheme-override="dark"] .filter-toggle:hover {
+  background: #161b22;
+}
+html[color-scheme-override="dark"] .filter-toggle:focus-visible {
+  outline-color: #4493f8;
+}
+html[color-scheme-override="dark"] .filter-input {
+  background: #0d1117;
+  border-color: #30363d;
+  color: #e6edf3;
+}
+html[color-scheme-override="dark"] .filter-input:focus-visible {
+  outline-color: #4493f8;
+}
+html[color-scheme-override="dark"] .search-overlay {
+  background: rgba(1, 4, 9, 0.6);
+}
+html[color-scheme-override="dark"] .search-dialog {
+  background: #0d1117;
+  border-color: #30363d;
+  box-shadow: 0 8px 32px rgba(1, 4, 9, 0.6);
+}
+html[color-scheme-override="dark"] .search-box {
+  border-bottom-color: #21262d;
+}
+html[color-scheme-override="dark"] .search-input {
+  background: #0d1117;
+  border-color: #30363d;
+  color: #e6edf3;
+}
+html[color-scheme-override="dark"] .search-input:focus-visible {
+  outline-color: #4493f8;
+}
+html[color-scheme-override="dark"] .search-close {
+  background: rgba(13, 17, 23, 0.82);
+  border-color: #30363d;
+  color: #8b949e;
+}
+html[color-scheme-override="dark"] .search-close:hover {
+  background: #161b22;
+  color: #e6edf3;
+}
+html[color-scheme-override="dark"] .search-close:focus-visible {
+  background: #161b22;
+  color: #e6edf3;
+  outline-color: #4493f8;
+}
+html[color-scheme-override="dark"] .search-result {
+  color: #e6edf3;
+}
+html[color-scheme-override="dark"] .search-result[aria-selected="true"] {
+  background: #161b22;
+}
+html[color-scheme-override="dark"] .search-result-name {
+  color: #4493f8;
+  background: none;
+}
+html[color-scheme-override="dark"] .search-result-text {
+  color: #8b949e;
+}
+html[color-scheme-override="dark"] .search-empty {
+  color: #8b949e;
+}
+html[color-scheme-override="dark"] .match-highlight {
+  background: rgba(187, 128, 9, 0.4);
+  color: #e6edf3;
 }
 
 /* The sidebar shadow only applies in the overlay band (601-1099.98px),

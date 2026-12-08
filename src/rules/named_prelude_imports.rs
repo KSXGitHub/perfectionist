@@ -1,4 +1,4 @@
-//! `perfectionist::named_prelude_imports` — flag cherry-picked named
+//! `perfectionist::named_prelude_imports`: flag cherry-picked named
 //! imports from a `prelude` module (`use serde::prelude::Serialize;`),
 //! leaving the glob form (`use serde::prelude::*;`) alone.
 //!
@@ -7,7 +7,7 @@
 //! plain HIR [`LateLintPass`] rather than a re-parsing one. Two reasons:
 //!
 //! - Its autofix rewrites the import to the item's *canonical* module,
-//!   which is resolved from the item's `DefId` — information that only
+//!   which is resolved from the item's `DefId`, information that only
 //!   exists for items the compiler actually resolved, i.e. not for
 //!   `#[cfg(...)]`-disabled code a re-parse would additionally reach.
 //! - A HIR walk already reaches every compiled module, including
@@ -225,7 +225,7 @@ impl NamedPreludeImports {
     ) -> Option<canonical::Canonical> {
         // The last segment is the imported item itself; a prelude segment
         // must sit *before* it (something is cherry-picked from under the
-        // prelude). `use serde::prelude;` — the prelude as the leaf — is
+        // prelude). `use serde::prelude;`, the prelude as the leaf, is
         // not a cherry-pick and is left alone.
         let item_split = segments.len().checked_sub(1)?;
         let prelude_index = segments[..item_split].iter().position(|segment| {
@@ -284,7 +284,7 @@ impl NamedPreludeImports {
 
         // Only one rewrite is offered per statement: it replaces the
         // statement's whole use tree, so it already covers every
-        // cherry-pick in it. It rides the first of them; the rest carry
+        // cherry-pick in it. The first of them carries it; the rest carry
         // the fallback help.
         emit(cx, first, statement.rewrite(cx));
         for &leaf in rest {
@@ -295,7 +295,7 @@ impl NamedPreludeImports {
 
 /// A rewrite onto a canonical path every importer can name is
 /// mechanical; one onto a path that is private somewhere up to the
-/// crate root needs a human's eye.
+/// crate root needs review.
 fn applicability(nameable: bool) -> Applicability {
     if nameable {
         Applicability::MachineApplicable

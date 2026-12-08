@@ -1,26 +1,31 @@
 //! Test-support building blocks for perfectionist's integration
-//! tests. These helpers materialise fixtures in a fresh temp dir —
+//! tests. These helpers materialise fixtures in a fresh temp dir:
 //! either a minimal Cargo project to shell out to `cargo dylint`
-//! against, or a throwaway copy of a compiletest UI tree (see
-//! [`ui_fixtures`]). Path inputs are taken as parameters rather than
+//! against, or a throwaway copy of a compiletest UI tree, which
+//! [`ui_test`] runs. Path inputs are taken as parameters rather than
 //! discovered, because this crate is built in isolation from any test
 //! workspace and has no access to the caller's `CARGO_TARGET_DIR` or
 //! `CARGO_MANIFEST_DIR`.
 
+pub mod autofix;
 pub mod dylint;
 pub mod manifest;
 pub mod project;
-pub mod ui_fixtures;
+pub mod ui_test;
 
-pub use dylint::{run_dylint, run_dylint_all_targets, run_dylint_fix};
+pub use dylint::{check_dylint_version, run_dylint, run_dylint_all_targets, run_dylint_fix};
 pub use manifest::{
     DylintLibrary, DylintMetadata, DylintWorkspaceMetadata, fixture_cargo_toml, fixture_dylint_toml,
 };
 pub use project::{build_project, build_project_with_config};
 pub use tempfile::TempDir;
-pub use ui_fixtures::{FixtureCopy, copy_fixtures_with_directives};
+pub use ui_test::{ConfiguredUiTest, ConfiguredUiTestBuilder};
 
 use std::path::Path;
+
+mod bless;
+mod temp_dir;
+mod ui_fixtures;
 
 /// Materialise a fixture project in a fresh [`TempDir`], run
 /// `cargo dylint --all` against it (sharing the warmed `target/`), and
@@ -42,8 +47,8 @@ pub fn run_project_with_sources(
 /// Like [`run_project_with_sources`], but appends `dylint_config` to
 /// the fixture's `dylint.toml` while staying on plain `--all` (no
 /// `--all-targets`, so `#[cfg(test)]` code is excluded). Use it for a
-/// rule that is off by default — and so must be enabled through the
-/// appended config — but whose fixtures still rely on the non-test
+/// rule that is off by default, and so has to be enabled through the
+/// appended config, but whose fixtures still rely on the non-test
 /// build. Pass an empty `dylint_config` for the default configuration.
 pub fn run_project_with_sources_and_config(
     package_name: &str,
@@ -65,9 +70,9 @@ pub fn run_project_with_sources_and_config(
 }
 
 /// Like [`run_project_with_sources`], but runs `cargo dylint`
-/// with `--all-targets` (so the unit-test target — and thus
-/// `cfg(test)` code — is checked) and lets the caller append a
-/// per-rule configuration table to the fixture's `dylint.toml`. Pass
+/// with `--all-targets`, which checks the unit-test target and so the
+/// `cfg(test)` code in it, and lets the caller append a per-rule
+/// configuration table to the fixture's `dylint.toml`. Pass
 /// an empty `dylint_config` for the default configuration.
 pub fn run_project_with_config(
     package_name: &str,

@@ -1,19 +1,20 @@
-//! Parse a repository URL — in any form a user is likely to clone or
-//! paste — into the canonical web base `https://{host}/{owner}/{repo}`
+//! Parse a repository URL, in any form a user is likely to clone or
+//! paste, into the canonical web base
+//! `https://{host}/{owner}/{repo}`
 //! that `bare_issue_reference` builds issue / PR links from.
 //!
 //! These input shapes are accepted:
 //!
-//! * an HTTP(S) URL — `https://host/owner/repo[.git]`
-//! * an `ssh://` URL — `ssh://[user@]host[:port]/owner/repo[.git]`
-//! * the scp-like shorthand — `[user@]host:owner/repo[.git]`
+//! * an HTTP(S) URL: `https://host/owner/repo[.git]`
+//! * an `ssh://` URL: `ssh://[user@]host[:port]/owner/repo[.git]`
+//! * the scp-like shorthand: `[user@]host:owner/repo[.git]`
 //!
 //! The `git@` userinfo, any `:port`, an optional `.git` suffix, and
 //! surrounding slashes are all dropped. An HTTP(S) input keeps its own
 //! scheme; the SSH forms (which carry no web scheme) map to `https`,
 //! since only the host + owner/repo matter for a *web* link.
 //!
-//! Written as small `take_*` parser combinators per
+//! Written as small `take_*` parsers per
 //! `planned-rules/IMPLEMENTATION_CONVENTIONS.md`; no regex.
 
 /// How the authority is separated from the path: `/` for the URL

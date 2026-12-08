@@ -18,7 +18,7 @@ This is a stylistic preference, not a correctness issue.
 A descriptive `let` binding documents what the right-hand
 side computed; a single-letter name does not. The rule
 allows `let n = ...` and other names in a configurable
-set of exempt identifiers for the well-worn cases
+set of exempt identifiers for the conventional cases
 (unsigned counts).
 
 ## Interaction with Clippy
@@ -29,7 +29,7 @@ crate-wide `min-ident-chars-threshold` and one shared
 allow-list spanning several kinds at once (bindings,
 parameters, item names). This rule governs `let` bindings
 alone, with its own exempt set. Enabling both is redundant
-for `let` bindings — choose per-kind control here, or
+for `let` bindings, so choose per-kind control here, or
 `min_ident_chars` for the one-knob sweep.
 
 ## Example
