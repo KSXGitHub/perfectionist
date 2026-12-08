@@ -62,6 +62,17 @@ fn value_ok(ready: bool) -> Result<(), u32> {
     if ready { Ok(work(1)).map(|_| ()) } else { Ok(()) }
 }
 
+// Not flagged: the `else` returns a value it computes, so the exit is
+// not the bare one this rule reports.
+fn returns_computed(ready: bool) -> u32 {
+    if ready {
+        work(1);
+    } else {
+        return work(0);
+    }
+    2
+}
+
 // Not flagged: the `else` computes something.
 fn else_computes(ready: bool) -> u32 {
     if ready { work(1) } else { work(2) }

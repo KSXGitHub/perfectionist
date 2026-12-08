@@ -18,6 +18,28 @@ fn upside_down(ready: bool) {
     }
 }
 
+// Bad: exactly the two statements the default allows, which is not
+// below the limit and so is still flagged.
+fn exactly_two_statements(ready: bool) {
+    if ready {
+        let first = work(1);
+        work(first);
+    } else {
+        return;
+    }
+}
+
+// Bad: one statement and a tail expression. The tail is what brings the
+// count to two, so the branch is flagged on its strength.
+fn statement_and_tail(input: Option<u32>) -> Option<u32> {
+    if let Some(value) = input {
+        let first = work(value);
+        Some(work(first))
+    } else {
+        None
+    }
+}
+
 // Good: the same as a guard clause.
 fn guard_first(ready: bool) {
     if !ready {
