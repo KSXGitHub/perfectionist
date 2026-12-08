@@ -382,4 +382,13 @@ fn an_if_let_binds_the_text(path: &Path) -> Option<String> {
     }
 }
 
+// Not flagged: a let-else whose pattern binds the decoded text, so
+// the conversion is what lets the body past the `else` use it.
+fn a_let_else_binds_the_text(path: &Path) -> Option<String> {
+    let Some(name) = path.to_str() else {
+        return None;
+    };
+    Some(name.to_owned())
+}
+
 fn main() {}
