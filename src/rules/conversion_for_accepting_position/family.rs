@@ -1,15 +1,15 @@
 //! Which comparison a pair of string-like types gets, so that dropping
 //! a conversion can be checked against the answer it would change.
 //!
-//! Every type here is compared by content, and the content comes in two
-//! kinds. A byte sequence compares byte for byte. A path compares
-//! component for component, which makes `"a/b"` and `"a//b"` equal, so
-//! the two kinds disagree on inputs a rewrite can reach.
+//! Every type here is compared by content, and the content comes in
+//! these kinds. A byte sequence is compared bytewise. A path is
+//! compared componentwise, which makes `"a/b"` and `"a//b"` equal, so
+//! the kinds disagree on inputs a rewrite can reach.
 //!
 //! std decides which kind runs from *either* operand: the impls pairing
 //! a path against an OS string or a `str` all delegate to `Path`'s own
 //! equality, so one path operand makes the whole comparison
-//! component-wise. [`comparison_kind`] is that rule.
+//! componentwise. [`comparison_kind`] answers that question.
 //!
 //! A type this module cannot name answers `None`, and a caller that
 //! cannot name all three operand types declines to report. The set is
@@ -24,14 +24,14 @@ use rustc_span::{Symbol, sym};
 /// How a type's values compare against another's.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Family {
-    /// Compared byte for byte: `str`, `OsStr`, `[u8]`, `CStr` and the
-    /// owned forms of each.
+    /// Compared bytewise: `str`, `OsStr`, `[u8]`, `CStr` and the owned
+    /// forms of each.
     Bytes,
-    /// Compared component for component: `Path` and `PathBuf`.
+    /// Compared componentwise: `Path` and `PathBuf`.
     Path,
 }
 
-/// The std types compared byte for byte, keyed by `rustc_diagnostic_item`.
+/// The std types compared bytewise, keyed by `rustc_diagnostic_item`.
 const BYTE_TYPES: &[Symbol] = &[
     clippy_sym::OsStr,
     clippy_sym::OsString,
@@ -39,7 +39,7 @@ const BYTE_TYPES: &[Symbol] = &[
     sym::CStr,
 ];
 
-/// The std types compared component for component, keyed by
+/// The std types compared componentwise, keyed by
 /// `rustc_diagnostic_item`.
 const PATH_TYPES: &[Symbol] = &[clippy_sym::Path, clippy_sym::PathBuf];
 
@@ -112,7 +112,8 @@ fn is_byte(ty: Ty<'_>) -> bool {
 /// The family a comparison between `left` and `right` runs in.
 ///
 /// One path operand is enough, because std pairs a path against an OS
-/// string or a `str` by delegating to `Path`'s own equality.
+/// string or a `str` by delegating to `Path`'s own equality, which
+/// compares components.
 pub(super) fn comparison_kind(left: Family, right: Family) -> Family {
     if left == Family::Path || right == Family::Path {
         Family::Path

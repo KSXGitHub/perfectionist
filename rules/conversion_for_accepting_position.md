@@ -12,19 +12,22 @@
 Flags a free conversion on one side of a comparison where the
 other side already compares against the unconverted value:
 
-| Written                           | Prefer                     |
-|-----------------------------------|----------------------------|
-| `os_str == OsStr::new("x")`       | `os_str == "x"`            |
-| `name.as_str() == owned.as_str()` | `name.as_str() == owned`   |
-| `bytes.as_slice() == b"xy"`       | `bytes == b"xy"`           |
+| Written                       | Prefer              |
+|-------------------------------|---------------------|
+| `os_str == OsStr::new("x")`   | `os_str == "x"`     |
+| `text == owned.as_str()`      | `text == owned`     |
+| `buffer.as_slice() == b"xy"`  | `buffer == b"xy"`   |
 
-`OsStr` has compared equal to `str` since Rust 1.0.0, so the
-wrapper names a type the comparison already knew. The
-conversions read are the ones that hand back a borrow of storage
-that already exists: `OsStr::new`, `Path::new`, and the `&self`
-views `as_str`, `as_slice`, `as_os_str`, `as_path`, `as_bytes`,
-`as_encoded_bytes`, `as_ref` and `deref`. Every comparison
-operator is read, not only `==`.
+where `owned` is a `String` and `buffer` a `Vec<u8>`. `OsStr`
+has compared equal to `str` since Rust 1.0.0, so the wrapper
+satisfies nothing the comparison had not already.
+
+A conversion is *free* when it hands back a borrow of storage
+that already exists, which is what these do: `OsStr::new`,
+`Path::new`, and the `&self` views `as_str`, `as_slice`,
+`as_os_str`, `as_path`, `as_bytes`, `as_encoded_bytes`,
+`as_ref` and `deref`. Every comparison operator is read, not
+only `==`.
 
 Where both operands carry a conversion, one of them is
 reported. Dropping both need not compile even where dropping
@@ -54,9 +57,9 @@ Left alone:
   name. A third-party type's equality could compare anything,
   so no rewrite of it preserves a known answer.
 
-The fix is offered but not applied, because dropping the
-conversion can leave an import with no other use in the file,
-and the conversion's own span does not reach that import.
+The fix is offered rather than applied, because dropping the
+conversion can leave the path it named with no other use in the
+file, and the suggestion does not remove the import.
 
 ## Why restrict this?
 
@@ -65,9 +68,9 @@ form the rule reports computes the same answer after the
 rewrite as before it. The objection is to what the reader has
 to carry:
 
-- **A type named for no reason.** `OsStr::new("x")` says an
-  `OsStr` is wanted here. The comparison already said that, by
-  having an `OsStr` as its other operand.
+- **A type named for no reason.** `OsStr::new("x")` names an
+  `OsStr`. The comparison names one already, by having an
+  `OsStr` as its other operand.
 - **A decision the reader cannot skip.** A conversion inside a
   comparison sometimes cannot be dropped without changing what
   the comparison does, so a reader who meets one has to work

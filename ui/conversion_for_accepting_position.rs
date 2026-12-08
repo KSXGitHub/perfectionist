@@ -60,7 +60,7 @@ fn byte_comparison_against_a_path(name: &OsStr, path: &Path) -> bool {
 
 // Not flagged: a path measured against a wrapped literal keeps its
 // wrapper unless `include_path_comparisons` is set, because the
-// wrapper is what says the answer is component-wise.
+// wrapper is what says the answer is componentwise.
 fn path_against_a_wrapped_literal(path: &Path) -> bool {
     path == Path::new("a/b")
 }

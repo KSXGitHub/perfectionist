@@ -66,8 +66,8 @@ that shape is not sufficient: a pairing's answer also depends on the
 `&Path` target and agrees, because the other operand is a path and
 makes both spellings compare components, where the same pairing in
 `os_str == Path::new(lit)` would not. The implementation sorts each
-operand type into the family it compares in, byte-wise or
-component-wise, and asks whether the pair of families decides the same
+operand type into the family it compares in, bytewise or
+componentwise, and asks whether the pair of families decides the same
 way before and after the rewrite.
 
 ## Statement
@@ -88,7 +88,7 @@ os_str == OsStr::new("x")
 ```
 
 **Prefer.** `OsStr` has compared equal to `str` since Rust 1.0.0, so
-the wrapper names a type the comparison already knew:
+the wrapper satisfies nothing the comparison had not already:
 
 ```rust
 os_str == "x"
@@ -122,10 +122,9 @@ every input, which
 [The rewrite is an identity](#the-rewrite-is-an-identity) establishes
 family by family. The objection is to what the reader has to carry:
 
-- **A type named for no reason.** `OsStr::new("x")` tells the reader
-  that an `OsStr` is wanted here. The comparison already told them
-  that, by having an `OsStr` as its other operand. The second telling
-  is not a second fact.
+- **A type named for no reason.** `OsStr::new("x")` names an `OsStr`.
+  The comparison names one already, by having an `OsStr` as its other
+  operand. The second naming is not a second fact.
 - **A question the reader has to answer to rule the conversion out.**
   A conversion inside a comparison sometimes cannot be dropped
   without changing what the comparison does, and
@@ -397,8 +396,8 @@ where `name` is already an `&OsStr`:
 components.iter().rposition(|name| *name == OsStr::new("src"))
 ```
 
-**Prefer.** The other operand is what says an `OsStr` is wanted, so
-the literal can stand alone:
+**Prefer.** The other operand is what names the `OsStr`, so the
+literal can stand alone:
 
 ```rust
 components.iter().rposition(|name| *name == "src")
