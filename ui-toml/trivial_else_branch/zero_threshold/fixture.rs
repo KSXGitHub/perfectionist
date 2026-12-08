@@ -11,7 +11,7 @@ fn work(value: u32) -> u32 {
     value
 }
 
-// Flagged: `return`.
+// Bad: `return`.
 fn returns(ready: bool) {
     if ready {
         work(1);
@@ -20,7 +20,7 @@ fn returns(ready: bool) {
     }
 }
 
-// Flagged: `return` with a simple value.
+// Bad: `return` with a simple value.
 fn returns_value(ready: bool) -> u32 {
     if ready {
         work(1);
@@ -30,7 +30,7 @@ fn returns_value(ready: bool) -> u32 {
     2
 }
 
-// Flagged: `break` and `continue`.
+// Bad: `break` and `continue`.
 fn loops(ready: bool) {
     loop {
         if ready {
@@ -48,8 +48,8 @@ fn loops(ready: bool) {
     }
 }
 
-// Flagged: bare values at the end of the function body — `None`,
-// `false`, `Ok(())`, `()`.
+// Bad: a bare value at the end of the function body. `None`,
+// `false`, `Ok(())` and `()` each count as one.
 fn value_none(ready: bool) -> Option<u32> {
     if ready { Some(work(1)) } else { None }
 }
@@ -103,7 +103,7 @@ fn nested_value(ready: bool) -> u32 {
     value
 }
 
-// Flagged: a diverging `else` is fine at the tail of a nested block.
+// Bad: a `return` leaves the function from a nested block too.
 fn nested_diverging(ready: bool) -> u32 {
     let value = {
         if ready {
