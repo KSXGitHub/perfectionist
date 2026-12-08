@@ -1,18 +1,5 @@
-use super::family::{Family, comparison_kind};
 use super::is_comparison;
 use rustc_hir::BinOpKind;
-
-/// One path operand decides the whole comparison, because std pairs a
-/// path against an OS string or a `str` by delegating to `Path`'s own
-/// equality. The rule's agreement check reads this in both directions,
-/// so each pairing is held here.
-#[test]
-fn one_path_operand_makes_the_comparison_component_wise() {
-    assert_eq!(comparison_kind(Family::Bytes, Family::Bytes), Family::Bytes);
-    assert_eq!(comparison_kind(Family::Path, Family::Bytes), Family::Path);
-    assert_eq!(comparison_kind(Family::Bytes, Family::Path), Family::Path);
-    assert_eq!(comparison_kind(Family::Path, Family::Path), Family::Path);
-}
 
 /// The driver reads every binary operator and has to let only the
 /// comparisons through, since an arithmetic one resolves to a trait

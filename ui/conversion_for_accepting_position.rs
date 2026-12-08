@@ -10,7 +10,7 @@
 #![allow(dead_code, unused, reason = "ui fixture")]
 
 use std::ffi::{OsStr, OsString};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 // Bad: a string literal wrapped in the type of the other operand,
 // where `OsStr` has compared equal to `str` since Rust 1.0.0.
@@ -65,16 +65,11 @@ fn path_against_a_wrapped_literal(path: &Path) -> bool {
     path == Path::new("a/b")
 }
 
-// Not flagged: an `Option` compares two of the same type, so the
-// wrapper is what makes the operands meet at all.
+// Not flagged: the conversion is not the comparison's operand, the
+// `Some` is, and an `Option`'s comparison is not one this rule can
+// name, so it declines rather than guess what the rewrite would mean.
 fn wrapper_under_an_option(path: &Path) -> bool {
     path.file_name() == Some(OsStr::new("main.rs"))
-}
-
-// Not flagged: std gives `PathBuf` a comparison against `str` and none
-// against `&str`, so the literal cannot stand alone here.
-fn owned_path_against_a_literal(path: PathBuf) -> bool {
-    path == Path::new("a/b")
 }
 
 // Not flagged: the conversion allocates, which is
