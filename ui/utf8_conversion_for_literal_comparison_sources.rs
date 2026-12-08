@@ -52,6 +52,8 @@ fn equality_over_paths_rewritten(path: &Path, owned: PathBuf) {
 fn equality_over_bytes(bytes: &[u8], owned: Vec<u8>, boxed: Box<[u8]>) {
     if str::from_utf8(bytes) == Ok("yes") {}
     if String::from_utf8_lossy(bytes) == "yes" {}
+    if String::from_utf8_lossy(&owned) == "yes" {}
+    if String::from_utf8_lossy(&boxed) == "yes" {}
     if String::from_utf8(owned).unwrap() == "yes" {}
     if str::from_utf8(&boxed).unwrap() == "yes" {}
 }

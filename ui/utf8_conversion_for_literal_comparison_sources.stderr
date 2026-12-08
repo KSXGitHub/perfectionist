@@ -98,6 +98,30 @@ LL +     if bytes == b"yes" {}
 warning: this converts to UTF-8 only to measure the result against string literals
   --> $DIR/utf8_conversion_for_literal_comparison_sources.rs:LL:CC
    |
+LL |     if String::from_utf8_lossy(&owned) == "yes" {}
+   |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: compare the value without converting it
+   |
+LL -     if String::from_utf8_lossy(&owned) == "yes" {}
+LL +     if owned == b"yes" {}
+   |
+
+warning: this converts to UTF-8 only to measure the result against string literals
+  --> $DIR/utf8_conversion_for_literal_comparison_sources.rs:LL:CC
+   |
+LL |     if String::from_utf8_lossy(&boxed) == "yes" {}
+   |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: compare the value without converting it
+   |
+LL -     if String::from_utf8_lossy(&boxed) == "yes" {}
+LL +     if &boxed[..] == b"yes" {}
+   |
+
+warning: this converts to UTF-8 only to measure the result against string literals
+  --> $DIR/utf8_conversion_for_literal_comparison_sources.rs:LL:CC
+   |
 LL |     if String::from_utf8(owned).unwrap() == "yes" {}
    |        ^^^^^^^^^^^^^^^^^^^^^^^^
    |
