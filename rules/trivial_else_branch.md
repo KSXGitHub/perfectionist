@@ -10,28 +10,31 @@
 ## What it does
 
 Flags an `if` or `if let` whose `else` branch does nothing but
-leave — a bare `return`, `break`, or `continue`, or, when the
-`if` is the last expression of a function body, a bare value such
-as `None`, `false`, or `Ok(())` — while the branch before it holds
-at least `min_then_statements` (default `2`) statements, its tail
+leave, while the branch before it holds at least
+`min_then_statements` (default `2`) statements, its tail
 expression included.
+
+A branch leaves by a bare `return`, `break`, or `continue`.
+Where the `if` is the last expression of a function body, a
+bare value such as `None`, `false`, or `Ok(())` leaves too,
+since it is what the function returns.
 
 Only an `if` in statement position or at the end of a block is
 flagged; one whose value feeds a `let` or a call is left alone,
 as is an `else if` chain, and an `if` produced by a macro.
 
-Test code is measured like any other code; set
-`exempt_tests` to leave it alone.
+Test code is measured like any other code.
 
 ## Why restrict this?
 
 This is a stylistic preference, not a correctness issue. Such an
 `if` is a guard clause written upside down: the case that
-leaves comes last and the real work sits indented under a
-condition the reader has to carry to the bottom. Inverting it —
-`if !ready { return; }` or `let Some(item) = next else { return; }`
-— puts the exit first, where the reader dismisses it, and lets
-the work stand at the function's own level. Every level saved
+leaves comes last, and the real work sits indented under a
+condition the reader has to carry to the bottom. Inverting it
+puts the exit first, where the reader dismisses it, and lets
+the work stand at the function's own level. An `if` inverts to
+`if !ready { return; }`, and an `if let` to
+`let Some(item) = next else { return; };`. Every level saved
 this way is one the nesting rule never has to count.
 
 ## Interaction with Clippy
@@ -85,12 +88,3 @@ Configure via `dylint.toml` under `["perfectionist::trivial_else_branch"]`. Ever
 The fewest statements, tail expression included, the branch
 before the `else` must hold for the `if` to be flagged. Defaults
 to `2`.
-
-### Field: `exempt_tests`
-
-- _Type:_ `boolean`
-- _Optional_
-
-Whether test code is left alone: an `if` inside a `#[cfg(test)]`
-module, a `#[test]` function, or an integration-test or
-benchmark target. Defaults to `false`.
