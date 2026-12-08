@@ -56,14 +56,20 @@ cargo llvm-cov clean --workspace
 export TMPDIR="${TMPDIR:-/tmp}/perfectionist-tests"
 mkdir -p "$TMPDIR"
 cargo test --test <file stem under tests/>
-cargo llvm-cov report --lcov --output-path target/coverage/coverage.lcov
-cargo llvm-cov report --text --output-dir target/coverage
+cargo llvm-cov report --package <package> --lcov --output-path target/coverage/coverage.lcov
+cargo llvm-cov report --package <package> --text --output-dir target/coverage
 ```
 
 Run the test targets that hold the tests the change adds or edits: the `ui`
 target for a fixture under `ui/`, the target under `tests/` for a directory
 under `ui-toml/`, and `--package <package> --lib` for a unit test. Their
 profiles add up into one report.
+
+Give both report commands a `--package` for each package the change adds
+lines to, by the `name` in its `Cargo.toml`. A report covers only the packages
+it is given. Given none, it covers the `perfectionist` package alone and
+leaves out the files of the workspace's other packages, such as those under
+`tools/`.
 
 Leave out the targets that run `cargo dylint` over a crate under
 `tests/fixtures/`. They load a library cached under
@@ -86,16 +92,21 @@ targets reach reads as a hole, so check a hole against them before settling it.
 ## 2. Find the holes the change adds
 
 ```bash
-.claude/skills/coverage-holes/scripts/uncovered-added-lines.bash target/coverage/coverage.lcov
+just coverage-holes target/coverage/coverage.lcov
 ```
 
-The script diffs the working tree against where the branch left `master`. A
-second argument names another base, such as the start of a revision range
-this skill was given. It prints each run of lines that the change adds and the
-report records as never run. A hole outside the change is not this skill's
-business, even when the change's tests come near it.
+Run it as a command of its own, outside the block in step 1. Under the block's
+variables, cargo would build the tool with coverage, and every later run of it
+would write a `.profraw` file into the repository.
 
-Before it prints a hole, the script checks that the report measured the change.
+The tool diffs the working tree against where the branch left `master`, and
+counts a Rust file git does not track as added in full. A second argument
+names another base, such as the start of a revision range this skill was given.
+It prints each run of lines that the change adds and the report records as
+never run. A hole outside the change is not this skill's business, even when
+the change's tests come near it.
+
+Before it prints a hole, the tool checks that the report measured the change.
 It leaves out tests and fixtures, which no report lists. It fails when the
 report lists a file the change adds lines to without any line of it run, or
 lists none of those files: it names them on stderr, prints no hole, and exits
@@ -105,11 +116,11 @@ Run step 1 again with the targets that reach them, and delete no code on a
 report that failed the check.
 
 Where the report lists some of the files the change adds lines to and not
-others, the check covers the listed ones, and the script names the others on
+others, the check covers the listed ones, and the tool names the others on
 stderr. No report lists a file with no function, such as `src/rules.rs`, or a
 file whose name cargo-llvm-cov's default filter drops, such as
 `src/rules/excessive_inline_tests.rs`, and no report can show the coverage of
-the second kind. Any other file the script names there was not compiled by the
+the second kind. Any other file the tool names there was not compiled by the
 run, so run a target that compiles it.
 
 The LCOV report counts lines and the text report counts regions within a line,

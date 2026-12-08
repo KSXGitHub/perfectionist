@@ -65,6 +65,11 @@ warmup-integration-tests:
 install-dev-tools:
   cargo --config 'target."cfg(all())".linker="cc"' run --locked --target-dir target/dev-tools-cc --package _dev_tools -- "$(pwd)" install
 
+# Print the lines a change adds to Rust files that an LCOV report records as never run
+[positional-arguments]
+coverage-holes report *base:
+  cargo --config 'target."cfg(all())".linker="cc"' run --locked --quiet --target-dir target/dev-tools-cc --package _coverage_holes -- "$@"
+
 # Set up git hooks
 install-git-hooks:
   git config core.hooksPath .githooks
