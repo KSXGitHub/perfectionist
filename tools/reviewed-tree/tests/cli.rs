@@ -52,26 +52,30 @@ fn stage(dir: &Path, content: &str) {
     git(dir, &["add", "--all"]);
 }
 
-/// Commits the staged tree under a fixed identity, with no signature and
-/// no hooks, so the git configuration of the machine running the test
-/// cannot fail the commit.
+/// A fixed identity and no signature, so that the git configuration of the
+/// machine running the test, which may have neither an identity nor a key,
+/// cannot fail a commit or a merge.
+const COMMITTER: [&str; 6] = [
+    "-c",
+    "user.name=test",
+    "-c",
+    "user.email=test@example.com",
+    "-c",
+    "commit.gpgsign=false",
+];
+
+/// Runs git as [`COMMITTER`].
+fn git_as_committer(dir: &Path, args: &[&str]) -> Output {
+    git_output(dir, &[&COMMITTER[..], args].concat())
+}
+
+/// Commits the staged tree as [`COMMITTER`], with no hooks.
 fn commit_staged(dir: &Path, message: &str) {
-    git(
+    let output = git_as_committer(
         dir,
-        &[
-            "-c",
-            "user.name=test",
-            "-c",
-            "user.email=test@example.com",
-            "-c",
-            "commit.gpgsign=false",
-            "commit",
-            "--quiet",
-            "--no-verify",
-            "--message",
-            message,
-        ],
+        &["commit", "--quiet", "--no-verify", "--message", message],
     );
+    assert!(output.status.success(), "git commit failed: {output:?}");
 }
 
 fn reviewed_tree(dir: &Path, args: &[&str], stdin: &str) -> Output {
@@ -242,15 +246,15 @@ fn unmerged_index_refused() {
     git(dir.path(), &["checkout", "--quiet", "-"]);
     stage(dir.path(), "main\n");
     commit_staged(dir.path(), "main");
-    let merge = git_output(dir.path(), &["merge", "--quiet", "side"]);
+    let merge = git_as_committer(dir.path(), &["merge", "side"]);
     assert!(
-        !merge.status.success(),
+        String::from_utf8_lossy(&merge.stdout).contains("CONFLICT"),
         "expected a conflict, got {merge:?}",
     );
     let output = check_commit(dir.path());
+    let stderr = stderr(&output);
     assert!(
-        !output.status.success(),
-        "expected a refusal, got {output:?}",
+        !output.status.success() && stderr.contains("git exited with status"),
+        "expected a refusal from a failed git run, got {output:?}",
     );
-    assert!(stderr(&output).contains("git exited with status"));
 }
