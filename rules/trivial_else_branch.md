@@ -23,8 +23,6 @@ Only an `if` in statement position or at the end of a block is
 flagged; one whose value feeds a `let` or a call is left alone,
 as is an `else if` chain, and an `if` produced by a macro.
 
-Test code is measured like any other code.
-
 ## Why restrict this?
 
 This is a stylistic preference, not a correctness issue. Such an
