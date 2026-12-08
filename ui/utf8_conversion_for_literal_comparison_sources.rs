@@ -10,6 +10,7 @@
 #![register_tool(perfectionist)]
 #![allow(dead_code, unused, reason = "ui fixture")]
 
+use std::borrow::Cow;
 use std::ffi::{CStr, CString, OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::str;
@@ -189,6 +190,13 @@ mod elsewhere {
 // shares the name and holds UTF-8 already.
 fn a_path_defined_elsewhere(path: &elsewhere::Path) -> bool {
     path.to_str() == Some("main.rs")
+}
+
+// Not flagged: a value that reaches bytes through a deref rather than
+// being a buffer of them. The conversion takes it, and the byte
+// comparison a rewrite would leave behind does not compile.
+fn only_derefs_to_bytes(bytes: Cow<'_, [u8]>) -> bool {
+    String::from_utf8_lossy(&bytes) == "yes"
 }
 
 fn main() {}

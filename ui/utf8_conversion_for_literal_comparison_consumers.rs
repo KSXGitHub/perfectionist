@@ -174,6 +174,22 @@ fn an_arm_names_a_constant(path: &Path) -> u8 {
     }
 }
 
+struct Expected;
+
+impl Expected {
+    const NAME: &str = "main.rs";
+}
+
+// Not flagged: the arm names an associated constant. The rewrite
+// spells its literals as bytes, which a constant's name does not
+// carry, whichever path names it.
+fn an_arm_names_an_associated_constant(path: &Path) -> u8 {
+    match path.to_str() {
+        Some(Expected::NAME) => 1,
+        _ => 0,
+    }
+}
+
 // Not flagged: an ordering comparison rather than an equality. An
 // `Option` orders its `None` below every `Some`, which no comparison
 // of the value's own form reproduces.
