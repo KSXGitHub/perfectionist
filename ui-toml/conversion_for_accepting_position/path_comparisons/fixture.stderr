@@ -1,0 +1,9 @@
+warning: `Path::new` converts a value this comparison already accepts
+  --> $DIR/fixture.rs:LL:CC
+   |
+LL |     path == Path::new("a/b")
+   |             ^^^^^^^^^^^^^^^^ help: compare against the value directly: `"a/b"`
+   |
+   = note: `#[warn(perfectionist::conversion_for_accepting_position)]` on by default
+
+warning: N warnings emitted

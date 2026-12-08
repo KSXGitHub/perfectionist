@@ -8,6 +8,7 @@ pub mod bare_issue_reference;
 pub mod bare_url;
 pub mod clap_help_markdown;
 pub mod cloning_getter;
+pub mod conversion_for_accepting_position;
 pub mod core_instead_of_std;
 pub mod costless_to_conversion;
 pub mod em_dash_prose;

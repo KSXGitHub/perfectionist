@@ -1029,6 +1029,37 @@ fn wrap_fn_block(fn_name: &str, body: TokenStream) -> TokenStream {
     out
 }
 
+/// `#[derive(SynthConversionForAcceptingPosition)]` +
+/// `#[synth_conversion_for_accepting_position]` →
+/// `fn _synth_conversion_for_accepting_position() { let _ = BUFFER == b"magic".as_slice(); }`,
+/// where every token of the statement inherits the user-span of
+/// `synth_conversion_for_accepting_position` and the wrapping `fn`
+/// keeps the derive's call-site span.
+///
+/// The conversion's own span is then a user span, which
+/// `Span::from_expansion` and `report_in_external_macro: false` both
+/// let through. Only the enclosing item's `def_span` still says where
+/// the conversion lives, which is what `hir_in_external_macro` reads.
+///
+/// `BUFFER` is the fixture's own `static`.
+#[proc_macro_derive(
+    SynthConversionForAcceptingPosition,
+    attributes(synth_conversion_for_accepting_position)
+)]
+pub fn synth_conversion_for_accepting_position(input: TokenStream) -> TokenStream {
+    let attr_span = find_attr_span(input, "synth_conversion_for_accepting_position").expect(
+        "`#[derive(SynthConversionForAcceptingPosition)]` requires a \
+         `#[synth_conversion_for_accepting_position]`",
+    );
+    let body = respan(
+        r#"let _ = BUFFER == b"magic".as_slice();"#
+            .parse()
+            .expect("valid tokens"),
+        attr_span,
+    );
+    wrap_fn_block("_synth_conversion_for_accepting_position", body)
+}
+
 fn find_attr_span(input: TokenStream, name: &str) -> Option<Span> {
     let tokens: Vec<TokenTree> = input.into_iter().collect();
     for window in tokens.windows(2) {

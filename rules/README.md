@@ -46,6 +46,10 @@ Lint-control attributes use the `perfectionist::` namespace.
 
   getter returns an owned copy of a field where a borrow would serve
 
+- [`conversion_for_accepting_position`](./conversion_for_accepting_position.md) (default: `active`).
+
+  conversion on a comparison operand that the other operand already accepts unconverted
+
 - [`core_instead_of_std`](./core_instead_of_std.md) (default: `inactive`).
 
   item named through `core` or `alloc` instead of `std`

@@ -31,6 +31,45 @@ it to object to.
 
 That gap is this rule.
 
+## Status
+
+The comparison position ships, so the rest of this file is the spec
+for what does not.
+
+Implemented, in `src/rules/conversion_for_accepting_position.rs`:
+
+- The comparison position over every operator, with the conversion set
+  in [(a)](#a-the-conversion).
+- The conditions in
+  [(c)](#c-the-position-has-to-accept-the-operand-unconverted),
+  [(d)](#d-the-conversion-carries-nothing-else) and
+  [(e)](#e-the-rewrite-must-select-an-impl-that-agrees), and every
+  exemption the [Exemptions](#exemptions) list names.
+- `include_path_comparisons`, with the version gate
+  [Configuration](#configuration) asks for.
+- The suggestion as `Applicability::MaybeIncorrect`, per
+  [The fix can orphan an import](#the-fix-can-orphan-an-import).
+
+Not implemented:
+
+- **The argument position.** [Difficulty](#difficulty) rates it Hard
+  and records that it finds nothing in this repository, so it ships
+  separately rather than holding the comparison position back. The
+  spec for it is [(b)](#b-the-position) and the argument half of
+  [(c)](#c-the-position-has-to-accept-the-operand-unconverted).
+
+One divergence from what this file proposed. The agreement check in
+[(e)](#e-the-rewrite-must-select-an-impl-that-agrees) is described
+here as a set of pairings of a source type with a target type, and
+that shape is not sufficient: a pairing's answer also depends on the
+*other* operand. `path == Path::new(lit)` pairs a `&str` source with a
+`&Path` target and agrees, because the other operand is a path and
+makes both spellings compare components, where the same pairing in
+`os_str == Path::new(lit)` would not. The implementation sorts each
+operand type into the family it compares in, byte-wise or
+component-wise, and asks whether the pair of families decides the same
+way before and after the rewrite.
+
 ## Statement
 
 A value is converted so that it will fit the position it is about to
