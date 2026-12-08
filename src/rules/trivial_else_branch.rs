@@ -254,10 +254,14 @@ fn is_simple_value(expr: &Expr<'_>) -> bool {
 }
 
 /// Statements in the branch before the `else`, its tail expression
-/// included; a branch that is not a block is one expression.
+/// included.
+///
+/// rustc lowers the branch of every `if` and `if let` to a block, so a
+/// branch that is not a block never reaches this function. The
+/// fallback is what keeps the binding total.
 fn then_statements(then: &Expr<'_>) -> usize {
     let ExprKind::Block(block, _) = then.kind else {
-        return 1;
+        return 0;
     };
     block.stmts.len() + usize::from(block.expr.is_some())
 }
