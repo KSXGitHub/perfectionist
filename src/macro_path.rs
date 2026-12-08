@@ -121,7 +121,7 @@ pub(crate) fn entry_matches(entry: &[String], invocation: &rustc_ast::Path) -> b
     segments[start..]
         .iter()
         .zip(entry.iter())
-        .all(|(segment, entry_segment)| segment.ident.name.as_str() == entry_segment.as_str())
+        .all(|(segment, entry_segment)| segment.ident.name.as_str() == entry_segment)
 }
 
 #[cfg(test)]
