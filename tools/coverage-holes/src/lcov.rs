@@ -65,9 +65,11 @@ impl Coverage {
             } else if let Some(fields) = record.strip_prefix("DA:") {
                 let path = current
                     .as_ref()
-                    .ok_or_else(|| error(ParseErrorKind::LineOutsideFile))?;
+                    .ok_or(ParseErrorKind::LineOutsideFile)
+                    .map_err(error)?;
                 let (line, count) = parse_line_record(fields)
-                    .ok_or_else(|| error(ParseErrorKind::MalformedLine))?;
+                    .ok_or(ParseErrorKind::MalformedLine)
+                    .map_err(error)?;
                 let ran = coverage
                     .files
                     .entry(path.clone())
