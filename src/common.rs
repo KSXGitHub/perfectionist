@@ -114,8 +114,8 @@ impl RuleSelector {
 /// baseline (each rule's `DEFAULT_STATE` constant) and the
 /// user-supplied override (the `enable` / `disable` arrays in
 /// `dylint.toml`) take the same values, so a single type is used
-/// end-to-end and no `bool` ever bridges the two. Mirrors
-/// `gen-docs`'s own copy of this enum (separate crate, same shape).
+/// end-to-end and no `bool` ever bridges the two. Mirrors the copy
+/// in `pages/src/model.rs` (separate crate, same shape).
 /// The doc generator reads each rule's `DEFAULT_STATE` constant
 /// directly to render the rule's catalogue entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -621,7 +621,7 @@ automated self-lint did not run.
 
 ## The docs-site JavaScript
 
-The JavaScript under `tools/gen-docs/` is formatted by
+The JavaScript under `pages/` is formatted by
 [oxfmt](https://oxc.rs/docs/guide/usage/formatter.html) and linted by
 [oxlint](https://oxc.rs/docs/guide/usage/linter.html), both pinned in
 [`package.json`](package.json) and configured in
@@ -702,12 +702,14 @@ Only the rule under test may fire on the crate, because a fixture is
 linted like any other crate here and must report nothing by the last
 round. Store it formatted, because each round ends with rustfmt.
 
-## Generated documentation site (`tools/gen-docs/`)
+## Generated documentation site (`pages/`, `tools/gen-docs/`)
 
 The lint catalogue at <https://ksxgithub.github.io/perfectionist/>
 is rendered by `tools/gen-docs/` into a single, self-contained
-`gh-pages/index.html`. These preferences shape what may go on
-the page:
+`gh-pages/index.html`. The page itself is the `pages/` crate: its
+maud templates, and the stylesheets, scripts and icons it links.
+`tools/gen-docs/` extracts the rules that fill it and writes the
+result. These preferences shape what may go on the page:
 
 - **CSS over JavaScript.** Reach for CSS first; only add an inline
   `<script>` when CSS genuinely can't express the behaviour. When
@@ -728,7 +730,7 @@ the page:
   override the UA rule and the element will stay visible despite
   `hidden`. Pair the pattern with a sweeping
   `[hidden] { display: none !important }` reset (already in
-  `tools/gen-docs/src/style/base.css`) to make `hidden` unconditional,
+  `pages/src/style/base.css`) to make `hidden` unconditional,
   or qualify every author `display` declaration with
   `:not([hidden])`. The reset is the standard fix and is shipped
   by Bootstrap / Tailwind / most CSS resets.
@@ -960,9 +962,9 @@ Keep it conservative for the same reason its links are absolute.
 
 The constraint is not "GitHub invented it" but "the other
 renderers drop it". Rustdoc parses CommonMark plus a few
-extensions, and `tools/gen-docs/` parses with `pulldown-cmark`
+extensions, and `gen-docs` parses with `pulldown-cmark`
 under `ENABLE_TABLES | ENABLE_STRIKETHROUGH | ENABLE_FOOTNOTES`
-(`tools/gen-docs/src/render/markdown.rs`). What survives each:
+(`pages/src/render/markdown.rs`). What survives each:
 
 | Feature                   | rustdoc      | `gen-docs`   | GitHub   |
 |---------------------------|--------------|--------------|----------|
