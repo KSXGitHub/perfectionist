@@ -1,6 +1,6 @@
 //! Render the collected [`Rule`]s into `index.html` plus the sibling
 //! assets it links: the stylesheets ([`STYLESHEETS`]) and the page
-//! scripts ([`PAGE_SCRIPTS`]), each written as a standalone file. The
+//! scripts ([`PAGE_SCRIPT_FILES`]), each written as a standalone file. The
 //! page itself stays a single document so every reader of the catalogue
 //! can ctrl-F across every rule's prose without page loads; the CSS and
 //! JS live in their own files (rather than inlined) so each can be
@@ -145,17 +145,15 @@ pub(crate) const SEARCH_OVERLAY_SCRIPT: &str = include_str!("search_overlay.js")
 /// File name [`SEARCH_OVERLAY_SCRIPT`] is written under.
 pub(crate) const SEARCH_OVERLAY_SCRIPT_FILENAME: &str = "search_overlay.js";
 
-/// The page scripts, in the order `<body>` loads them. Both the
-/// foot-of-`<body>` `<script src>` tags and the `<head>`
-/// `<link rel="preload" as="script">` hints are generated from this slice,
-/// so they can't drift.
+/// Every page script with the source it ships, as `(filename, contents)`,
+/// in the order `<body>` loads them. Both the foot-of-`<body>`
+/// `<script src>` tags and the `<head>` `<link rel="preload" as="script">`
+/// hints are generated from this list's names, so what the page loads is
+/// what is written beside it.
 ///
 /// Every library precedes whatever reads its global: the four files
 /// `match.js` is composed from precede it, and it precedes `rank.js`,
 /// which reads its matchers.
-/// Every page script with the source it ships, as `(filename, contents)`.
-/// [`PAGE_SCRIPTS`] is this list's names, so what the page loads is what
-/// is written beside it.
 pub(crate) const PAGE_SCRIPT_FILES: &[(&str, &str)] = &[
     (NAV_TOGGLE_SCRIPT_FILENAME, NAV_TOGGLE_SCRIPT),
     (THEME_TOGGLE_SCRIPT_FILENAME, THEME_TOGGLE_SCRIPT),
@@ -169,21 +167,6 @@ pub(crate) const PAGE_SCRIPT_FILES: &[(&str, &str)] = &[
     (HIGHLIGHT_SCRIPT_FILENAME, HIGHLIGHT_SCRIPT),
     (FILTER_BOXES_SCRIPT_FILENAME, FILTER_BOXES_SCRIPT),
     (SEARCH_OVERLAY_SCRIPT_FILENAME, SEARCH_OVERLAY_SCRIPT),
-];
-
-pub(crate) const PAGE_SCRIPTS: &[&str] = &[
-    NAV_TOGGLE_SCRIPT_FILENAME,
-    THEME_TOGGLE_SCRIPT_FILENAME,
-    CONFIG_TOGGLE_SCRIPT_FILENAME,
-    MATCH_TEXT_SCRIPT_FILENAME,
-    MATCH_SCORE_SCRIPT_FILENAME,
-    MATCH_ADMIT_SCRIPT_FILENAME,
-    MATCH_TIERS_SCRIPT_FILENAME,
-    MATCH_SCRIPT_FILENAME,
-    RANK_SCRIPT_FILENAME,
-    HIGHLIGHT_SCRIPT_FILENAME,
-    FILTER_BOXES_SCRIPT_FILENAME,
-    SEARCH_OVERLAY_SCRIPT_FILENAME,
 ];
 
 /// `id` of the search overlay itself, shared by the overlay markup in
@@ -261,7 +244,7 @@ pub(crate) fn render_page(rules: &[Rule], context: &RenderContext<'_>) -> String
                 }
                 link rel="stylesheet" href=(HIGHLIGHT_CSS_LIGHT_FILENAME);
                 link rel="stylesheet" href=(HIGHLIGHT_CSS_DARK_FILENAME);
-                @for &src in PAGE_SCRIPTS {
+                @for &(src, _) in PAGE_SCRIPT_FILES {
                     link rel="preload" as="script" href=(src);
                 }
             }
@@ -319,7 +302,7 @@ pub(crate) fn render_page(rules: &[Rule], context: &RenderContext<'_>) -> String
                     "."
                 }
                 (icon_sprite())
-                @for &src in PAGE_SCRIPTS {
+                @for &(src, _) in PAGE_SCRIPT_FILES {
                     script src=(src) {}
                 }
             }
