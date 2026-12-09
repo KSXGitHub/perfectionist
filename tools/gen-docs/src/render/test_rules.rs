@@ -64,7 +64,7 @@ fn config_key_offers_a_line_break_after_every_underscore() {
         fields: vec![ConfigField {
             name: "some_field".to_owned(),
             type_label: "bool".to_owned(),
-            doc_markdown: String::new(),
+            doc_markdown: "Some field.".to_owned(),
             optionality: Optionality::Optional,
         }],
         custom_types: Vec::new(),

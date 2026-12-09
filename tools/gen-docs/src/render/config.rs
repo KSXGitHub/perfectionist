@@ -62,13 +62,7 @@ pub(crate) fn config_section(config: &ConfigDoc) -> Markup {
                             (field.optionality.as_ref())
                         }
                     }
-                    dd {
-                        @if field.doc_markdown.is_empty() {
-                            p {
-                                em { "Undocumented." }
-                            }
-                        } @else { (PreEscaped(markdown_to_html(&field.doc_markdown))) }
-                    }
+                    dd { (PreEscaped(markdown_to_html(&field.doc_markdown))) }
                 }
             }
             @if !config.custom_types.is_empty() {
@@ -112,13 +106,7 @@ fn custom_type_block(ty: &TypeDoc) -> Markup {
                                         }
                                     }
                                 }
-                                dd {
-                                    @if variant.doc_markdown.is_empty() {
-                                        p {
-                                            em { "Undocumented." }
-                                        }
-                                    } @else { (PreEscaped(markdown_to_html(&variant.doc_markdown))) }
-                                }
+                                dd { (PreEscaped(markdown_to_html(&variant.doc_markdown))) }
                             }
                         }
                     }
@@ -132,13 +120,7 @@ fn custom_type_block(ty: &TypeDoc) -> Markup {
                                     " : "
                                     code.config-type { (field.type_label) }
                                 }
-                                dd {
-                                    @if field.doc_markdown.is_empty() {
-                                        p {
-                                            em { "Undocumented." }
-                                        }
-                                    } @else { (PreEscaped(markdown_to_html(&field.doc_markdown))) }
-                                }
+                                dd { (PreEscaped(markdown_to_html(&field.doc_markdown))) }
                             }
                         }
                     }

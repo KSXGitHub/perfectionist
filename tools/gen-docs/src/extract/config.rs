@@ -8,7 +8,7 @@ use crate::extract::serde_attrs::{
 };
 use crate::extract::shared::SharedTypes;
 use crate::extract::ty::{collect_referenced_idents, find_type_doc, is_option, toml_type_label};
-use crate::model::{ConfigDoc, ConfigField, Optionality};
+use crate::model::{ConfigDoc, ConfigField, Optionality, TypeDoc, TypeKind};
 use std::collections::BTreeSet;
 use std::path::Path;
 use syn::{Attribute, Expr, ExprLit, Item, Lit};
@@ -44,6 +44,48 @@ fn check_empty_config_doc(source_path: &Path, attrs: &[Attribute], fields: &[Con
             source_path.display(),
             fields.len(),
         );
+    }
+}
+
+/// Require a doc comment on every item a rule's Configuration section
+/// lists: each `Config` field, and each variant or field of a
+/// project-local type those fields reach. The catalogue shows that
+/// comment as the item's whole description, so an item without one
+/// would be listed with nothing to say what it does. Panics naming the
+/// file and every undocumented item.
+pub(crate) fn check_config_documented(source_path: &Path, config: &ConfigDoc) {
+    let undocumented = config
+        .fields
+        .iter()
+        .filter(|field| field.doc_markdown.is_empty())
+        .map(|field| format!("- `Config` field `{}`", field.name))
+        .chain(config.custom_types.iter().flat_map(undocumented_members))
+        .collect::<Vec<_>>();
+    if !undocumented.is_empty() {
+        panic!(
+            "{}: these configuration items have no doc comment:\n{}\n\nDocument \
+             what each one means, and for a `Config` field with a default, \
+             that default.",
+            source_path.display(),
+            undocumented.join("\n"),
+        );
+    }
+}
+
+/// The variants or fields of `ty` that have no doc comment, one list
+/// line each.
+fn undocumented_members(ty: &TypeDoc) -> Vec<String> {
+    match &ty.kind {
+        TypeKind::Enum { variants } => variants
+            .iter()
+            .filter(|variant| variant.doc_markdown.is_empty())
+            .map(|variant| format!("- `{}` variant `{}`", ty.name, variant.rust_name))
+            .collect(),
+        TypeKind::Struct { fields } => fields
+            .iter()
+            .filter(|field| field.doc_markdown.is_empty())
+            .map(|field| format!("- `{}` field `{}`", ty.name, field.name))
+            .collect(),
     }
 }
 

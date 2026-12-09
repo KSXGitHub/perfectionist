@@ -270,17 +270,11 @@ fn write_metadata(out: &mut String, label: &str, value: Option<&str>) {
 
 /// Append a doc-comment block, normalising trailing whitespace so
 /// the surrounding heading-then-blank-line rhythm stays consistent.
-/// An empty comment falls back to an italicised "Undocumented.",
-/// the same placeholder the HTML renderer uses, for the same
-/// reason: a silently empty section reads as a layout bug.
+/// `doc` is never empty: the extractor refuses an item without one.
 fn append_doc(doc: &str, out: &mut String) {
-    if doc.is_empty() {
-        let _ = writeln!(out, "*Undocumented.*");
-    } else {
-        out.push_str(doc);
-        if !doc.ends_with('\n') {
-            out.push('\n');
-        }
+    out.push_str(doc);
+    if !doc.ends_with('\n') {
+        out.push('\n');
     }
     out.push('\n');
 }

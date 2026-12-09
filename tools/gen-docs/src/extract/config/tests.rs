@@ -1,4 +1,4 @@
-use super::{EMPTY_CONFIG_DOC, extract_config};
+use super::{EMPTY_CONFIG_DOC, check_config_documented, extract_config};
 use crate::extract::shared::SharedTypes;
 use crate::model::Optionality;
 use core::fmt::Write as _;
@@ -185,4 +185,56 @@ fn configured_config_rejects_the_knob_less_doc_comment() {
     let source = config_source(EMPTY_CONFIG_DOC, "{ count: usize }");
     let file = syn::parse_file(&source).unwrap();
     let _ = extract_config(Path::new("demo.rs"), &file, &SharedTypes::default());
+}
+
+/// A `Config` reaching a project-local enum and struct, with a doc
+/// comment on every item its Configuration section lists.
+const DOCUMENTED_CONFIG: &str = r#"
+    const CONFIG_KEY: &str = "perfectionist::demo";
+
+    struct Config {
+        /// How many.
+        count: usize,
+        /// Which mode.
+        mode: Mode,
+        /// How far.
+        limits: Limits,
+    }
+
+    enum Mode {
+        /// Quickly.
+        Fast,
+        /// Carefully.
+        Slow,
+    }
+
+    struct Limits {
+        /// How deep.
+        depth: usize,
+    }
+"#;
+
+fn check_documented(source: &str) {
+    let file = syn::parse_file(source).unwrap();
+    let config = extract_config(Path::new("demo.rs"), &file, &SharedTypes::default());
+    check_config_documented(Path::new("demo.rs"), &config);
+}
+
+#[test]
+fn a_fully_documented_configuration_passes() {
+    check_documented(DOCUMENTED_CONFIG);
+}
+
+/// Each kind of item is checked, and every undocumented one is named
+/// rather than only the first, so one run lists everything to fix.
+#[test]
+#[should_panic(
+    expected = "- `Config` field `count`\n- `Mode` variant `Fast`\n- `Limits` field `depth`"
+)]
+fn every_undocumented_configuration_item_is_named() {
+    let source = DOCUMENTED_CONFIG
+        .replace("/// How many.\n", "")
+        .replace("/// Quickly.\n", "")
+        .replace("/// How deep.\n", "");
+    check_documented(&source);
 }
