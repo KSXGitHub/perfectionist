@@ -278,6 +278,8 @@ fn take_escape(input: &str) -> Option<(u8, &str)> {
 /// Takes three octal digits as the byte they spell.
 fn take_octal_byte(input: &str) -> Option<(u8, &str)> {
     let digits = input.get(..3)?;
+    // `u8::from_str_radix` accepts a leading `+`, so without this check
+    // `\+12` would read as byte 10.
     if !digits.bytes().all(|byte| matches!(byte, b'0'..=b'7')) {
         return None;
     }
