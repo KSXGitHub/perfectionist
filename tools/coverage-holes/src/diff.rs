@@ -12,13 +12,24 @@
 //! counts them off, so a removed or added line that starts with `--- `,
 //! `+++ ` or `@@ ` is not read as a header.
 
+#[cfg(test)]
+pub(crate) mod test_fixtures;
+
 use super::take::take_number;
 use core::mem;
 use core::ops::RangeInclusive;
 use derive_more::Display;
 
 #[cfg(test)]
-mod tests;
+mod test_added_lines;
+#[cfg(test)]
+mod test_file_headers;
+#[cfg(test)]
+mod test_hunks;
+#[cfg(test)]
+mod test_malformed;
+#[cfg(test)]
+mod test_quoted_paths;
 
 /// The lines a change adds to one file.
 #[derive(Debug, PartialEq, Eq)]

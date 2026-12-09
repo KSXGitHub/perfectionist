@@ -6,7 +6,13 @@ use super::lcov::{Coverage, FileCoverage};
 use std::fmt;
 
 #[cfg(test)]
-mod tests;
+mod test_check;
+#[cfg(test)]
+mod test_fixtures;
+#[cfg(test)]
+mod test_holes;
+#[cfg(test)]
+mod test_tests_and_fixtures;
 
 /// A run of consecutive lines the change adds and the report records as
 /// never run.

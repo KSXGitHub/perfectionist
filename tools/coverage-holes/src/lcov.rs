@@ -10,7 +10,13 @@ use std::collections::HashMap;
 use std::path::Path;
 
 #[cfg(test)]
-mod tests;
+mod test_fixtures;
+#[cfg(test)]
+mod test_lines;
+#[cfg(test)]
+mod test_paths;
+#[cfg(test)]
+mod test_records;
 
 /// The source files an LCOV report lists, each by its path relative to
 /// the repository's top level, or by its absolute path when it lies
