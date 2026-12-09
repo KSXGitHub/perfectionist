@@ -73,20 +73,7 @@ A fix can change a file the repository generates or records:
 
 A fix to a Rust file goes through `just all` like any other change to one.
 
-## 6. Record the review
-
-Before a commit, once the fixes are staged, run:
-
-```bash
-.claude/skills/review-prose/scripts/reviewed-tree.bash record
-```
-
-It records the staged tree. In Claude Code, the hook in
-[`.claude/settings.json`](../../settings.json) refuses a `git commit` whose
-staged tree is not the one recorded, so anything staged after the record
-needs another review and another record.
-
-## 7. Report
+## 6. Report
 
 List each violation: where it is, which convention it breaks (by heading), and
 how it was fixed. If the diff held none, say so.
