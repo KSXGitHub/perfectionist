@@ -9,8 +9,7 @@ use std::fmt;
 mod tests;
 
 /// A run of consecutive lines the change adds and the report records as
-/// never run. It prints as `<path>:<line>` for a run of one line, and as
-/// `<path>:<first>-<last>` otherwise.
+/// never run.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Hole {
     path: String,
@@ -49,10 +48,9 @@ pub(crate) enum Outcome {
 /// Finds the holes `changes` add, and checks that `coverage` measured
 /// them.
 ///
-/// The check leaves out tests and fixtures, which no report lists. It
-/// fails when the report lists a file the change adds lines to without any
-/// line of it run, or lists none of those files, since either way every
-/// line of them would read as a hole.
+/// The check leaves out tests and fixtures. It fails with
+/// [`Outcome::Idle`] or [`Outcome::NoneListed`], since in either case every
+/// line of the files they name would read as a hole.
 pub(crate) fn find_holes(changes: &[AddedLines], coverage: &Coverage) -> Outcome {
     let mut holes = Vec::new();
     let mut unlisted = Vec::new();

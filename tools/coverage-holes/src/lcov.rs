@@ -106,8 +106,7 @@ fn relative_path(path: &str, toplevel: &Path) -> String {
         .to_owned()
 }
 
-/// Parses the fields of a `DA:` record: `<line>,<count>`, optionally
-/// followed by `,<checksum>`.
+/// Parses the fields after `DA:` into the line and how often it ran.
 fn parse_line_record(fields: &str) -> Option<(u32, u64)> {
     let (line, rest) = take_number(fields)?;
     let rest = rest.strip_prefix(',')?;

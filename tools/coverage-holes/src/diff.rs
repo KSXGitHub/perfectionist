@@ -175,8 +175,8 @@ impl HunkHeader {
     }
 }
 
-/// Parses a hunk header after its leading `@@ `:
-/// `-<old>[,<count>] +<new>[,<count>] @@`, followed by anything.
+/// Parses a hunk header after its leading `@@ `, ignoring whatever follows
+/// the ` @@` that closes its ranges.
 fn parse_hunk_header(header: &str) -> Option<HunkHeader> {
     let rest = header.strip_prefix('-')?;
     let (_, rest) = take_number::<u32>(rest)?;
@@ -206,8 +206,8 @@ fn take_count(input: &str) -> Option<(u32, &str)> {
     }
 }
 
-/// Parses the name of a file header after its leading `+++ `: the path
-/// with its `b/` prefix, or `None` for `/dev/null`.
+/// Parses the name of a file header after its leading `+++ ` into the path
+/// without its `b/` prefix, or into `None` for `/dev/null`.
 fn parse_file_header(name: &str) -> Option<Option<String>> {
     let name = name.strip_suffix('\t').unwrap_or(name);
     if name == "/dev/null" {
@@ -222,9 +222,8 @@ fn parse_file_header(name: &str) -> Option<Option<String>> {
     path.strip_prefix("b/").map(str::to_owned).map(Some)
 }
 
-/// Takes a `"`-delimited string with the C-style escapes git quotes a path
-/// with: `\a`, `\b`, `\t`, `\n`, `\v`, `\f`, `\r`, `\"`, `\\`, and a
-/// backslash followed by three octal digits for any other byte.
+/// Takes a `"`-delimited string, undoing the C-style escapes git quotes a
+/// path with.
 fn take_quoted(input: &str) -> Option<(String, &str)> {
     let mut rest = input.strip_prefix('"')?;
     let mut bytes = Vec::new();

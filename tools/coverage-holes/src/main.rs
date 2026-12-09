@@ -1,6 +1,6 @@
-//! Prints the lines a change adds to Rust files that an LCOV report
-//! records as never run, for the `coverage-holes` skill in
-//! `.claude/skills/coverage-holes/SKILL.md`.
+//! The command that the `coverage-holes` skill runs, as
+//! `.claude/skills/coverage-holes/SKILL.md` describes. The `description`
+//! in `Cargo.toml` says what it prints.
 //!
 //! Each hole goes to stdout as `<path>:<line>`, or as
 //! `<path>:<first>-<last>` for a run of consecutive lines. Before it
@@ -28,9 +28,7 @@ use holes::{Outcome, find_holes};
 use lcov::Coverage;
 
 #[derive(Parser)]
-#[clap(
-    about = "Print the lines a change adds to Rust files that an LCOV report records as never run"
-)]
+#[clap(about)]
 struct Cli {
     #[clap(help = "The LCOV report of the coverage run")]
     report: PathBuf,

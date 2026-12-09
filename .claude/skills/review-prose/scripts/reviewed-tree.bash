@@ -33,8 +33,8 @@ record() {
 
 check() {
   # The hook's `if` filter is best-effort: Claude Code runs the hook for
-  # any command it cannot split into subcommands. Only a command that
-  # holds a commit is this hook's business.
+  # any command it cannot split into subcommands, so the hook looks for
+  # `git commit` itself.
   grep -qF 'git commit' || return 0
 
   local toplevel

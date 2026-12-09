@@ -193,9 +193,9 @@ fn empty_report_fails_the_check() {
     );
 }
 
-/// Tests and fixtures are left out of the check, so a change to them alone
-/// passes with an empty report, and one beside an idle file does not
-/// rescue it.
+/// Tests and fixtures are left out of the check: a change to them alone
+/// passes with an empty report, and a change that also leaves a file idle
+/// fails the check even when the report lists the test file as run.
 #[test]
 fn tests_and_fixtures_left_out_of_the_check() {
     let changes = [

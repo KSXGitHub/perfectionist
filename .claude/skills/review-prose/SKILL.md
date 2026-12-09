@@ -20,12 +20,13 @@ so read them from the files every time rather than from memory.
 
 ## 2. Read the conventions
 
-Read both files whole. Every section about how prose is written applies, and
-so does every section that governs one kind of doc, such as a rule's
-`declare_tool_lint!` rustdoc, a `Config` field doc, a fixture label or a
-planning file. Several conventions cover only some docs, such as shipped docs
-or rustdoc-bound docs, and each says which docs those are. Settle which kind of
-doc each passage is before you apply them.
+Read `CLAUDE.md` and `planned-rules/IMPLEMENTATION_CONVENTIONS.md` whole.
+Every section about how prose is written applies, and so does every section
+that governs one kind of doc, such as a rule's `declare_tool_lint!` rustdoc, a
+`Config` field doc, a fixture label or a planning file. Several conventions
+cover only some docs, such as shipped docs or rustdoc-bound docs, and each
+says which docs those are. Settle which kind of doc each passage is before you
+apply them.
 
 ## 3. Collect the passages
 

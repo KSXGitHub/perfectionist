@@ -105,15 +105,10 @@ impl Repository {
         self.write(REPORT, &text);
     }
 
-    /// Runs the binary in `dir` with `args`.
-    fn run_in(&self, dir: &Path, args: &[&str]) -> Output {
-        run(dir, args)
-    }
-
     /// Runs the binary at the top level on the report, with `args` after
     /// it.
     fn run(&self, args: &[&str]) -> Output {
-        self.run_in(self.path(), &[&[REPORT], args].concat())
+        run(self.path(), &[&[REPORT], args].concat())
     }
 }
 
@@ -318,10 +313,7 @@ fn diff_format_configuration_ignored() {
     assert_holes(&repository.run(&[]), expected);
     let report = repository.path().join(REPORT);
     let report = report.to_str().expect("a UTF-8 path");
-    assert_holes(
-        &repository.run_in(&repository.path().join("src"), &[report]),
-        expected,
-    );
+    assert_holes(&run(&repository.path().join("src"), &[report]), expected);
 }
 
 /// `diff.interHunkContext` and `GIT_DIFF_OPTS` are switched off. Each would
@@ -357,7 +349,7 @@ fn run_from_a_subdirectory() {
         ("src/new.rs", &[(1, 1), (2, 0)]),
         ("tools/x/new.rs", &[(1, 1), (2, 0)]),
     ]);
-    let output = repository.run_in(&repository.path().join("src"), &["../coverage.lcov"]);
+    let output = run(&repository.path().join("src"), &["../coverage.lcov"]);
     assert_holes(
         &output,
         "src/lib.rs:2\ntools/x/main.rs:2\nsrc/new.rs:2\ntools/x/new.rs:2\n",

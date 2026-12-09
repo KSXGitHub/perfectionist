@@ -1,6 +1,6 @@
 ---
 name: coverage-holes
-description: Run the tests a change adds under llvm-cov coverage, find the lines the change adds that no test runs, and close each hole by adding the test that reaches it or deleting it as dead code. Run before opening a pull request, and before pushing more commits to an open one, when those commits add or edit Rust code.
+description: Run the tests a change adds under llvm-cov coverage, find the lines the change adds that no test runs, and settle each hole by adding the test that reaches it or deleting it as dead code. Run before opening a pull request, and before pushing more commits to an open one, when those commits add or edit Rust code.
 argument-hint: "[revision range]"
 ---
 
@@ -29,10 +29,22 @@ directory the report never reads, so none of the lint's lines are measured.
 nested ones included, instruments the workspace's crates and writes its
 profiles where `cargo llvm-cov report` reads them.
 
-Run the whole block as one shell command from the repository root. The
-variables it exports last only as long as that shell, and the reports have to
-be written under them, since `cargo llvm-cov report` finds the profiles
-through them.
+Run this block from the repository root as one shell command:
+
+```bash
+export CARGO_TARGET_DIR="$PWD/target/coverage"
+source <(cargo llvm-cov show-env --sh)
+cargo llvm-cov clean --workspace
+export TMPDIR="${TMPDIR:-/tmp}/perfectionist-tests"
+mkdir -p "$TMPDIR"
+cargo test --test <file stem under tests/>
+cargo llvm-cov report --package <package> --lcov --output-path target/coverage/coverage.lcov
+cargo llvm-cov report --package <package> --text --output-dir target/coverage
+```
+
+The variables the block exports last only as long as its shell, and the
+reports have to be written under them, since `cargo llvm-cov report` finds the
+profiles through them.
 
 The block builds into `target/coverage`, a target directory of its own. The
 instrumented build then leaves the ordinary one under `target/debug` alone, and
@@ -49,23 +61,12 @@ no test ran the change. Keep it, and run every target the change needs inside
 the one block: a second block cleans again, and its report holds only its own
 targets.
 
-```bash
-export CARGO_TARGET_DIR="$PWD/target/coverage"
-source <(cargo llvm-cov show-env --sh)
-cargo llvm-cov clean --workspace
-export TMPDIR="${TMPDIR:-/tmp}/perfectionist-tests"
-mkdir -p "$TMPDIR"
-cargo test --test <file stem under tests/>
-cargo llvm-cov report --package <package> --lcov --output-path target/coverage/coverage.lcov
-cargo llvm-cov report --package <package> --text --output-dir target/coverage
-```
-
 Run the test targets that hold the tests the change adds or edits: the `ui`
 target for a fixture under `ui/`, the target under `tests/` for a directory
 under `ui-toml/`, and `--package <package> --lib` for a unit test. Their
 profiles add up into one report.
 
-Give both report commands a `--package` for each package the change adds
+Give each report command a `--package` for each package the change adds
 lines to, by the `name` in its `Cargo.toml`. A report covers only the packages
 it is given. Given none, it covers the `perfectionist` package alone and
 leaves out the files of the workspace's other packages, such as those under
@@ -103,8 +104,8 @@ The tool diffs the working tree against where the branch left `master`, and
 counts a Rust file git does not track as added in full. A second argument
 names another base, such as the start of a revision range this skill was given.
 It prints each run of lines that the change adds and the report records as
-never run. A hole outside the change is not this skill's business, even when
-the change's tests come near it.
+never run. Leave a hole outside the change alone, even in a function the
+change's tests call.
 
 Before it prints a hole, the tool checks that the report measured the change.
 It leaves out tests and fixtures, which no report lists. It fails when the

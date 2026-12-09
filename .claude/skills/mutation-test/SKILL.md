@@ -88,8 +88,9 @@ just test-js
 
 `--test ui` runs the whole `ui/` sweep, since compiletest takes no filter
 here. It reports each fixture's diff on its own, so mutations to several
-fixtures can share one run. Mutations to code cannot share a run, because each
-changes what every fixture sees.
+fixtures can share one run. Mutations to code cannot share a run: each one
+changes the code that every fixture runs through, so a failure does not show
+which mutation caused it.
 
 Never bless while a mutation is in place. `just bless` and
 `PERFECTIONIST_BLESS=true` record whatever the mutant printed, so the test
