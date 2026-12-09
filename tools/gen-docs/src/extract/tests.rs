@@ -1,5 +1,5 @@
 use super::collect_rules;
-use _pages::model::DefaultState;
+use crate::model::DefaultState;
 use std::fs;
 use std::path::PathBuf;
 

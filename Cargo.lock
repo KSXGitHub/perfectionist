@@ -34,12 +34,17 @@ dependencies = [
  "cargo_toml",
  "clap",
  "command-extra",
+ "maud",
  "pipe-trait",
  "proc-macro2",
+ "pulldown-cmark",
+ "quick-xml",
  "quote",
  "strum",
  "syn",
+ "syntect",
  "text-block-macros",
+ "two-face",
 ]
 
 [[package]]
@@ -47,13 +52,6 @@ name = "_pages"
 version = "0.0.0"
 dependencies = [
  "maud",
- "pipe-trait",
- "pulldown-cmark",
- "quick-xml",
- "strum",
- "syntect",
- "text-block-macros",
- "two-face",
 ]
 
 [[package]]

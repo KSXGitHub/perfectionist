@@ -12,7 +12,7 @@
 //! where the catalogue writes them rather than copied in, so what the
 //! page reports is what the catalogue is running.
 
-use crate::render::{
+use crate::catalogue::{
     MATCH_ADMIT_SCRIPT_FILENAME, MATCH_SCORE_SCRIPT_FILENAME, MATCH_SCRIPT_FILENAME,
     MATCH_TEXT_SCRIPT_FILENAME, MATCH_TIERS_SCRIPT_FILENAME, RANK_SCRIPT_FILENAME,
 };
@@ -34,7 +34,7 @@ pub(crate) const TEST_PAGE_CSS_FILENAME: &str = "tests.css";
 const CATALOGUE_FILENAME: &str = "index.html";
 
 /// The catalogue sheet this page borrows, which is the first of
-/// [`crate::render::STYLESHEETS`].
+/// [`crate::catalogue::STYLESHEETS`].
 const BASE_STYLESHEET_FILENAME: &str = "base.css";
 
 /// The registry and assertions the cases register against. Loaded
@@ -138,24 +138,36 @@ pub(crate) const TEST_LIBRARIES: &[&str] = &[
     RANK_SCRIPT_FILENAME,
 ];
 
-/// Every script the page loads, in load order.
-pub(crate) fn test_page_scripts() -> Vec<&'static str> {
-    let mut scripts = TEST_LIBRARIES.to_vec();
-    scripts.push(TEST_HARNESS_SCRIPT.0);
-    scripts.extend(TEST_FIXTURE_SCRIPTS.iter().map(|&(name, _)| name));
-    scripts.extend(TEST_CASE_SCRIPTS.iter().map(|&(name, _)| name));
-    scripts.push(TEST_REPORT_SCRIPT.0);
-    scripts
+/// Every file this page needs written beside it that the catalogue does
+/// not already ship, as lists of `(filename, contents)`.
+pub const TEST_PAGE_ASSETS: &[&[(&str, &str)]] = &[
+    &[(TEST_PAGE_CSS_FILENAME, TEST_PAGE_CSS), TEST_HARNESS_SCRIPT],
+    TEST_FIXTURE_SCRIPTS,
+    TEST_CASE_SCRIPTS,
+    &[TEST_REPORT_SCRIPT],
+];
+
+/// Every script the page loads, in load order, each drawn by `tag`.
+fn in_load_order(tag: fn(&str) -> Markup) -> Markup {
+    html! {
+        @for src in TEST_LIBRARIES { (tag(src)) }
+        (tag(TEST_HARNESS_SCRIPT.0))
+        @for &(src, _) in TEST_FIXTURE_SCRIPTS { (tag(src)) }
+        @for &(src, _) in TEST_CASE_SCRIPTS { (tag(src)) }
+        (tag(TEST_REPORT_SCRIPT.0))
+    }
 }
 
-/// Every file this page needs written beside it that the catalogue does
-/// not already ship, as `(filename, contents)`.
-pub fn test_page_assets() -> Vec<(&'static str, &'static str)> {
-    let mut assets = vec![(TEST_PAGE_CSS_FILENAME, TEST_PAGE_CSS), TEST_HARNESS_SCRIPT];
-    assets.extend(TEST_FIXTURE_SCRIPTS.iter().copied());
-    assets.extend(TEST_CASE_SCRIPTS.iter().copied());
-    assets.push(TEST_REPORT_SCRIPT);
-    assets
+fn preload(src: &str) -> Markup {
+    html! {
+        link rel="preload" as="script" href=(src);
+    }
+}
+
+fn script(src: &str) -> Markup {
+    html! {
+        script src=(src) {}
+    }
 }
 
 pub fn render_test_page() -> String {
@@ -175,9 +187,7 @@ pub fn render_test_page() -> String {
                 title { "perfectionist docs-site JS tests" }
                 link rel="stylesheet" href=(BASE_STYLESHEET_FILENAME);
                 link rel="stylesheet" href=(TEST_PAGE_CSS_FILENAME);
-                @for src in test_page_scripts() {
-                    link rel="preload" as="script" href=(src);
-                }
+                (in_load_order(preload))
             }
             body {
                 h1 { "docs-site JS tests" }
@@ -192,9 +202,7 @@ pub fn render_test_page() -> String {
                 // has no other way of knowing: one an engine rejects
                 // outright registers nothing.
                 div id="cases" data-expected-groups=(TEST_CASE_SCRIPTS.len()) {}
-                @for src in test_page_scripts() {
-                    script src=(src) {}
-                }
+                (in_load_order(script))
             }
         }
     };

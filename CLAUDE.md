@@ -708,8 +708,20 @@ The lint catalogue at <https://ksxgithub.github.io/perfectionist/>
 is rendered by `tools/gen-docs/` into a single, self-contained
 `gh-pages/index.html`. The page itself is the `pages/` crate: its
 maud templates, and the stylesheets, scripts and icons it links.
-`tools/gen-docs/` extracts the rules that fill it and writes the
-result. These preferences shape what may go on the page:
+`tools/gen-docs/` extracts the rules, decides what fills each
+template, and writes the result.
+
+Nothing in `pages/` knows what a rule is. A template takes what it
+shows as arguments, as strings, flags and already-rendered `Markup`,
+and lays it out. Control flow over those arguments belongs in the
+template: a loop over the items it is given, a piece shown only when
+present, a flag choosing between two classes. Anything that interprets
+the extracted data belongs in `tools/gen-docs/`, among it converting
+markdown, deriving an anchor or a URL from a rule's name, and matching
+on a model enum. So does any processing of the assets themselves, such
+as rewriting the icons into the page's sprite.
+
+These preferences shape what may go on the page:
 
 - **CSS over JavaScript.** Reach for CSS first; only add an inline
   `<script>` when CSS genuinely can't express the behaviour. When
@@ -962,9 +974,9 @@ Keep it conservative for the same reason its links are absolute.
 
 The constraint is not "GitHub invented it" but "the other
 renderers drop it". Rustdoc parses CommonMark plus a few
-extensions, and `gen-docs` parses with `pulldown-cmark`
+extensions, and `tools/gen-docs/` parses with `pulldown-cmark`
 under `ENABLE_TABLES | ENABLE_STRIKETHROUGH | ENABLE_FOOTNOTES`
-(`pages/src/render/markdown.rs`). What survives each:
+(`tools/gen-docs/src/render/markdown.rs`). What survives each:
 
 | Feature                   | rustdoc      | `gen-docs`   | GitHub   |
 |---------------------------|--------------|--------------|----------|

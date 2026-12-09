@@ -10,12 +10,3 @@ workspace = true
 
 [dependencies]
 maud = "0.27.0"
-pipe-trait = "0.4.0"
-pulldown-cmark = { version = "0.13.4", default-features = false, features = ["html"] }
-quick-xml = "0.39.4"
-strum = { version = "0.28.0", features = ["derive"] }
-syntect = { version = "5.2.0", default-features = false, features = ["default-fancy"] }
-two-face = { version = "0.5.1", default-features = false, features = ["syntect-fancy"] }
-
-[dev-dependencies]
-text-block-macros = "0.2.0"

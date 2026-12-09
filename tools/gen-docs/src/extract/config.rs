@@ -8,7 +8,7 @@ use crate::extract::serde_attrs::{
 };
 use crate::extract::shared::SharedTypes;
 use crate::extract::ty::{collect_referenced_idents, find_type_doc, is_option, toml_type_label};
-use _pages::model::{ConfigDoc, ConfigField, Optionality};
+use crate::model::{ConfigDoc, ConfigField, Optionality};
 use std::collections::BTreeSet;
 use std::path::Path;
 use syn::{Attribute, Expr, ExprLit, Item, Lit};

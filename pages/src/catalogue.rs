@@ -1,21 +1,23 @@
-//! Render the collected [`Rule`]s into `index.html` plus the sibling
-//! assets it links: the stylesheets ([`STYLESHEETS`]) and the page
-//! scripts ([`PAGE_SCRIPT_FILES`]), each written as a standalone file. The
+//! The catalogue page, `index.html`, and the sibling assets it links:
+//! the stylesheets ([`STYLESHEETS`]) and the page scripts
+//! ([`PAGE_SCRIPT_FILES`]), each written as a standalone file. The
 //! page itself stays a single document so every reader of the catalogue
 //! can ctrl-F across every rule's prose without page loads; the CSS and
 //! JS live in their own files (rather than inlined) so each can be
 //! edited and cached independently and so future changes can add or
 //! split sheets without touching the others. GitHub Pages serves the
 //! whole output directory verbatim.
+//!
+//! The page is put together from the templates here, one call per piece:
+//! a [`rule_article`] per rule, an [`index_row`] per rule and so on, each
+//! handed to the next as [`Markup`]. What a piece says arrives as an
+//! argument, and so does any HTML rendered elsewhere, such as a rule's
+//! documentation converted from markdown.
 
-pub(crate) mod config;
-pub mod markdown;
+pub mod config;
 
 use crate::icons;
-use crate::model::{DefaultState, NAMESPACE, RenderContext, Rule};
-use crate::render::config::config_section;
-use crate::render::markdown::{markdown_inline_to_html, markdown_to_html};
-use maud::{DOCTYPE, Markup, PreEscaped, html};
+use maud::{DOCTYPE, Markup, html};
 
 /// The static stylesheets, each emitted as its own file beside
 /// `index.html` and linked with a dedicated `<link rel="stylesheet">`.
@@ -33,19 +35,18 @@ pub const STYLESHEETS: &[(&str, &str)] = &[
     ("dark.css", include_str!("style/dark.css")),
 ];
 
-/// File name the light-mode syntect-generated highlight CSS (see
-/// [`markdown::HIGHLIGHT_CSS`]`.light`) is written under. It is linked
-/// *after* the static [`STYLESHEETS`] so its classes win where they
-/// overlap, matching the cascade order of the previous single inline
-/// `<style>`. Named `highlight-light.css` for symmetry with its dark
-/// counterpart.
+/// File name the light-mode syntax-highlighting stylesheet is written
+/// under. `gen-docs` generates it, along with the markup whose classes
+/// it colours. It is linked *after* the static [`STYLESHEETS`] so its
+/// classes win where they overlap, matching the cascade order of the
+/// previous single inline `<style>`. Named `highlight-light.css` for
+/// symmetry with its dark counterpart.
 pub const HIGHLIGHT_CSS_LIGHT_FILENAME: &str = "highlight-light.css";
 
-/// File name the dark-mode highlight CSS (see
-/// [`markdown::HIGHLIGHT_CSS`]`.dark`) is written under. Linked after
-/// [`HIGHLIGHT_CSS_LIGHT_FILENAME`]; its rules are scoped under a
-/// higher-specificity ancestor so they re-colour the same syntax
-/// classes only when the effective theme is dark.
+/// File name the dark-mode syntax-highlighting stylesheet is written
+/// under. Linked after [`HIGHLIGHT_CSS_LIGHT_FILENAME`]; its rules are
+/// scoped under a higher-specificity ancestor so they re-colour the
+/// same syntax classes only when the effective theme is dark.
 pub const HIGHLIGHT_CSS_DARK_FILENAME: &str = "highlight-dark.css";
 
 /// The navigation script, written beside `index.html` and loaded via
@@ -196,16 +197,6 @@ const INDEX_FILTER_LABEL: &str = "Filter the index by lint name";
 /// Accessible name of the navigation filter. See [`INDEX_FILTER_LABEL`].
 const NAV_FILTER_LABEL: &str = "Filter the navigation by lint name";
 
-/// Every [`icon`]'s symbol, hidden. That works only because they
-/// are `<symbol>`s, since `<use>` cannot instantiate a
-/// `display: none` target.
-///
-/// A `<use>` the parser meets first draws nothing until this arrives,
-/// costing paint and never layout: the stylesheet sizes it.
-fn icon_sprite() -> Markup {
-    PreEscaped(icons::sprite())
-}
-
 /// One `<use>` of the sprite symbol `id`.
 ///
 /// The reference is spelled twice: Safari did not read SVG 2's plain
@@ -223,12 +214,30 @@ fn icon(id: &str, class: &str) -> Markup {
     }
 }
 
-pub fn render_page(rules: &[Rule], context: &RenderContext<'_>) -> String {
-    let RenderContext {
-        git_ref,
-        commit_sha,
-        repo_url,
-    } = *context;
+/// The whole catalogue page.
+///
+/// `git_ref` is what the page documents, named in its title and banner,
+/// and `commit_sha` the commit that resolved to, named in its footer.
+/// `repo_url` is where the banner's README link points, and `namespace`
+/// the tool namespace the banner says lint-control attributes use.
+/// `nav_items`, `index_rows` and `articles` hold one [`nav_item`],
+/// [`index_row`] and [`rule_article`] per rule, in the order the page
+/// lists the rules. `icon_sprite` holds the symbol every icon on the
+/// page draws.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each is a part of the page `gen-docs` fills in, and a struct bundling them would be a data model in a crate that holds none"
+)]
+pub fn page(
+    git_ref: &str,
+    commit_sha: &str,
+    repo_url: &str,
+    namespace: &str,
+    nav_items: &[Markup],
+    index_rows: &[Markup],
+    articles: &[Markup],
+    icon_sprite: Markup,
+) -> String {
     let markup: Markup = html! {
         (DOCTYPE)
         html lang="en" {
@@ -250,7 +259,7 @@ pub fn render_page(rules: &[Rule], context: &RenderContext<'_>) -> String {
             }
             body {
                 h1 id="catalogue" { "perfectionist lints" }
-                (nav_drawer(rules))
+                (nav_drawer(nav_items))
                 (search_toggle())
                 (search_templates())
                 (settings_panel())
@@ -263,7 +272,7 @@ pub fn render_page(rules: &[Rule], context: &RenderContext<'_>) -> String {
                     "perfectionist is a Dylint plugin; see the "
                     a href=(repo_url) { "README" }
                     " for setup. Lint-control attributes use the "
-                    code { (NAMESPACE) }
+                    code { (namespace) }
                     " namespace."
                 }
                 h2.index-heading { "Index" (filter_toggle("index", INDEX_FILTER_LABEL)) }
@@ -277,23 +286,11 @@ pub fn render_page(rules: &[Rule], context: &RenderContext<'_>) -> String {
                         }
                     }
                     tbody {
-                        @for rule in rules {
-                            tr {
-                                td {
-                                    a href={ "#" (anchor_for(&rule.namespaced)) } {
-                                        code.index-lint-name {
-                                            (breakable_lint_name(unnamespaced(&rule.namespaced)))
-                                        }
-                                    }
-                                }
-                                td { (state_badge(rule.default_state)) }
-                                td { (PreEscaped(markdown_inline_to_html(&rule.short_desc))) }
-                            }
-                        }
+                        @for row in index_rows { (row) }
                     }
                 }
                 h2 { "Rules" }
-                @for rule in rules { (rule_article(rule, context)) }
+                @for article in articles { (article) }
                 footer {
                     "Generated from "
                     code { "src/rules/" }
@@ -301,7 +298,12 @@ pub fn render_page(rules: &[Rule], context: &RenderContext<'_>) -> String {
                     code { (commit_sha) }
                     "."
                 }
-                (icon_sprite())
+                // Every icon's symbol, hidden. That works only because they
+                // are `<symbol>`s, since `<use>` cannot instantiate a
+                // `display: none` target. A `<use>` the parser meets first
+                // draws nothing until this arrives, costing paint and never
+                // layout: the stylesheet sizes it.
+                (icon_sprite)
                 @for &(src, _) in PAGE_SCRIPT_FILES {
                     script src=(src) {}
                 }
@@ -621,7 +623,7 @@ fn theme_option(symbol: &str, value: &str, label: &str, checked: bool) -> Markup
 /// inside the overlay in normal flow rather than as a fixed-position
 /// sibling, so it's never affected by visual-viewport quirks even on
 /// browsers where `position: fixed` drifts with the URL bar.
-fn nav_drawer(rules: &[Rule]) -> Markup {
+fn nav_drawer(items: &[Markup]) -> Markup {
     html! {
         button
             .nav-toggle
@@ -645,86 +647,108 @@ fn nav_drawer(rules: &[Rule]) -> Markup {
             }
             (filter_container("nav", NAV_FILTER_LABEL))
             ul.nav-sidebar-list {
-                @for rule in rules {
-                    li {
-                        a href={ "#" (anchor_for(&rule.namespaced)) } {
-                            code { (breakable_lint_name(unnamespaced(&rule.namespaced))) }
-                        }
-                    }
-                }
+                @for item in items { (item) }
             }
         }
     }
 }
 
-fn rule_article(rule: &Rule, context: &RenderContext<'_>) -> Markup {
-    let RenderContext {
-        commit_sha,
-        repo_url,
-        ..
-    } = *context;
-    // Build the URL-friendly path by joining components with `/`
-    // instead of `Path::display`, which uses the host's native
-    // separator and would emit `\` on Windows.
-    let source_path = rule
-        .relative_source
-        .components()
-        .map(|component| component.as_os_str().to_string_lossy().into_owned())
-        .collect::<Vec<_>>()
-        .join("/");
-    let source_url = format!("{repo_url}/blob/{commit_sha}/{source_path}");
+/// One rule's entry in the navigation drawer: its `name`, without the
+/// namespace, linking to the [`rule_article`] whose `id` is `anchor`.
+pub fn nav_item(anchor: &str, name: &str) -> Markup {
     html! {
-        article.rule id=(anchor_for(&rule.namespaced)) {
-            h2.rule-heading {
-                code {
-                    a   .rule-anchor
-                        href={ "#" (anchor_for(&rule.namespaced)) }
-                        aria-label="Permalink to this rule"
-                    { (icon(icons::RULE_ANCHOR.id, "rule-anchor-icon")) }
-                    span.lint-prefix { (NAMESPACE) }
-                    wbr;
-                    span.lint-name { (breakable_lint_name(unnamespaced(&rule.namespaced))) }
-                }
-                a.rule-jump-link href="#catalogue" aria-label="Back to catalogue" {
-                    (icon(icons::RULE_JUMP.id, "rule-jump-icon"))
-                    " top"
-                }
-            }
-            p.rule-statement {
-                (state_badge(rule.default_state))
-                (PreEscaped(markdown_inline_to_html(&rule.short_desc)))
-            }
-            (PreEscaped(markdown_to_html(&rule.doc_markdown)))
-            (config_section(&rule.config))
-            p.source {
-                "Source: "
-                a href=(source_url) {
-                    code { (source_path) }
-                }
+        li {
+            a href={ "#" (anchor) } {
+                code { (breakable_lint_name(name)) }
             }
         }
     }
 }
 
-fn state_badge(default_state: DefaultState) -> Markup {
+/// One rule's row in the index table: its `name`, without the namespace,
+/// linking to the [`rule_article`] whose `id` is `anchor`, then its
+/// [`state_badge`] and its one-line `description`.
+pub fn index_row(anchor: &str, name: &str, state: Markup, description: Markup) -> Markup {
     html! {
-        span class=(default_state.css_class()) { (default_state.word()) }
+        tr {
+            td {
+                a href={ "#" (anchor) } {
+                    code.index-lint-name { (breakable_lint_name(name)) }
+                }
+            }
+            td { (state) }
+            td { (description) }
+        }
     }
 }
 
-/// Build the in-page anchor for a rule. The fragment is
-/// `/rule/<kebab-name>`, a `/rule/` prefix plus the rule's
-/// unnamespaced name with `_` swapped for `-`, so a permalink
-/// reads `#/rule/path-qualification-mismatch` rather than the old
-/// `#perfectionist-path_qualification_mismatch`. The leading slash makes the
-/// fragment look like a route, and the value doubles as the
-/// target element's `id`. Slashes are legal in an HTML `id`
-/// (only ASCII whitespace is forbidden) and in a URL fragment,
-/// but they are *not* legal in a bare CSS id selector, so any JS
-/// that resolves the fragment must use `getElementById`, not
-/// `querySelector("#" + ...)`.
-fn anchor_for(namespaced: &str) -> String {
-    format!("/rule/{}", unnamespaced(namespaced).replace('_', "-"))
+/// Whether a rule's pass is installed by default, as a badge showing
+/// `word`. `active` picks between two classes rather than one class with
+/// a parameter, so a colour or border change for either state is one CSS
+/// rule.
+pub fn state_badge(active: bool, word: &str) -> Markup {
+    html! {
+        span.state.state-active[active].state-inactive[!active] { (word) }
+    }
+}
+
+/// The heading of the [`rule_article`] whose `id` is `anchor`: a
+/// permalink to it, the lint's `namespace` and `name` printed as two
+/// spans, and a link back to the top of the page.
+pub fn rule_heading(anchor: &str, namespace: &str, name: &str) -> Markup {
+    html! {
+        h2.rule-heading {
+            code {
+                a.rule-anchor href={ "#" (anchor) } aria-label="Permalink to this rule" {
+                    (icon(icons::RULE_ANCHOR.id, "rule-anchor-icon"))
+                }
+                span.lint-prefix { (namespace) }
+                wbr;
+                span.lint-name { (breakable_lint_name(name)) }
+            }
+            a.rule-jump-link href="#catalogue" aria-label="Back to catalogue" {
+                (icon(icons::RULE_JUMP.id, "rule-jump-icon"))
+                " top"
+            }
+        }
+    }
+}
+
+/// The line naming the file a rule is defined in, `path`, linking to it
+/// at `url`.
+pub fn source_link(url: &str, path: &str) -> Markup {
+    html! {
+        p.source {
+            "Source: "
+            a href=(url) {
+                code { (path) }
+            }
+        }
+    }
+}
+
+/// One rule's article, with `anchor` as its `id`. `heading` is its
+/// [`rule_heading`]. Its [`state_badge`] and one-line `description` open
+/// it as one statement, followed by its documentation (`doc`), its
+/// [`config::config_section`] and its [`source_link`].
+pub fn rule_article(
+    anchor: &str,
+    heading: Markup,
+    state: Markup,
+    description: Markup,
+    doc: Markup,
+    config: Markup,
+    source: Markup,
+) -> Markup {
+    html! {
+        article.rule id=(anchor) {
+            (heading)
+            p.rule-statement { (state) (description) }
+            (doc)
+            (config)
+            (source)
+        }
+    }
 }
 
 /// Render a lint identifier with an explicit line-break opportunity
@@ -739,16 +763,3 @@ fn breakable_lint_name(name: &str) -> Markup {
         }
     }
 }
-
-fn unnamespaced(namespaced: &str) -> &str {
-    namespaced.strip_prefix(NAMESPACE).unwrap_or(namespaced)
-}
-
-#[cfg(test)]
-mod test_assets;
-#[cfg(test)]
-mod test_fixtures;
-#[cfg(test)]
-mod test_nav;
-#[cfg(test)]
-mod test_rules;

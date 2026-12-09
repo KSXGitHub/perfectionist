@@ -29,7 +29,7 @@
 //! lines on either side so it never glues itself to the headings
 //! around it.
 
-use _pages::model::{
+use crate::model::{
     ConfigDoc, ConfigField, EnumVariant, NAMESPACE, Optionality, Rule, StructField, TypeDoc,
     TypeKind,
 };

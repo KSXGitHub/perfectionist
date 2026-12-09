@@ -1,5 +1,5 @@
 use super::{promote_headings, render_index_md, render_rule_md, rule_file_name};
-use _pages::model::{
+use crate::model::{
     ConfigDoc, ConfigField, DefaultState, EnumVariant, Optionality, Rule, StructField, TypeDoc,
     TypeKind,
 };

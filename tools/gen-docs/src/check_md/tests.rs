@@ -1,5 +1,5 @@
 use super::{CheckOutcome, check_rules_dir, write_rules_dir};
-use _pages::model::{ConfigDoc, DefaultState, Rule};
+use crate::model::{ConfigDoc, DefaultState, Rule};
 use std::fs;
 use std::path::PathBuf;
 
