@@ -14,7 +14,7 @@ string literals. An OS string, a byte buffer and a C string
 each hold something other than UTF-8, and the comparison can
 be made on what they do hold:
 
-| Written                                | Prefer                                      |
+| Avoid                                  | Prefer                                      |
 |----------------------------------------|---------------------------------------------|
 | `os_str.to_str() == Some("x")`         | `os_str == "x"`                             |
 | `matches!(os_str.to_str(), Some("x"))` | `matches!(os_str.as_encoded_bytes(), b"x")` |
