@@ -5,7 +5,7 @@
 
 use crate::extract::serde_attrs::{apply_rename_all, doc_attrs_to_markdown, serde_str_attr};
 use crate::extract::shared::SharedTypes;
-use crate::model::{EnumVariant, StructField, TypeDoc, TypeKind};
+use _pages::model::{EnumVariant, StructField, TypeDoc, TypeKind};
 use quote::ToTokens;
 use std::collections::BTreeSet;
 use syn::{Item, Type};

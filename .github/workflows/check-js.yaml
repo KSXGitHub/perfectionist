@@ -4,8 +4,8 @@ on:
   push:
     branches: ['**']
     paths:
-      - 'tools/gen-docs/src/*.js'
-      - 'tools/gen-docs/tests/**'
+      - 'pages/src/*.js'
+      - 'pages/tests/**'
       - '.oxfmtrc.json'
       - '.oxlintrc.json'
       - 'tsconfig.json'
@@ -15,8 +15,8 @@ on:
       - '.github/workflows/check-js.yaml'
   pull_request:
     paths:
-      - 'tools/gen-docs/src/*.js'
-      - 'tools/gen-docs/tests/**'
+      - 'pages/src/*.js'
+      - 'pages/tests/**'
       - '.oxfmtrc.json'
       - '.oxlintrc.json'
       - 'tsconfig.json'
@@ -147,4 +147,4 @@ jobs:
 
       - name: Run JS unit tests
         shell: bash
-        run: node tools/gen-docs/tests/run.mjs
+        run: node pages/tests/run.mjs

@@ -122,11 +122,11 @@ static SYNTAX_SET: LazyLock<SyntaxSet> = LazyLock::new(two_face::syntax::extra_n
 /// [`HIGHLIGHT_CSS`]). The `Theme` values themselves aren't kept:
 /// once their CSS is generated, nothing else needs them, so this holds
 /// only the two finished sheets.
-pub(crate) struct HighlightCss {
+pub struct HighlightCss {
     /// Light-mode sheet, written to `highlight-light.css`.
-    pub(crate) light: String,
+    pub light: String,
     /// Dark-mode sheet, written to `highlight-dark.css`.
-    pub(crate) dark: String,
+    pub dark: String,
 }
 
 /// Light + dark highlight CSS, generated together.
@@ -134,7 +134,7 @@ pub(crate) struct HighlightCss {
 /// [`ThemeSet::load_defaults`] parses the *entire* bundled theme set, so
 /// it is called exactly once here and both themes are taken from that
 /// single load. Calling it per theme would parse the whole set twice.
-pub(crate) static HIGHLIGHT_CSS: LazyLock<HighlightCss> = LazyLock::new(|| {
+pub static HIGHLIGHT_CSS: LazyLock<HighlightCss> = LazyLock::new(|| {
     let themes = ThemeSet::load_defaults().themes;
     let light = themes
         .get("InspiredGitHub")

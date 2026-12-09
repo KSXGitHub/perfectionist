@@ -9,7 +9,7 @@
 //! whole output directory verbatim.
 
 pub(crate) mod config;
-pub(crate) mod markdown;
+pub mod markdown;
 
 use crate::icons;
 use crate::model::{DefaultState, NAMESPACE, RenderContext, Rule};
@@ -23,7 +23,7 @@ use maud::{DOCTYPE, Markup, PreEscaped, html};
 /// them separate lets each be edited and cached on its own and leaves
 /// room for future sheets without touching the others. The slice
 /// order is the cascade order the page links them in.
-pub(crate) const STYLESHEETS: &[(&str, &str)] = &[
+pub const STYLESHEETS: &[(&str, &str)] = &[
     ("base.css", include_str!("style/base.css")),
     ("nav.css", include_str!("style/nav.css")),
     ("rules.css", include_str!("style/rules.css")),
@@ -39,14 +39,14 @@ pub(crate) const STYLESHEETS: &[(&str, &str)] = &[
 /// overlap, matching the cascade order of the previous single inline
 /// `<style>`. Named `highlight-light.css` for symmetry with its dark
 /// counterpart.
-pub(crate) const HIGHLIGHT_CSS_LIGHT_FILENAME: &str = "highlight-light.css";
+pub const HIGHLIGHT_CSS_LIGHT_FILENAME: &str = "highlight-light.css";
 
 /// File name the dark-mode highlight CSS (see
 /// [`markdown::HIGHLIGHT_CSS`]`.dark`) is written under. Linked after
 /// [`HIGHLIGHT_CSS_LIGHT_FILENAME`]; its rules are scoped under a
 /// higher-specificity ancestor so they re-colour the same syntax
 /// classes only when the effective theme is dark.
-pub(crate) const HIGHLIGHT_CSS_DARK_FILENAME: &str = "highlight-dark.css";
+pub const HIGHLIGHT_CSS_DARK_FILENAME: &str = "highlight-dark.css";
 
 /// The navigation script, written beside `index.html` and loaded via
 /// `<script src>` rather than inlined.
@@ -154,7 +154,7 @@ pub(crate) const SEARCH_OVERLAY_SCRIPT_FILENAME: &str = "search_overlay.js";
 /// Every library precedes whatever reads its global: the four files
 /// `match.js` is composed from precede it, and it precedes `rank.js`,
 /// which reads its matchers.
-pub(crate) const PAGE_SCRIPT_FILES: &[(&str, &str)] = &[
+pub const PAGE_SCRIPT_FILES: &[(&str, &str)] = &[
     (NAV_TOGGLE_SCRIPT_FILENAME, NAV_TOGGLE_SCRIPT),
     (THEME_TOGGLE_SCRIPT_FILENAME, THEME_TOGGLE_SCRIPT),
     (CONFIG_TOGGLE_SCRIPT_FILENAME, CONFIG_TOGGLE_SCRIPT),
@@ -223,7 +223,7 @@ fn icon(id: &str, class: &str) -> Markup {
     }
 }
 
-pub(crate) fn render_page(rules: &[Rule], context: &RenderContext<'_>) -> String {
+pub fn render_page(rules: &[Rule], context: &RenderContext<'_>) -> String {
     let RenderContext {
         git_ref,
         commit_sha,

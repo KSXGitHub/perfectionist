@@ -4,8 +4,8 @@
 //! share the same expected-output computation; only what they do
 //! with a mismatch differs.
 
-use crate::model::Rule;
 use crate::render_md::{INDEX_FILE_NAME, render_index_md, render_rule_md, rule_file_name};
+use _pages::model::Rule;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;

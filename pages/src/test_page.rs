@@ -20,7 +20,7 @@ use maud::{DOCTYPE, Markup, html};
 
 /// File name the rendered page is written under, beside the catalogue's
 /// `index.html`.
-pub(crate) const TEST_PAGE_FILENAME: &str = "tests.html";
+pub const TEST_PAGE_FILENAME: &str = "tests.html";
 
 /// The page's own stylesheet, written beside it and linked after
 /// [`BASE_STYLESHEET_FILENAME`].
@@ -50,7 +50,7 @@ pub(crate) const TEST_FIXTURE_SCRIPTS: &[(&str, &str)] = &[(
 )];
 
 /// The cases, in the order the page runs them: every `*.test.js` in
-/// `tools/gen-docs/tests/`, in the order that directory sorts them.
+/// `pages/tests/`, in the order that directory sorts them.
 pub(crate) const TEST_CASE_SCRIPTS: &[(&str, &str)] = &[
     (
         "match_admit.test.js",
@@ -128,7 +128,7 @@ pub(crate) const TEST_REPORT_SCRIPT: (&str, &str) =
     ("report.js", include_str!("../tests/report.js"));
 
 /// The libraries under test, in the order the page loads them, which
-/// `tools/gen-docs/tests/run.mjs` loads them in too.
+/// `pages/tests/run.mjs` loads them in too.
 pub(crate) const TEST_LIBRARIES: &[&str] = &[
     MATCH_TEXT_SCRIPT_FILENAME,
     MATCH_SCORE_SCRIPT_FILENAME,
@@ -150,7 +150,7 @@ pub(crate) fn test_page_scripts() -> Vec<&'static str> {
 
 /// Every file this page needs written beside it that the catalogue does
 /// not already ship, as `(filename, contents)`.
-pub(crate) fn test_page_assets() -> Vec<(&'static str, &'static str)> {
+pub fn test_page_assets() -> Vec<(&'static str, &'static str)> {
     let mut assets = vec![(TEST_PAGE_CSS_FILENAME, TEST_PAGE_CSS), TEST_HARNESS_SCRIPT];
     assets.extend(TEST_FIXTURE_SCRIPTS.iter().copied());
     assets.extend(TEST_CASE_SCRIPTS.iter().copied());
@@ -158,7 +158,7 @@ pub(crate) fn test_page_assets() -> Vec<(&'static str, &'static str)> {
     assets
 }
 
-pub(crate) fn render_test_page() -> String {
+pub fn render_test_page() -> String {
     let markup: Markup = html! {
         (DOCTYPE)
         html lang="en" {

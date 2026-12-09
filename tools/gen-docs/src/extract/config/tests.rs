@@ -1,6 +1,6 @@
 use super::{EMPTY_CONFIG_DOC, extract_config};
 use crate::extract::shared::SharedTypes;
-use crate::model::Optionality;
+use _pages::model::Optionality;
 use core::fmt::Write as _;
 use std::path::Path;
 

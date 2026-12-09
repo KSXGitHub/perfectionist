@@ -14,11 +14,12 @@ pub(crate) mod ty;
 use crate::extract::config::extract_config;
 use crate::extract::serde_attrs::doc_attrs_to_markdown;
 use crate::extract::shared::SharedTypes;
-use crate::model::{DefaultState, Level, NAMESPACE, Rule};
+use _pages::model::{DefaultState, NAMESPACE, Rule};
 use pipe_trait::Pipe;
 use proc_macro2::TokenStream;
 use std::fs;
 use std::path::{Path, PathBuf};
+use strum::{Display, EnumString};
 use syn::parse::{Parse, ParseStream};
 use syn::{Attribute, Ident, Item, LitStr, Token};
 
@@ -346,6 +347,23 @@ impl Parse for DeclareToolLint {
             desc,
         })
     }
+}
+
+/// The set of lint levels rustc / Dylint accept as the second
+/// positional argument to `declare_tool_lint!`. The catalogue's
+/// convention is that every rule declares `Warn`; rules that should
+/// be off out of the box live behind a `const DEFAULT_STATE:
+/// DefaultState = DefaultState::Inactive;` in the rule's `Register`
+/// impl instead of a stricter or looser level.
+/// The extractor still parses the identifier so a future rule that
+/// drifts from the convention
+/// trips a clear panic naming the file.
+#[derive(Debug, Clone, Copy, EnumString, Display)]
+enum Level {
+    Warn,
+    Deny,
+    Forbid,
+    Allow,
 }
 
 #[cfg(test)]
