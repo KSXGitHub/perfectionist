@@ -189,30 +189,7 @@ fn configured_config_rejects_the_knob_less_doc_comment() {
 
 /// A `Config` reaching a project-local enum and struct, with a doc
 /// comment on every item its Configuration section lists.
-const DOCUMENTED_CONFIG: &str = r#"
-    const CONFIG_KEY: &str = "perfectionist::demo";
-
-    struct Config {
-        /// How many.
-        count: usize,
-        /// Which mode.
-        mode: Mode,
-        /// How far.
-        limits: Limits,
-    }
-
-    enum Mode {
-        /// Quickly.
-        Fast,
-        /// Carefully.
-        Slow,
-    }
-
-    struct Limits {
-        /// How deep.
-        depth: usize,
-    }
-"#;
+const DOCUMENTED_CONFIG: &str = include_str!("fixtures/documented_config.rs");
 
 fn check_documented(source: &str) {
     let file = syn::parse_file(source).unwrap();
@@ -225,16 +202,22 @@ fn a_fully_documented_configuration_passes() {
     check_documented(DOCUMENTED_CONFIG);
 }
 
-/// Each kind of item is checked, and every undocumented one is named
-/// rather than only the first, so one run lists everything to fix.
+/// With every `///` line removed, each `Config` field, enum variant and
+/// struct field is named, not only the first, so one run lists
+/// everything to fix.
 #[test]
-#[should_panic(
-    expected = "- `Config` field `count`\n- `Mode` variant `Fast`\n- `Limits` field `depth`"
-)]
+#[should_panic(expected = "\
+    - `Config` field `count`\n\
+    - `Config` field `mode`\n\
+    - `Config` field `limits`\n\
+    - `Mode` variant `Fast`\n\
+    - `Mode` variant `Slow`\n\
+    - `Limits` field `depth`")]
 fn every_undocumented_configuration_item_is_named() {
     let source = DOCUMENTED_CONFIG
-        .replace("/// How many.\n", "")
-        .replace("/// Quickly.\n", "")
-        .replace("/// How deep.\n", "");
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("///"))
+        .collect::<Vec<_>>()
+        .join("\n");
     check_documented(&source);
 }
