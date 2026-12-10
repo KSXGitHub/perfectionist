@@ -47,12 +47,12 @@ fn check_empty_config_doc(source_path: &Path, attrs: &[Attribute], fields: &[Con
     }
 }
 
-/// Require a doc comment on every item a rule's Configuration section
-/// lists: each `Config` field, and each variant or field of a
-/// project-local type those fields reach. The catalogue shows that
-/// comment as the item's whole description, so an item without one
-/// would be listed with nothing to say what it does. Panics naming the
-/// file and every undocumented item.
+/// Panic if a `Config` field, or a variant or field of a project-local
+/// type such a field reaches, has no doc comment, naming the file and
+/// every such item. The HTML and markdown renderers print that comment
+/// as the item's description, with no fallback, so a missing one would
+/// leave the description empty. A project-local type's own doc comment
+/// is not required: both renderers print it only when there is one.
 pub(crate) fn check_config_documented(source_path: &Path, config: &ConfigDoc) {
     let undocumented = config
         .fields

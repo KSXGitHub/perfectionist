@@ -187,8 +187,10 @@ fn configured_config_rejects_the_knob_less_doc_comment() {
     let _ = extract_config(Path::new("demo.rs"), &file, &SharedTypes::default());
 }
 
-/// A `Config` reaching a project-local enum and struct, with a doc
-/// comment on every item its Configuration section lists.
+/// A `Config` whose fields, and the variants and fields of the
+/// project-local enum and struct they reach, all carry a doc comment.
+/// `Config`, `Mode` and `Limits` themselves carry none, which the
+/// extractor accepts.
 const DOCUMENTED_CONFIG: &str = include_str!("fixtures/documented_config.rs");
 
 fn check_documented(source: &str) {
