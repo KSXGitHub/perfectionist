@@ -108,7 +108,8 @@ fn extract_rules(source_path: &Path, shared: &SharedTypes) -> Vec<Rule> {
     // emitted rule receiving the same `config` value, but
     // no rule in the catalogue uses that shape today.
     let config = extract_config(source_path, &merged_file, shared);
-    check_config_documented(source_path, &config);
+    check_config_documented(source_path, &config)
+        .expect("configuration items without a doc comment");
     let default_state = extract_default_state(source_path, &merged_file);
     let relative_source: std::path::PathBuf = source_path
         .components()

@@ -9,6 +9,7 @@ use crate::extract::serde_attrs::{
 use crate::extract::shared::SharedTypes;
 use crate::extract::ty::{collect_referenced_idents, find_type_doc, is_option, toml_type_label};
 use crate::model::{ConfigDoc, ConfigField, Optionality, TypeDoc, TypeKind};
+use core::fmt::{self, Debug, Formatter};
 use std::collections::BTreeSet;
 use std::path::Path;
 use syn::{Attribute, Expr, ExprLit, Item, Lit};
@@ -47,45 +48,96 @@ fn check_empty_config_doc(source_path: &Path, attrs: &[Attribute], fields: &[Con
     }
 }
 
-/// Panic if a `Config` field, or a variant or field of a project-local
-/// type such a field reaches, has no doc comment, naming the file and
-/// every such item. The HTML and markdown renderers print that comment
-/// as the item's description, with no fallback, so a missing one would
-/// leave the description empty. A project-local type's own doc comment
-/// is not required: both renderers print it only when there is one.
-pub(crate) fn check_config_documented(source_path: &Path, config: &ConfigDoc) {
-    let undocumented = config
+/// Check that every `Config` field, and every variant or field of a
+/// project-local type such a field reaches, has a doc comment, and list
+/// each one that does not. The HTML and markdown renderers print that
+/// comment as the item's description, with no fallback, so a missing one
+/// would leave the description empty. A project-local type's own doc
+/// comment is not required: both renderers print it only when there is
+/// one.
+pub(crate) fn check_config_documented<'a>(
+    source_path: &'a Path,
+    config: &ConfigDoc,
+) -> Result<(), UndocumentedConfig<'a>> {
+    let items = config
         .fields
         .iter()
         .filter(|field| field.doc_markdown.is_empty())
-        .map(|field| format!("- `Config` field `{}`", field.name))
+        .map(|field| UndocumentedItem::ConfigField(field.name.clone()))
         .chain(config.custom_types.iter().flat_map(undocumented_members))
         .collect::<Vec<_>>();
-    if !undocumented.is_empty() {
-        panic!(
-            "{}: these configuration items have no doc comment:\n{}\n\nDocument \
-             what each one means, and for a `Config` field with a default, \
-             that default.",
-            source_path.display(),
-            undocumented.join("\n"),
-        );
+    if items.is_empty() {
+        return Ok(());
     }
+    Err(UndocumentedConfig { source_path, items })
 }
 
-/// The variants or fields of `ty` that have no doc comment, one list
-/// line each.
-fn undocumented_members(ty: &TypeDoc) -> Vec<String> {
+/// The variants or fields of `ty` that have no doc comment.
+fn undocumented_members(ty: &TypeDoc) -> Vec<UndocumentedItem> {
     match &ty.kind {
         TypeKind::Enum { variants } => variants
             .iter()
             .filter(|variant| variant.doc_markdown.is_empty())
-            .map(|variant| format!("- `{}` variant `{}`", ty.name, variant.rust_name))
+            .map(|variant| UndocumentedItem::EnumVariant {
+                ty: ty.name.clone(),
+                variant: variant.rust_name.clone(),
+            })
             .collect(),
         TypeKind::Struct { fields } => fields
             .iter()
             .filter(|field| field.doc_markdown.is_empty())
-            .map(|field| format!("- `{}` field `{}`", ty.name, field.name))
+            .map(|field| UndocumentedItem::StructField {
+                ty: ty.name.clone(),
+                field: field.name.clone(),
+            })
             .collect(),
+    }
+}
+
+/// The items [`check_config_documented`] found without a doc comment in
+/// the rule at `source_path`.
+#[derive(PartialEq, Eq)]
+pub(crate) struct UndocumentedConfig<'a> {
+    source_path: &'a Path,
+    items: Vec<UndocumentedItem>,
+}
+
+/// One item [`check_config_documented`] found without a doc comment.
+#[derive(PartialEq, Eq)]
+enum UndocumentedItem {
+    /// A field of `Config`.
+    ConfigField(String),
+    /// A variant of the project-local enum `ty`.
+    EnumVariant { ty: String, variant: String },
+    /// A field of the project-local struct `ty`.
+    StructField { ty: String, field: String },
+}
+
+/// Written by hand rather than derived, because `.expect()` shows the
+/// error through `Debug`, and this is what a contributor reads when a
+/// doc comment is missing: the file, one line per item, and what to
+/// write.
+impl Debug for UndocumentedConfig<'_> {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}", self.source_path.display())?;
+        for item in &self.items {
+            match item {
+                UndocumentedItem::ConfigField(name) => {
+                    write!(formatter, "\n- `Config` field `{name}`")?;
+                }
+                UndocumentedItem::EnumVariant { ty, variant } => {
+                    write!(formatter, "\n- `{ty}` variant `{variant}`")?;
+                }
+                UndocumentedItem::StructField { ty, field } => {
+                    write!(formatter, "\n- `{ty}` field `{field}`")?;
+                }
+            }
+        }
+        write!(
+            formatter,
+            "\n\nDocument what each one means, and for a `Config` field \
+             with a default, that default.",
+        )
     }
 }
 

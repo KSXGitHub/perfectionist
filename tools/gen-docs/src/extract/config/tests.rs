@@ -1,4 +1,6 @@
-use super::{EMPTY_CONFIG_DOC, check_config_documented, extract_config};
+use super::{
+    EMPTY_CONFIG_DOC, UndocumentedConfig, UndocumentedItem, check_config_documented, extract_config,
+};
 use crate::extract::shared::SharedTypes;
 use crate::model::Optionality;
 use core::fmt::Write as _;
@@ -193,33 +195,75 @@ fn configured_config_rejects_the_knob_less_doc_comment() {
 /// extractor accepts.
 const DOCUMENTED_CONFIG: &str = include_str!("fixtures/documented_config.rs");
 
-fn check_documented(source: &str) {
+fn check_documented(source: &str) -> Result<(), UndocumentedConfig<'static>> {
     let file = syn::parse_file(source).unwrap();
     let config = extract_config(Path::new("demo.rs"), &file, &SharedTypes::default());
-    check_config_documented(Path::new("demo.rs"), &config);
+    check_config_documented(Path::new("demo.rs"), &config)
+}
+
+fn enum_variant(ty: &str, variant: &str) -> UndocumentedItem {
+    UndocumentedItem::EnumVariant {
+        ty: ty.to_owned(),
+        variant: variant.to_owned(),
+    }
+}
+
+fn struct_field(ty: &str, field: &str) -> UndocumentedItem {
+    UndocumentedItem::StructField {
+        ty: ty.to_owned(),
+        field: field.to_owned(),
+    }
 }
 
 #[test]
 fn a_fully_documented_configuration_passes() {
-    check_documented(DOCUMENTED_CONFIG);
+    assert_eq!(check_documented(DOCUMENTED_CONFIG), Ok(()));
 }
 
 /// With every `///` line removed, each `Config` field, enum variant and
-/// struct field is named, not only the first, so one run lists
+/// struct field is listed, not only the first, so one run lists
 /// everything to fix.
 #[test]
-#[should_panic(expected = "\
-    - `Config` field `count`\n\
-    - `Config` field `mode`\n\
-    - `Config` field `limits`\n\
-    - `Mode` variant `Fast`\n\
-    - `Mode` variant `Slow`\n\
-    - `Limits` field `depth`")]
-fn every_undocumented_configuration_item_is_named() {
+fn every_undocumented_configuration_item_is_listed() {
     let source = DOCUMENTED_CONFIG
         .lines()
         .filter(|line| !line.trim_start().starts_with("///"))
         .collect::<Vec<_>>()
         .join("\n");
-    check_documented(&source);
+    let expected = UndocumentedConfig {
+        source_path: Path::new("demo.rs"),
+        items: vec![
+            UndocumentedItem::ConfigField("count".to_owned()),
+            UndocumentedItem::ConfigField("mode".to_owned()),
+            UndocumentedItem::ConfigField("limits".to_owned()),
+            enum_variant("Mode", "Fast"),
+            enum_variant("Mode", "Slow"),
+            struct_field("Limits", "depth"),
+        ],
+    };
+    assert_eq!(check_documented(&source), Err(expected));
+}
+
+/// The report `.expect()` prints when a doc comment is missing names the
+/// file, then each item on a line of its own.
+#[test]
+fn the_report_names_the_file_and_each_item() {
+    let undocumented = UndocumentedConfig {
+        source_path: Path::new("src/rules/demo.rs"),
+        items: vec![
+            UndocumentedItem::ConfigField("count".to_owned()),
+            enum_variant("Mode", "Fast"),
+            struct_field("Limits", "depth"),
+        ],
+    };
+    assert_eq!(
+        format!("{undocumented:?}"),
+        "src/rules/demo.rs\n\
+         - `Config` field `count`\n\
+         - `Mode` variant `Fast`\n\
+         - `Limits` field `depth`\n\
+         \n\
+         Document what each one means, and for a `Config` field with a \
+         default, that default.",
+    );
 }
