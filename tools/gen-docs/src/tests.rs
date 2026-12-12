@@ -1,4 +1,5 @@
-use super::source_link_prefix_for;
+use super::{repository_url, source_link_prefix_for};
+use cargo_toml::Manifest;
 use std::path::Path;
 
 #[test]
@@ -85,4 +86,34 @@ fn source_link_prefix_for_trailing_dot_on_root() {
     let prefix = source_link_prefix_for(Path::new("/repo/rules"), Path::new("/repo/."))
         .expect("trailing `.` on --root should normalise");
     assert_eq!(prefix, "../");
+}
+
+fn manifest(package: &str) -> Manifest {
+    Manifest::from_str(&format!(
+        "[package]\nname = \"demo\"\nversion = \"0.0.0\"\n{package}",
+    ))
+    .expect("the test manifest should parse")
+}
+
+#[test]
+fn repository_url_drops_the_git_suffix() {
+    assert_eq!(
+        repository_url(&manifest(
+            r#"repository = "https://example.invalid/demo.git""#
+        )),
+        Some("https://example.invalid/demo".to_owned()),
+    );
+    assert_eq!(
+        repository_url(&manifest(r#"repository = "https://example.invalid/demo""#)),
+        Some("https://example.invalid/demo".to_owned()),
+    );
+}
+
+#[test]
+fn repository_url_needs_a_repository_of_its_own() {
+    assert_eq!(repository_url(&manifest("")), None);
+    assert_eq!(
+        repository_url(&manifest("repository.workspace = true")),
+        None,
+    );
 }

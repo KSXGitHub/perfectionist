@@ -1,5 +1,5 @@
 [workspace]
-members = ["tools/*", "utils"]
+members = ["pages", "tools/*", "utils"]
 
 [workspace.lints.rust]
 # `dylint_lib` is set by the dylint driver when it loads this library;
