@@ -42,4 +42,13 @@ LL |     fn step(&mut self, reset: bool) {
    = help: either give each case its own function, sharing only code that does not read the parameter
    = help: or let the parameter carry data the body uses rather than a branch it picks
 
+warning: parameter `flag` of `through_macro` is only ever passed a literal: `true` at 1 call site, `false` at 1 call site
+  --> $DIR/literal_only_parameter.rs:LL:CC
+   |
+LL | fn through_macro(flag: bool) -> u32 {
+   |                  ^^^^^^^^^^
+   |
+   = help: either give each case its own function, sharing only code that does not read the parameter
+   = help: or let the parameter carry data the body uses rather than a branch it picks
+
 warning: N warnings emitted

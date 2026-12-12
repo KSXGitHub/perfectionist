@@ -152,16 +152,37 @@ fn uncalled(flag: bool) -> u32 {
     if flag { 1 } else { 0 }
 }
 
-// Not flagged: an argument that comes from a macro expansion is computed as far
-// as the rule can tell.
-macro_rules! call_with {
-    ($flag:expr) => {
-        forwarded(&[], $flag)
+// Not flagged: the literal is written in the macro's body, so the
+// expansion produces it and the rule counts it as computed.
+fn from_macro_body(flag: bool) -> u32 {
+    if flag { 1 } else { 0 }
+}
+
+macro_rules! call_with_true {
+    () => {
+        from_macro_body(true)
     };
 }
 
-fn from_macro() -> u32 {
-    call_with!(true)
+fn calls_macro_body() -> u32 {
+    call_with_true!() + call_with_true!()
+}
+
+// Bad: the literal is written at the macro's call site rather than in
+// its body, so passing it through an `expr` fragment leaves it the
+// literal the author wrote.
+fn through_macro(flag: bool) -> u32 {
+    if flag { 1 } else { 0 }
+}
+
+macro_rules! call_with {
+    ($flag:expr) => {
+        through_macro($flag)
+    };
+}
+
+fn calls_through_macro() -> u32 {
+    call_with!(true) + call_with!(false)
 }
 
 fn main() {}

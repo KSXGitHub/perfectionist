@@ -35,7 +35,9 @@ declare_tool_lint! {
     /// left alone, as is a trait method, a function that is never
     /// called, a function that is also used as a value (passed to
     /// `map`, stored in a struct), and a function produced by a macro.
-    /// An argument produced by a macro expansion counts as computed.
+    /// An argument a macro's body writes counts as computed. A literal
+    /// written at a macro's call site counts as that literal, even
+    /// where the macro passes it through.
     ///
     /// A parameter the signature leaves unnamed, written `_`, is left
     /// alone, since the diagnostic names the parameter it reports.
