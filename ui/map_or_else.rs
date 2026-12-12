@@ -61,6 +61,12 @@ fn closure_default(width: Option<u32>) -> u32 {
     width.map_or_else(|| 0, |width| width + 1)
 }
 
+// Bad: a mapper written as a path, which the fix carries over as a path
+// rather than as a closure.
+fn path_mapper(name: Option<&str>) -> String {
+    name.map_or_else(|| String::new(), str::to_uppercase)
+}
+
 // Bad: a `Result` closure that ignores the error and hands back the
 // type's `Default` qualifies for the fix, since `map_or_default`
 // ignores the error too.
