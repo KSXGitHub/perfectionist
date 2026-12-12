@@ -14,6 +14,28 @@ pub fn calls() -> u32 {
     exported(1, true) + private(1, true) + private(2, false)
 }
 
+mod inner {
+    pub struct Thing;
+
+    impl Thing {
+        // Not flagged: method resolution needs the type reachable
+        // rather than nameable, so another crate calls this as soon as
+        // a public signature hands the type out.
+        pub fn probe(&self, verbose: bool) -> u32 {
+            if verbose { 1 } else { 0 }
+        }
+    }
+}
+
+#[expect(private_interfaces, reason = "handing the type out is the case")]
+pub fn make() -> inner::Thing {
+    inner::Thing
+}
+
+pub fn probes() -> u32 {
+    make().probe(true) + make().probe(true)
+}
+
 #[cfg(test)]
 mod tests {
     // Bad, where `exempt_tests` is `false`: the helper is defined in

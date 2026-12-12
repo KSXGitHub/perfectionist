@@ -517,6 +517,126 @@ pub fn synth_unconsumed_into_conversion(input: TokenStream) -> TokenStream {
     synth_field_borrow(attr_span, "into_s")
 }
 
+/// `#[derive(SynthLiteralOnlyParameter)]` +
+/// `#[synth_literal_only_parameter]` → `struct _Synth;`, an inherent
+/// `impl` holding `fn render(&self, verbose: bool) -> u32`, and a
+/// function calling it twice with `true`. The method, its `impl` and
+/// both calls inherit the user-span of `synth_literal_only_parameter`.
+///
+/// `literal_only_parameter` judges a parameter by the arguments its
+/// call sites pass, so this derive has to stamp the calls as well as
+/// the signature: an argument whose span comes from the expansion
+/// counts as computed, which would spare the parameter whether or not
+/// the guard were there. With the signature stamped, the method's
+/// `def_span` reads as user-written; with the `impl` stamped, a parent
+/// span check has nothing to find either. `is_from_proc_macro` is what
+/// stops the diagnostic.
+#[proc_macro_derive(SynthLiteralOnlyParameter, attributes(synth_literal_only_parameter))]
+pub fn synth_literal_only_parameter(input: TokenStream) -> TokenStream {
+    let attr_span = find_attr_span(input, "synth_literal_only_parameter").expect(
+        "`#[derive(SynthLiteralOnlyParameter)]` requires a `#[synth_literal_only_parameter]`",
+    );
+    let call_site = Span::call_site();
+    let at_sig = |mut tree: TokenTree| {
+        tree.set_span(attr_span);
+        tree
+    };
+
+    // `struct _Synth;`, entirely at the call site.
+    let mut body = TokenStream::new();
+    body.extend([
+        TokenTree::Ident(Ident::new("struct", call_site)),
+        TokenTree::Ident(Ident::new("_Synth", call_site)),
+        TokenTree::Punct(Punct::new(';', Spacing::Alone)),
+    ]);
+
+    // `(&self, verbose: bool)`, every token user-spanned.
+    let mut params = TokenStream::new();
+    params.extend([
+        at_sig(TokenTree::Punct(Punct::new('&', Spacing::Alone))),
+        at_sig(TokenTree::Ident(Ident::new("self", attr_span))),
+        at_sig(TokenTree::Punct(Punct::new(',', Spacing::Alone))),
+        at_sig(TokenTree::Ident(Ident::new("verbose", attr_span))),
+        at_sig(TokenTree::Punct(Punct::new(':', Spacing::Alone))),
+        at_sig(TokenTree::Ident(Ident::new("bool", attr_span))),
+    ]);
+
+    // `{ if verbose { 1 } else { 0 } }`, so the parameter is read and
+    // the body is one the rule's own fixture reports when hand-written.
+    let mut then_body = TokenStream::new();
+    then_body.extend([at_sig(TokenTree::Literal(Literal::u32_unsuffixed(1)))]);
+    let mut else_body = TokenStream::new();
+    else_body.extend([at_sig(TokenTree::Literal(Literal::u32_unsuffixed(0)))]);
+    let mut fn_body = TokenStream::new();
+    fn_body.extend([
+        at_sig(TokenTree::Ident(Ident::new("if", attr_span))),
+        at_sig(TokenTree::Ident(Ident::new("verbose", attr_span))),
+        at_sig(TokenTree::Group(Group::new(Delimiter::Brace, then_body))),
+        at_sig(TokenTree::Ident(Ident::new("else", attr_span))),
+        at_sig(TokenTree::Group(Group::new(Delimiter::Brace, else_body))),
+    ]);
+
+    let mut method = TokenStream::new();
+    method.extend([
+        at_sig(TokenTree::Ident(Ident::new("fn", attr_span))),
+        at_sig(TokenTree::Ident(Ident::new("render", attr_span))),
+        at_sig(TokenTree::Group(Group::new(Delimiter::Parenthesis, params))),
+        at_sig(TokenTree::Punct(Punct::new('-', Spacing::Joint))),
+        at_sig(TokenTree::Punct(Punct::new('>', Spacing::Alone))),
+        at_sig(TokenTree::Ident(Ident::new("u32", attr_span))),
+        at_sig(TokenTree::Group(Group::new(Delimiter::Brace, fn_body))),
+    ]);
+    body.extend([
+        at_sig(TokenTree::Ident(Ident::new("impl", attr_span))),
+        at_sig(TokenTree::Ident(Ident::new("_Synth", attr_span))),
+        at_sig(TokenTree::Group(Group::new(Delimiter::Brace, method))),
+    ]);
+
+    // `fn _synth_lop_use(synth: &_Synth) -> u32 { synth.render(true) + synth.render(true) }`,
+    // the call sites the rule reads, stamped so that each `true` reads
+    // as a literal the author wrote.
+    let mut use_params = TokenStream::new();
+    use_params.extend([
+        at_sig(TokenTree::Ident(Ident::new("synth", attr_span))),
+        at_sig(TokenTree::Punct(Punct::new(':', Spacing::Alone))),
+        at_sig(TokenTree::Punct(Punct::new('&', Spacing::Alone))),
+        at_sig(TokenTree::Ident(Ident::new("_Synth", attr_span))),
+    ]);
+    let mut use_body = TokenStream::new();
+    for separator in [Some('+'), None] {
+        let mut argument = TokenStream::new();
+        argument.extend([at_sig(TokenTree::Ident(Ident::new("true", attr_span)))]);
+        use_body.extend([
+            at_sig(TokenTree::Ident(Ident::new("synth", attr_span))),
+            at_sig(TokenTree::Punct(Punct::new('.', Spacing::Alone))),
+            at_sig(TokenTree::Ident(Ident::new("render", attr_span))),
+            at_sig(TokenTree::Group(Group::new(
+                Delimiter::Parenthesis,
+                argument,
+            ))),
+        ]);
+        if let Some(separator) = separator {
+            use_body.extend([at_sig(TokenTree::Punct(Punct::new(
+                separator,
+                Spacing::Alone,
+            )))]);
+        }
+    }
+    body.extend([
+        at_sig(TokenTree::Ident(Ident::new("fn", attr_span))),
+        at_sig(TokenTree::Ident(Ident::new("_synth_lop_use", attr_span))),
+        at_sig(TokenTree::Group(Group::new(
+            Delimiter::Parenthesis,
+            use_params,
+        ))),
+        at_sig(TokenTree::Punct(Punct::new('-', Spacing::Joint))),
+        at_sig(TokenTree::Punct(Punct::new('>', Spacing::Alone))),
+        at_sig(TokenTree::Ident(Ident::new("u32", attr_span))),
+        at_sig(TokenTree::Group(Group::new(Delimiter::Brace, use_body))),
+    ]);
+    wrap_const_block(body)
+}
+
 /// The copying form of [`synth_accessor`]: `-> String` from a body of
 /// `self.s.clone()`, which is the shape `cloning_getter` and
 /// `owned_as_conversion` read.

@@ -34,6 +34,12 @@ where the macro passes it through.
 A parameter the signature leaves unnamed, written `_`, is left
 alone, since the diagnostic names the parameter it reports.
 
+The call sites the rule counts are those of the compilation it
+runs in, so a caller a `#[cfg]` configures out is not among
+them. A parameter whose other values are passed only under a
+feature, or only from a `#[cfg(test)]` module, reads as
+literal-only in the build that leaves that caller out.
+
 Test code is left alone; set `exempt_tests` to `false` to judge
 it like any other code.
 
@@ -110,6 +116,6 @@ Configure via `dylint.toml` under `["perfectionist::literal_only_parameter"]`. E
 
 Whether test code is left alone: a function inside a
 `#[cfg(test)]` module, a `#[test]` function, or an
-integration-test or benchmark target. Calls made from test code
-to a production function still count as call sites. Defaults to
-`true`.
+integration-test or benchmark target. A call made from test
+code to a production function counts as a call site whichever
+way this is set. Defaults to `true`.

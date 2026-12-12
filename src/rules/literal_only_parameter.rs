@@ -2,6 +2,7 @@ use crate::common::DefaultState;
 use crate::rule_index::{Register, rule};
 use crate::test_code::item_in_test_code;
 use clippy_utils::diagnostics::span_lint_hir_and_then;
+use clippy_utils::is_from_proc_macro;
 use clippy_utils::is_lang_item_or_ctor;
 use rustc_hir as hir;
 use rustc_hir::def::{DefKind, Res};
@@ -11,7 +12,7 @@ use rustc_hir::{Expr, ExprKind, HirId, LangItem};
 use rustc_lint::{LateContext, LateLintPass, LintStore};
 use rustc_middle::ty::{self, AssocContainer};
 use rustc_session::{declare_tool_lint, impl_lint_pass};
-use rustc_span::{Span, Symbol};
+use rustc_span::{Span, Symbol, kw};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 declare_tool_lint! {
@@ -41,6 +42,12 @@ declare_tool_lint! {
     ///
     /// A parameter the signature leaves unnamed, written `_`, is left
     /// alone, since the diagnostic names the parameter it reports.
+    ///
+    /// The call sites the rule counts are those of the compilation it
+    /// runs in, so a caller a `#[cfg]` configures out is not among
+    /// them. A parameter whose other values are passed only under a
+    /// feature, or only from a `#[cfg(test)]` module, reads as
+    /// literal-only in the build that leaves that caller out.
     ///
     /// Test code is left alone; set `exempt_tests` to `false` to judge
     /// it like any other code.
@@ -119,9 +126,9 @@ const CONFIG_KEY: &str = "perfectionist::literal_only_parameter";
 struct Config {
     /// Whether test code is left alone: a function inside a
     /// `#[cfg(test)]` module, a `#[test]` function, or an
-    /// integration-test or benchmark target. Calls made from test code
-    /// to a production function still count as call sites. Defaults to
-    /// `true`.
+    /// integration-test or benchmark target. A call made from test
+    /// code to a production function counts as a call site whichever
+    /// way this is set. Defaults to `true`.
     exempt_tests: bool,
 }
 
@@ -230,7 +237,7 @@ impl<'tcx> LateLintPass<'tcx> for LiteralOnlyParameter {
         kind: FnKind<'tcx>,
         _decl: &'tcx hir::FnDecl<'tcx>,
         body: &'tcx hir::Body<'tcx>,
-        _span: Span,
+        span: Span,
         def_id: LocalDefId,
     ) {
         let (FnKind::ItemFn(ident, ..) | FnKind::Method(ident, ..)) = kind else {
@@ -239,7 +246,15 @@ impl<'tcx> LateLintPass<'tcx> for LiteralOnlyParameter {
         if cx.tcx.def_span(def_id).from_expansion() {
             return;
         }
-        if cx.tcx.effective_visibilities(()).is_exported(def_id) {
+        // `is_reachable` rather than `is_exported`: method resolution
+        // needs the type to be reachable, not nameable, so a `pub`
+        // method of a `pub` type in a private module is callable from
+        // another crate once a public signature hands that type out.
+        if cx.tcx.effective_visibilities(()).is_reachable(def_id) {
+            return;
+        }
+        // A symbol in the export table is callable from outside Rust.
+        if cx.tcx.codegen_fn_attrs(def_id).contains_extern_indicator() {
             return;
         }
         // A trait fixes the signature of its methods.
@@ -264,9 +279,15 @@ impl<'tcx> LateLintPass<'tcx> for LiteralOnlyParameter {
             .enumerate()
             .filter(|(_, (_, input))| is_bool_or_option(cx, **input))
             .filter_map(|(index, (param, _))| {
+                // An `async fn` lowers a `_` parameter to a binding of
+                // the name `_`, so the name is what tells the two
+                // spellings apart rather than the pattern.
                 let hir::PatKind::Binding(_, _, ident, None) = param.pat.kind else {
                     return None;
                 };
+                if ident.name == kw::Underscore {
+                    return None;
+                }
                 Some(Parameter {
                     index,
                     name: ident.name,
@@ -275,6 +296,16 @@ impl<'tcx> LateLintPass<'tcx> for LiteralOnlyParameter {
             })
             .collect();
         if parameters.is_empty() {
+            return;
+        }
+        // Text-based, and slower than the span checks above, so it runs
+        // only once a parameter has been found to report. A derive that
+        // stamps a user span on its whole output leaves every span check
+        // nothing to find.
+        if is_from_proc_macro(
+            cx,
+            &(&kind, body, cx.tcx.local_def_id_to_hir_id(def_id), span),
+        ) {
             return;
         }
         self.candidates.insert(

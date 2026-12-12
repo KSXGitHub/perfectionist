@@ -51,6 +51,7 @@ fn private_functions_are_judged_and_exported_ones_are_not() {
     let stderr = run("fixture_lop_default", "");
     assert_flagged(&stderr, "private");
     assert_not_flagged(&stderr, "exported");
+    assert_not_flagged(&stderr, "probe");
     assert_not_flagged(&stderr, "cfg_test_helper");
 }
 

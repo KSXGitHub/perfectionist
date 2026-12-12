@@ -97,6 +97,28 @@ fn unnamed_callers() -> u32 {
     unnamed(true) + unnamed(false)
 }
 
+// Not flagged: an `async fn` lowers an unnamed parameter to a binding
+// of the name `_`, so the name rather than the pattern is what leaves
+// the diagnostic nothing to call it.
+async fn unnamed_async(_: bool) -> u32 {
+    1
+}
+
+async fn unnamed_async_callers() -> u32 {
+    unnamed_async(true).await + unnamed_async(false).await
+}
+
+// Not flagged: the symbol is in the export table, so code outside Rust
+// calls it with whatever it likes.
+#[unsafe(no_mangle)]
+extern "C" fn ffi_callback(verbose: bool) -> u32 {
+    if verbose { 1 } else { 0 }
+}
+
+fn calls_ffi() -> u32 {
+    ffi_callback(true) + ffi_callback(true)
+}
+
 // Not flagged: a caller computes the value.
 fn forwarded(items: &[u32], verbose: bool) -> u32 {
     if verbose { items.len() as u32 } else { 0 }
