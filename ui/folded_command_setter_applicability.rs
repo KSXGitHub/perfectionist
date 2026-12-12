@@ -302,4 +302,330 @@ mod renamed_crate {
     }
 }
 
+// A `Deref` the linted crate writes, which every place reached through
+// it runs.
+struct Backwards(Vec<String>);
+
+impl std::ops::Deref for Backwards {
+    type Target = Vec<String>;
+
+    fn deref(&self) -> &Vec<String> {
+        &self.0
+    }
+}
+
+// Bad: `iter` reached through a `Deref` of the linted crate's own, which
+// the rewrite would run after the initial value, so the fix is withheld.
+fn user_deref(names: &Backwards) -> Command {
+    names.iter().fold(Command::new("user-deref"), CommandExtra::without_env)
+}
+
+// A `static mut`, which anything can write, a call the initial value
+// makes included.
+static mut STATIC_COUNTDOWN: Countdown = Countdown(1);
+
+// Bad: a `static mut` receiver, so the fix is withheld.
+fn static_mut_place() -> Command {
+    unsafe { STATIC_COUNTDOWN.fold(Command::new("static-mut-place"), CommandExtra::without_env) }
+}
+
+// Bad: a place the initial value assigns to directly, so the fix is
+// withheld.
+fn assigned_place(mut countdown: Countdown) -> Command {
+    countdown.fold({ countdown.0 = 0; Command::new("assigned-place") }, CommandExtra::without_env)
+}
+
+// Bad: a captured place the initial value writes inside a closure, so the
+// fix is withheld.
+fn written_in_closure(mut countdown: Countdown) -> impl FnMut() -> Command {
+    move || countdown.fold(exhaust(&mut countdown), CommandExtra::without_env)
+}
+
+// Bad: a copy read through a reference the body took of a local, which
+// the initial value then borrows mutably, so the fix is withheld. The
+// fold copies `*view` first, and the plural would borrow first, which is
+// `E0502`.
+fn aliased_copy(mut countdown: Countdown) -> Command {
+    let view = &countdown;
+    view.fold(exhaust(&mut countdown), CommandExtra::without_env)
+}
+
+struct Config {
+    flags: [&'static str; 2],
+}
+
+fn clear_flags(config: &mut Config) -> Command {
+    config.flags = ["", ""];
+    Command::new("ls")
+}
+
+// Bad: a reference to a local the initial value borrows mutably, whose
+// `'static` field is what the receiver keeps, so the fix is withheld.
+fn aliased_static_items(mut config: Config) -> Command {
+    let view = &config;
+    view.flags.into_iter().fold(clear_flags(&mut config), CommandExtra::with_arg)
+}
+
+// Bad: a copy read through a raw pointer, which can point anywhere, so
+// the fix is withheld.
+unsafe fn raw_copy(countdown: *const Countdown) -> Command {
+    unsafe { (*countdown).fold(Command::new("raw-copy"), CommandExtra::without_env) }
+}
+
+struct Names {
+    names: Vec<String>,
+}
+
+struct Handle(Names);
+
+impl std::ops::Deref for Handle {
+    type Target = Names;
+
+    fn deref(&self) -> &Names {
+        &self.0
+    }
+}
+
+// Bad: a `Deref` of the linted crate's own on the way to a field, rather
+// than on the place the call runs on, so the fix is withheld.
+fn deref_under_field(handle: Handle) -> Command {
+    handle.names.iter().fold(Command::new("deref-under-field"), CommandExtra::without_env)
+}
+
+// Bad: a `Deref` the standard library wrote that calls the linted
+// crate's own: `Pin`'s calls `Backwards`'s, so the fix is withheld.
+fn pinned_deref(names: std::pin::Pin<Backwards>) -> Command {
+    names.iter().fold(Command::new("pinned-deref"), CommandExtra::without_env)
+}
+
+// A `LazyLock`, whose first `Deref` runs the linted crate's initializer,
+// and whose state a shared reference can write.
+static LAZY: std::sync::LazyLock<Vec<String>> = std::sync::LazyLock::new(|| vec!["A".to_owned()]);
+
+// Bad: a receiver reached through a `LazyLock`, so the fix is withheld.
+fn lazy_lock() -> Command {
+    LAZY.iter().fold(Command::new("lazy-lock"), CommandExtra::without_env)
+}
+
+fn reset(cell: &std::cell::Cell<std::vec::IntoIter<String>>) -> Command {
+    cell.set(Vec::new().into_iter());
+    Command::new("ls")
+}
+
+// Bad: a write through a shared reference, which leaves `cell` itself
+// unmutated as far as the borrow checker is concerned, so the fix is
+// withheld.
+fn interior_mutable(cell: std::cell::Cell<std::vec::IntoIter<String>>) -> Command {
+    cell.take().fold(reset(&cell), CommandExtra::without_env)
+}
+
+struct Borrowed(Vec<String>);
+
+impl<'a> IntoIterator for &'a Borrowed {
+    type Item = &'a String;
+    type IntoIter = std::slice::Iter<'a, String>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.iter()
+    }
+}
+
+// Bad: a std trait's method whose body is the linted crate's own:
+// `Borrowed`'s `into_iter`, so the fix is withheld.
+fn user_into_iter(borrowed: Borrowed) -> Command {
+    borrowed.into_iter().fold(Command::new("user-into-iter"), CommandExtra::without_env)
+}
+
+struct Item(String);
+
+impl Clone for Item {
+    fn clone(&self) -> Self {
+        Item(self.0.clone())
+    }
+}
+
+impl AsRef<OsStr> for Item {
+    fn as_ref(&self) -> &OsStr {
+        self.0.as_ref()
+    }
+}
+
+// Bad: a std method that runs the linted crate's own code: cloning a
+// `vec::IntoIter` clones each item, and `Item`'s `clone` is this
+// crate's, so the fix is withheld.
+fn user_item_clone(items: std::vec::IntoIter<Item>) -> Command {
+    items.clone().fold(Command::new("user-item-clone"), CommandExtra::without_env)
+}
+
+// Bad: `into` through a binding that names no type, so the fix is
+// withheld.
+fn inferred_binding(names: &[&str]) -> Command {
+    let inferred_binding = Command::new("ls").into();
+    names.iter().fold(inferred_binding, Command::without_env)
+}
+
+// Bad: a closure parameter that names no type, so the fix is withheld.
+fn inferred_closure_parameter(names: &'static [&'static str]) -> impl Fn(Command) -> Command {
+    |inferred_closure_parameter| names.iter().fold(inferred_closure_parameter, Command::without_env)
+}
+
+// Bad: a `let` pattern binding that names no type, so the fix is
+// withheld.
+fn inferred_let_pattern(names: &[&str]) -> Command {
+    let (inferred_let_pattern, _) = (Command::new("ls").into(), 0);
+    names.iter().fold(inferred_let_pattern, Command::without_env)
+}
+
+// Bad: a `match` arm binding that names no type, so the fix is withheld.
+fn inferred_match_arm(names: &[&str]) -> Command {
+    match Command::new("ls").into() {
+        inferred_match_arm => names.iter().fold(inferred_match_arm, Command::without_env),
+    }
+}
+
+// Bad: a branch that diverges, which fixes no type, beside one whose type
+// the fold supplies, so the fix is withheld.
+fn diverging_branch(names: &[&str], flag: bool, diverging_branch: Command) -> Command {
+    names.iter().fold(if flag { diverging_branch.into() } else { todo!() }, Command::without_env)
+}
+
+// Bad: the item type fixed only by a turbofish on `fold`, which the
+// suggestion drops, so the fix is withheld.
+fn turbofish() -> Command {
+    let names = Vec::new();
+    names.into_iter().fold::<Command, fn(Command, &'static str) -> Command>(Command::new("turbofish"), CommandExtra::with_arg)
+}
+
+struct Defaults {
+    defaults: &'static [&'static str],
+}
+
+impl CommandExtra for Defaults {
+    fn with_current_dir(self, _dir: impl AsRef<std::path::Path>) -> Self {
+        self
+    }
+    fn with_env(self, _key: impl AsRef<OsStr>, _value: impl AsRef<OsStr>) -> Self {
+        self
+    }
+    fn without_env(self, _key: impl AsRef<OsStr>) -> Self {
+        self
+    }
+    fn with_no_env(self) -> Self {
+        self
+    }
+    fn with_arg(self, _arg: impl AsRef<OsStr>) -> Self {
+        self
+    }
+    fn with_stdin(self, _stdio: std::process::Stdio) -> Self {
+        self
+    }
+    fn with_stdout(self, _stdio: std::process::Stdio) -> Self {
+        self
+    }
+    fn with_stderr(self, _stdio: std::process::Stdio) -> Self {
+        self
+    }
+}
+
+// Bad: an initial value that is the receiver's root, moved into the fold
+// after the receiver has borrowed through it, so the fix is withheld. The
+// plural would move it first, which is `E0382`.
+fn initial_root(initial_is_the_root: Defaults) -> Defaults {
+    initial_is_the_root.defaults.iter().fold(initial_is_the_root, CommandExtra::with_arg)
+}
+
+const OVERRIDDEN_VARS: &[&str] = &["a"];
+
+// A type whose impl writes its own body for the plural.
+struct Overriding;
+
+impl CommandExtra for Overriding {
+    fn with_current_dir(self, _dir: impl AsRef<std::path::Path>) -> Self {
+        self
+    }
+    fn with_env(self, _key: impl AsRef<OsStr>, _value: impl AsRef<OsStr>) -> Self {
+        self
+    }
+    fn without_env(self, _key: impl AsRef<OsStr>) -> Self {
+        self
+    }
+    fn with_no_env(self) -> Self {
+        self
+    }
+    fn with_arg(self, _arg: impl AsRef<OsStr>) -> Self {
+        self
+    }
+    fn with_stdin(self, _stdio: std::process::Stdio) -> Self {
+        self
+    }
+    fn with_stdout(self, _stdio: std::process::Stdio) -> Self {
+        self
+    }
+    fn with_stderr(self, _stdio: std::process::Stdio) -> Self {
+        self
+    }
+    fn without_envs<Keys>(self, _keys: Keys) -> Self
+    where
+        Keys: IntoIterator,
+        Keys::Item: AsRef<OsStr>,
+    {
+        self
+    }
+}
+
+// Bad: the accumulator's impl writes its own body for the plural, so the
+// fix is withheld. The override keeps the trait's signature, so the
+// rewrite would compile, but it would run that body in place of the fold.
+fn overriding(overriding: Overriding) -> Overriding {
+    OVERRIDDEN_VARS.iter().fold(overriding, CommandExtra::without_env)
+}
+
+const AMBIGUOUS_VARS: &[&str] = &["a"];
+
+struct Ambiguous;
+
+impl CommandExtra for Ambiguous {
+    fn with_current_dir(self, _dir: impl AsRef<std::path::Path>) -> Self {
+        self
+    }
+    fn with_env(self, _key: impl AsRef<OsStr>, _value: impl AsRef<OsStr>) -> Self {
+        self
+    }
+    fn without_env(self, _key: impl AsRef<OsStr>) -> Self {
+        self
+    }
+    fn with_no_env(self) -> Self {
+        self
+    }
+    fn with_arg(self, _arg: impl AsRef<OsStr>) -> Self {
+        self
+    }
+    fn with_stdin(self, _stdio: std::process::Stdio) -> Self {
+        self
+    }
+    fn with_stdout(self, _stdio: std::process::Stdio) -> Self {
+        self
+    }
+    fn with_stderr(self, _stdio: std::process::Stdio) -> Self {
+        self
+    }
+}
+
+trait SameName {
+    fn without_envs<Keys: IntoIterator>(self, keys: Keys) -> Self;
+}
+
+impl SameName for Ambiguous {
+    fn without_envs<Keys: IntoIterator>(self, _keys: Keys) -> Self {
+        self
+    }
+}
+
+// Bad: another trait also gives the accumulator a method named like the
+// plural, so wherever both traits are in scope the rewrite is `E0034`,
+// and the fix is withheld.
+fn ambiguous(ambiguous: Ambiguous) -> Ambiguous {
+    AMBIGUOUS_VARS.iter().fold(ambiguous, CommandExtra::without_env)
+}
+
 fn main() {}

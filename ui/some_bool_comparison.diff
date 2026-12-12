@@ -38,7 +38,7 @@
  }
  
  // Good: `borrowed_payload`'s two comparisons as the rule asks for them,
-@@ -60,25 +60,25 @@ fn borrowed_payload_rewritten(flags: HashMap<String, bool>, settings: Option<boo
+@@ -60,31 +60,31 @@ fn borrowed_payload_rewritten(flags: HashMap<String, bool>, settings: Option<boo
  // the reference, so the rewrite keeps neither.
  fn borrowed_option(entry: Entry) {
      let enabled = &entry.enabled;
@@ -59,6 +59,13 @@
      let enabled = &entry.enabled;
 -    if *enabled == Some(true) {}
 +    if (*enabled).unwrap_or(false) {}
+ }
+ 
+ // Bad: a comparison under an `&&` is replaced whole, so the replacement
+ // has to bind at least as tightly as the comparison did.
+ fn under_an_and(verbose: Option<bool>, other: bool) {
+-    if other && verbose != Some(true) {}
++    if other && !verbose.unwrap_or(false) {}
  }
  
  // Bad: a comparison written as a macro argument is the author's own.

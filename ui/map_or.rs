@@ -106,6 +106,21 @@ fn trait_default(width: Option<u32>) -> u32 {
     width.map_or(Default::default(), |width| width + 1)
 }
 
+// Bad: a mapper written as a path, which the fix carries over as a path
+// rather than as a closure.
+fn path_mapper(name: Option<&str>) -> usize {
+    name.map_or(usize::default(), str::len)
+}
+
+// Bad: a mapper spanning several lines, which the fix takes from the
+// source as written.
+fn multi_line_mapper(name: Option<&str>) -> String {
+    name.map_or(String::new(), |name| {
+        let trimmed = name.trim();
+        trimmed.to_uppercase()
+    })
+}
+
 // Bad, and no fix: `Port::new` hands back `Port(8080)` where
 // `Port::default` hands back `Port(0)`, so the call keeps its default
 // and the help names the open remedies.
@@ -185,6 +200,12 @@ fn negated_call_default(offset: Option<i32>) -> i32 {
 // since the payload is `Copy`.
 fn through_a_reference(width: &Option<u32>) -> u32 {
     width.map_or(spare(), |width| width + 1)
+}
+
+// Bad: a `&Option<_>` receiver whose default is the type's own, so the
+// fix replaces the method and its arguments and keeps the borrow.
+fn defaulted_through_a_reference(width: &Option<u32>) -> u32 {
+    width.map_or(Default::default(), |width| width + 1)
 }
 
 // Bad: a call written as a macro argument carries the author's own

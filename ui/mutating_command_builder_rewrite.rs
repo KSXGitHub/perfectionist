@@ -1,6 +1,6 @@
 // run-rustfix
 // rustfix-only-machine-applicable
-// aux-build:command_extra.rs
+// aux-build:command_extra_1_4_0.rs
 // edition:2024
 //
 // What the automatic rewrite does with a flagged chain, and what stops
@@ -9,8 +9,9 @@
 // and how far it reaches.
 //
 // A rendered rewrite here means the edit is offered, not that the fixer
-// will apply it; `tests/mutating_command_builder_autofix.rs` runs the
-// real fixer.
+// will apply it. Which rewrites the fixer applies is what this fixture's
+// `.diff` pins. The crate is 1.4.0 for its `impl CommandExtra for
+// Box<Command>`, which the boxed receivers need.
 
 #![feature(register_tool)]
 #![register_tool(perfectionist)]
@@ -473,6 +474,113 @@ mod withheld_and_moves_a_later_call {
 
     fn withheld_for_the_destructor() {
         let _ = Command::new("echo").env(&Noisy, "withheld-and-moves").arg("x");
+    }
+}
+
+// Bad, and applied: the counterpart takes a concrete `Stdio` where the
+// setter is generic over `Into<Stdio>`, so the argument carries the
+// conversion, and the value is read, so the chain carries the `&mut `.
+fn conversion_in_argument_position(file: std::fs::File) {
+    configure(Command::new("ls").stdout(file));
+}
+
+struct Builder {
+    command: Command,
+}
+
+fn make() -> Builder {
+    Builder {
+        command: Command::new("ls"),
+    }
+}
+
+// Bad, and applied: the command is a field of a value this expression
+// produced, and nothing else that value holds has a destructor.
+fn field_of_a_temporary() {
+    make().command.arg("field-of-a-temporary");
+}
+
+fn boxed() -> Box<Command> {
+    Box::new(Command::new("ls"))
+}
+
+// Bad, and applied: a boxed receiver whose value is read. The
+// counterpart hands back `Box<Command>` where the setter handed back
+// `&mut Command`, so the `&mut ` the rewrite adds reaches the command
+// through `DerefMut`.
+fn boxed_argument_position() {
+    configure(boxed().arg("boxed-argument-position"));
+}
+
+// Bad, and applied: every link over a boxed receiver, so each later one
+// resolves on `Box<Command>` rather than on the `&mut Command` a setter
+// returned.
+fn boxed_chain() {
+    let _ = boxed()
+        .arg("boxed-chain-head")
+        .arg("boxed-chain-tail")
+        .status();
+}
+
+// Bad, and applied: only the head is flagged, each later link taking the
+// `&mut Command` the previous returned, but every link is renamed, for
+// the reason `shadowed_next_link` shows. The trailing `status` takes
+// `&mut self` and autorefs from the owned command, which is the form a
+// person writes.
+fn whole_chain() {
+    let _ = Command::new("ls")
+        .arg("chain-head")
+        .arg("chain-tail")
+        .status();
+}
+
+// Bad, and applied: with `Ext::arg` in scope, renaming only
+// `current_dir` would leave `.arg` found as `Ext::arg` on the owned
+// command, so the links move together.
+mod shadowed_next_link {
+    use command_extra::CommandExtra;
+    use std::process::Command;
+
+    trait Ext {
+        fn arg(self, value: &str) -> Self;
+    }
+
+    impl Ext for Command {
+        fn arg(self, _value: &str) -> Self {
+            self
+        }
+    }
+
+    fn run() {
+        let _ = Command::new("ls")
+            .current_dir("/shadowed-next-link")
+            .arg("shadowed-tail")
+            .status();
+    }
+}
+
+// Bad, and no rewrite: the receiver is a binding the next statement
+// reads, so the rewrite would need an edit at a span the rule was not
+// given.
+fn over_a_binding() {
+    let mut command = Command::new("ls");
+    command.arg("over-a-binding");
+    let _ = command.status();
+}
+
+// Bad, and no rewrite: a written turbofish names the setter's generic
+// parameters, and the counterpart's do not correspond to them.
+fn turbofish() {
+    Command::new("ls").args::<[&str; 1], &str>(["turbofish"]);
+}
+
+// Bad, and no rewrite: the counterpart cannot be written in this module
+// until a `use` of the trait arrives.
+mod trait_out_of_scope {
+    use std::process::Command;
+
+    fn run() {
+        Command::new("ls").arg("trait-out-of-scope");
     }
 }
 
