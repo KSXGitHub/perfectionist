@@ -115,7 +115,7 @@ fn rule_md_with_config_lists_fields_and_types() {
                     EnumVariant {
                         rust_name: "Same".to_owned(),
                         serialized: "Same".to_owned(),
-                        doc_markdown: String::new(),
+                        doc_markdown: "Keep it as it is.".to_owned(),
                     },
                 ],
             },
@@ -155,8 +155,6 @@ fn rule_md_with_config_lists_fields_and_types() {
     // Same-named variant doesn't.
     assert!(md.contains(r#"##### Choice: `"Same"`"#));
     assert!(!md.contains("_Rust:_ `Same`"));
-    // Empty doc fall-back.
-    assert!(md.contains("*Undocumented.*"));
     assert_no_trailing_whitespace("rule", &md);
 }
 

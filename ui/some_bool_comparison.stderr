@@ -69,6 +69,12 @@ LL |     if *enabled == Some(true) {}
 warning: comparing against `Some(true)` leaves the `None` case unnamed
   --> $DIR/some_bool_comparison.rs:LL:CC
    |
+LL |     if other && verbose != Some(true) {}
+   |                 ^^^^^^^^^^^^^^^^^^^^^ help: name it with `unwrap_or`: `!verbose.unwrap_or(false)`
+
+warning: comparing against `Some(true)` leaves the `None` case unnamed
+  --> $DIR/some_bool_comparison.rs:LL:CC
+   |
 LL |     assert!(verbose == Some(true));
    |             ^^^^^^^^^^^^^^^^^^^^^ help: name it with `unwrap_or`: `verbose.unwrap_or(false)`
 
