@@ -386,10 +386,12 @@ operand of a comparison.
 
 ### A comparison operand
 
-Every example here is a shape this repository contains.
+The examples that name a file are shapes this repository held before
+`conversion_for_accepting_position` reported them; each of those
+files now spells the comparison the preferred way.
 
 **Avoid.** The anchor search in
-[`src/cargo_target.rs`](../src/cargo_target.rs) wraps a literal,
+[`src/cargo_target.rs`](../src/cargo_target.rs) wrapped a literal,
 where `name` is already an `&OsStr`:
 
 ```rust
@@ -404,7 +406,7 @@ components.iter().rposition(|name| *name == "src")
 ```
 
 **Avoid.** The temp-directory check in
-[`utils/src/temp_dir.rs`](../utils/src/temp_dir.rs) wraps a `&str`
+[`utils/src/temp_dir.rs`](../utils/src/temp_dir.rs) wrapped a `&str`
 constant:
 
 ```rust
@@ -418,7 +420,7 @@ temp_dir.file_name().filter(|name| *name == CHOSEN_NAME)
 ```
 
 **Avoid.** A `&String` compared against a `&str`, where
-[`src/macro_path.rs`](../src/macro_path.rs) takes a view of the
+[`src/macro_path.rs`](../src/macro_path.rs) took a view of the
 owned side:
 
 ```rust
@@ -649,7 +651,7 @@ here.
 ### Difficulty
 
 **Medium** for the comparison position, which is the core and the
-tier this repository's own sites are in: a `Binary` whose operand
+tier this repository's own sites were in: a `Binary` whose operand
 is a recognised conversion, two `expr_ty` queries, one
 `implements_trait` per candidate operator, a lookup in the closed
 conversion set, and the exemptions in
