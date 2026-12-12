@@ -157,7 +157,7 @@ fix-js:
 
 # Run the docs-site JavaScript unit tests
 test-js:
-  node "{{justfile_directory()}}/tools/gen-docs/tests/run.mjs"
+  node "{{justfile_directory()}}/pages/tests/run.mjs"
 
 # Minify a gen-docs output directory's CSS and JS in place.
 minify-docs site_dir="gh-pages":

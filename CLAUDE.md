@@ -628,7 +628,7 @@ Each skill under `.claude/skills/` says in the `description` of its
 
 ## The docs-site JavaScript
 
-The JavaScript under `tools/gen-docs/` is formatted by
+The JavaScript under `pages/` is formatted by
 [oxfmt](https://oxc.rs/docs/guide/usage/formatter.html) and linted by
 [oxlint](https://oxc.rs/docs/guide/usage/linter.html), both pinned in
 [`package.json`](package.json) and configured in
@@ -709,12 +709,22 @@ Only the rule under test may fire on the crate, because a fixture is
 linted like any other crate here and must report nothing by the last
 round. Store it formatted, because each round ends with rustfmt.
 
-## Generated documentation site (`tools/gen-docs/`)
+## Generated documentation site (`pages/`, `tools/gen-docs/`)
 
 The lint catalogue at <https://ksxgithub.github.io/perfectionist/>
 is rendered by `tools/gen-docs/` into a single, self-contained
-`gh-pages/index.html`. These preferences shape what may go on
-the page:
+`gh-pages/index.html`. The page itself is the `pages/` crate: its
+maud templates, and the stylesheets, scripts and icons it links.
+`tools/gen-docs/` extracts the rules, decides what fills each
+template, and writes the result.
+
+Nothing in `pages/` knows what a rule is. A template lays out the
+strings, flags and rendered `Markup` it is given, and a loop or a
+branch over those belongs in the template. Whatever interprets the
+extracted data or processes the assets, such as converting markdown or
+building the icon sprite, belongs in `tools/gen-docs/`.
+
+These preferences shape what may go on the page:
 
 - **CSS over JavaScript.** Reach for CSS first; only add an inline
   `<script>` when CSS genuinely can't express the behaviour. When
@@ -735,7 +745,7 @@ the page:
   override the UA rule and the element will stay visible despite
   `hidden`. Pair the pattern with a sweeping
   `[hidden] { display: none !important }` reset (already in
-  `tools/gen-docs/src/style/base.css`) to make `hidden` unconditional,
+  `pages/src/style/base.css`) to make `hidden` unconditional,
   or qualify every author `display` declaration with
   `:not([hidden])`. The reset is the standard fix and is shipped
   by Bootstrap / Tailwind / most CSS resets.
