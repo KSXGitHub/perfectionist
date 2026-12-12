@@ -11,6 +11,7 @@
 #![register_tool(perfectionist)]
 #![allow(dead_code, unused, reason = "ui fixture")]
 
+use std::borrow::Cow;
 use std::ffi::OsStr;
 use std::path::Path;
 
@@ -58,6 +59,24 @@ fn a_lossy_conversion_against_a_replacement_character(path: &Path) -> bool {
 // the ill-formed inputs, which the byte comparison does not share.
 fn a_lossy_function_against_a_replacement_character(bytes: &[u8]) -> bool {
     String::from_utf8_lossy(bytes) == "�"
+}
+
+trait Decode {
+    fn unwrap(&self, verbose: bool, strict: bool) -> &str;
+}
+
+impl Decode for Cow<'_, str> {
+    fn unwrap(&self, _verbose: bool, _strict: bool) -> &str {
+        self
+    }
+}
+
+// Not flagged: an `unwrap` called with two arguments is not the one
+// `Option` and `Result` offer, which are unary and take no argument at
+// a call site, so what it hands back need not be the text the
+// conversion produced.
+fn an_unwrap_of_two_arguments(path: &Path) -> bool {
+    path.to_string_lossy().unwrap(true, true) == "main.rs"
 }
 
 macro_rules! decoded {

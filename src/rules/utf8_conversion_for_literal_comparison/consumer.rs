@@ -326,6 +326,12 @@ fn last_segment_is(path: &QPath<'_>, names: &[&str]) -> bool {
 /// Those sit around the conversion rather than replacing it: the text
 /// they hand back is the text the conversion produced, so the
 /// comparison beneath them is still measuring the converted value.
+///
+/// A call of more than one argument is neither. `Option::unwrap` and
+/// `Result::unwrap` are unary functions, taking 0 arguments in method
+/// position, and both `expect`s are binary, taking 1 there, so a
+/// longer argument list names a method of some other type, whose
+/// answer need not be the text the conversion produced.
 pub(super) fn peel_unwrap<'tcx>(expr: &'tcx Expr<'tcx>) -> &'tcx Expr<'tcx> {
     let ExprKind::MethodCall(segment, receiver, arguments, _) = expr.kind else {
         return expr;
