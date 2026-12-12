@@ -4,9 +4,8 @@
 
 use crate::icons::{DISCLOSURE_CLOSED, DISCLOSURE_OPEN};
 use crate::model::{ConfigDoc, TypeDoc, TypeKind};
-use crate::render::markdown::markdown_to_html;
-use crate::render::{breakable_lint_name, icon};
-use maud::{Markup, PreEscaped, html};
+use crate::render::{breakable_lint_name, doc_html, icon};
+use maud::{Markup, html};
 
 /// Render the per-rule configuration block. Two shapes:
 ///
@@ -26,7 +25,7 @@ use maud::{Markup, PreEscaped, html};
 ///    case: an empty config has no user-facing schema to
 ///    annotate, so the comment is internal implementation prose
 ///    that belongs in the source, not on the catalogue page.
-pub(crate) fn config_section(config: &ConfigDoc) -> Markup {
+pub(crate) fn config_section(config: &ConfigDoc, source_path: &str) -> Markup {
     if config.fields.is_empty() {
         return html! {
             p.config-none {
@@ -62,18 +61,12 @@ pub(crate) fn config_section(config: &ConfigDoc) -> Markup {
                             (field.optionality.as_ref())
                         }
                     }
-                    dd {
-                        @if field.doc_markdown.is_empty() {
-                            p {
-                                em { "Undocumented." }
-                            }
-                        } @else { (PreEscaped(markdown_to_html(&field.doc_markdown))) }
-                    }
+                    dd { (doc_html(&field.doc_markdown, source_path)) }
                 }
             }
             @if !config.custom_types.is_empty() {
                 h4.config-types { "Types" }
-                @for ty in &config.custom_types { (custom_type_block(ty)) }
+                @for ty in &config.custom_types { (custom_type_block(ty, source_path)) }
             }
         }
     }
@@ -83,7 +76,7 @@ pub(crate) fn config_section(config: &ConfigDoc) -> Markup {
 /// variants are listed with the string a TOML author would write,
 /// since that's the user-facing value; the Rust identifier is shown
 /// in parentheses only when it differs.
-fn custom_type_block(ty: &TypeDoc) -> Markup {
+fn custom_type_block(ty: &TypeDoc, source_path: &str) -> Markup {
     let kind_label = match ty.kind {
         TypeKind::Enum { .. } => "enum",
         TypeKind::Struct { .. } => "struct",
@@ -95,51 +88,35 @@ fn custom_type_block(ty: &TypeDoc) -> Markup {
                 " "
                 span.custom-type-kind { (kind_label) }
             }
-            @if !ty.doc_markdown.is_empty() { (PreEscaped(markdown_to_html(&ty.doc_markdown))) }
+            @if !ty.doc_markdown.is_empty() { (doc_html(&ty.doc_markdown, source_path)) }
             @match &ty.kind {
                 TypeKind::Enum { variants } => {
-                    @if !variants.is_empty() {
-                        dl.config {
-                            @for variant in variants {
-                                dt {
-                                    code.config-key { r#"""# (variant.serialized) r#"""# }
-                                    @if variant.rust_name != variant.serialized {
-                                        " "
-                                        span.config-default {
-                                            "(Rust: "
-                                            code { (variant.rust_name) }
-                                            ")"
-                                        }
+                    dl.config {
+                        @for variant in variants {
+                            dt {
+                                code.config-key { r#"""# (variant.serialized) r#"""# }
+                                @if variant.rust_name != variant.serialized {
+                                    " "
+                                    span.config-default {
+                                        "(Rust: "
+                                        code { (variant.rust_name) }
+                                        ")"
                                     }
                                 }
-                                dd {
-                                    @if variant.doc_markdown.is_empty() {
-                                        p {
-                                            em { "Undocumented." }
-                                        }
-                                    } @else { (PreEscaped(markdown_to_html(&variant.doc_markdown))) }
-                                }
                             }
+                            dd { (doc_html(&variant.doc_markdown, source_path)) }
                         }
                     }
                 }
                 TypeKind::Struct { fields } => {
-                    @if !fields.is_empty() {
-                        dl.config {
-                            @for field in fields {
-                                dt {
-                                    code.config-key { (field.name) }
-                                    " : "
-                                    code.config-type { (field.type_label) }
-                                }
-                                dd {
-                                    @if field.doc_markdown.is_empty() {
-                                        p {
-                                            em { "Undocumented." }
-                                        }
-                                    } @else { (PreEscaped(markdown_to_html(&field.doc_markdown))) }
-                                }
+                    dl.config {
+                        @for field in fields {
+                            dt {
+                                code.config-key { (field.name) }
+                                " : "
+                                code.config-type { (field.type_label) }
                             }
+                            dd { (doc_html(&field.doc_markdown, source_path)) }
                         }
                     }
                 }

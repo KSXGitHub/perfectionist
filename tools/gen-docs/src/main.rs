@@ -1,7 +1,6 @@
 //! Generate documentation for perfectionist's implemented lints.
 //!
-//! Reads each `src/rules/*.rs` (skipping `mod.rs`-style index files
-//! that don't declare a lint), locates the `declare_tool_lint!`
+//! Reads each `src/rules/*.rs`, locates its one `declare_tool_lint!`
 //! invocation, and pulls four things out of it: the lint identifier
 //! (`pub perfectionist::NAME`), its default level, its one-line
 //! description, and the `///` doc-comment block that documents it.
@@ -143,6 +142,20 @@ fn load_rules(root: &Path) -> Result<Vec<Rule>, ExitCode> {
     Ok(rules)
 }
 
+/// The human-facing repository URL, read from `Cargo.toml` so a fork
+/// picks up its own URL without hand-editing the renderer. Cargo's
+/// `repository` field typically ends in `.git` for clone ergonomics,
+/// which is stripped. `None` when the manifest has no
+/// `package.repository`, or inherits it from a workspace.
+fn repository_url(manifest: &Manifest) -> Option<String> {
+    let repository = manifest.package.as_ref()?.repository.as_ref()?.get().ok()?;
+    repository
+        .strip_suffix(".git")
+        .unwrap_or(repository)
+        .to_owned()
+        .pipe(Some)
+}
+
 fn run_html(root: &Path, out_dir: &Path, git_ref: &str) -> ExitCode {
     // Resolve the user-supplied ref (typically a branch like `master`)
     // to a commit SHA so the rendered "Source:" links are permalinks
@@ -152,22 +165,7 @@ fn run_html(root: &Path, out_dir: &Path, git_ref: &str) -> ExitCode {
     let commit_sha = resolve_git_ref(root, git_ref);
 
     let manifest = Manifest::from_path(root.join("Cargo.toml")).expect("failed to read Cargo.toml");
-    // Derive the human-facing repository URL from Cargo.toml so a
-    // fork picks up its own URL without hand-editing the renderer.
-    // Cargo's `repository` field typically ends in `.git` for clone
-    // ergonomics; strip it for the human-facing URL.
-    let repo_url = manifest
-        .package
-        .as_ref()
-        .and_then(|package| {
-            package
-                .repository
-                .as_ref()
-                .map(|repo| repo.get())
-                .and_then(Result::ok)
-        })
-        .map(|url| url.strip_suffix(".git").unwrap_or(url).to_owned())
-        .unwrap_or_else(|| "https://github.com/KSXGitHub/perfectionist".to_owned());
+    let repo_url = repository_url(&manifest).expect("`Cargo.toml` names no `package.repository`");
 
     let rules = match load_rules(root) {
         Ok(rules) => rules,

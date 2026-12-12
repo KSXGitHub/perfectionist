@@ -3,36 +3,26 @@
 //! extractor: rule-level doc comment, Config / Type struct rename
 //! rules, per-field renames, per-variant renames.
 
+use quote::ToTokens;
+use syn::punctuated::Punctuated;
 use syn::{Attribute, Expr, ExprLit, Lit, Meta, Token};
 
 /// Read a `#[serde(key = "literal")]` string value, scanning every
 /// `serde(...)` attribute on the item. Returns the first match in
-/// source order; an attribute whose body fails to parse is silently
-/// skipped, since this generator runs against rule sources that the
-/// compiler has already accepted: a parse failure here means the
-/// attribute uses a form (e.g. `serde(deny_unknown_fields)`) that
-/// the generator simply doesn't surface.
-pub(crate) fn serde_str_attr(attrs: &[Attribute], key: &str) -> Option<String> {
-    for attr in attrs {
-        if !attr.path().is_ident("serde") {
-            continue;
-        }
-        let parsed =
-            attr.parse_args_with(syn::punctuated::Punctuated::<Meta, Token![,]>::parse_terminated);
-        let Ok(items) = parsed else { continue };
-        for item in items {
-            if let Meta::NameValue(name_value) = item
-                && name_value.path.is_ident(key)
-                && let Expr::Lit(ExprLit {
-                    lit: Lit::Str(literal),
-                    ..
-                }) = name_value.value
-            {
-                return Some(literal.value());
-            }
+/// source order.
+pub(crate) fn serde_str_attr(attrs: &[Attribute], key: &str) -> Result<Option<String>, String> {
+    for item in serde_items(attrs)? {
+        if let Meta::NameValue(name_value) = item
+            && name_value.path.is_ident(key)
+            && let Expr::Lit(ExprLit {
+                lit: Lit::Str(literal),
+                ..
+            }) = name_value.value
+        {
+            return Ok(Some(literal.value()));
         }
     }
-    None
+    Ok(None)
 }
 
 /// Whether the item carries a serde `default` directive, the bare
@@ -40,28 +30,34 @@ pub(crate) fn serde_str_attr(attrs: &[Attribute], key: &str) -> Option<String> {
 /// container it means any missing field is filled from a default; on a
 /// field it means that one field is. Used to tell a required config
 /// field (no default, not `Option`) from an optional one.
-pub(crate) fn serde_has_default(attrs: &[Attribute]) -> bool {
+pub(crate) fn serde_has_default(attrs: &[Attribute]) -> Result<bool, String> {
+    let has_default = serde_items(attrs)?.iter().any(|item| {
+        let path = match item {
+            Meta::Path(path) => path,
+            Meta::NameValue(name_value) => &name_value.path,
+            Meta::List(list) => &list.path,
+        };
+        path.is_ident("default")
+    });
+    Ok(has_default)
+}
+
+/// Every item of every `#[serde(...)]` attribute in `attrs`, in source
+/// order. An attribute whose body does not parse as a comma-separated
+/// list of meta items is an error rather than skipped, since it may
+/// hold the key being looked for.
+fn serde_items(attrs: &[Attribute]) -> Result<Vec<Meta>, String> {
+    let mut items = Vec::new();
     for attr in attrs {
         if !attr.path().is_ident("serde") {
             continue;
         }
-        let Ok(items) =
-            attr.parse_args_with(syn::punctuated::Punctuated::<Meta, Token![,]>::parse_terminated)
-        else {
-            continue;
-        };
-        for item in items {
-            let path = match &item {
-                Meta::Path(path) => path,
-                Meta::NameValue(name_value) => &name_value.path,
-                Meta::List(list) => &list.path,
-            };
-            if path.is_ident("default") {
-                return true;
-            }
-        }
+        let parsed = attr
+            .parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)
+            .map_err(|error| format!("cannot read `{}`: {error}", attr.to_token_stream()))?;
+        items.extend(parsed);
     }
-    false
+    Ok(items)
 }
 
 /// Apply one of serde's `rename_all` styles to a Rust identifier.
@@ -72,13 +68,10 @@ pub(crate) fn serde_has_default(attrs: &[Attribute]) -> bool {
 /// adopting a new style elsewhere doesn't silently mangle the
 /// rendered TOML keys.
 ///
-/// An unrecognised style prints a warning to stderr and falls
-/// through to the identifier as written. Warning rather than
-/// panicking, on the principle that a wrong doc page is less bad
-/// than a broken doc-generation build, but the warning makes the
-/// gap loud enough that the rule author notices.
-pub(crate) fn apply_rename_all(style: &str, name: &str) -> String {
-    match style {
+/// An unrecognised style is an error rather than a guess at the name
+/// serde gives the item.
+pub(crate) fn apply_rename_all(style: &str, name: &str) -> Result<String, String> {
+    let renamed = match style {
         "snake_case" => pascal_to_snake(name),
         "SCREAMING_SNAKE_CASE" => pascal_to_snake(name).to_ascii_uppercase(),
         "kebab-case" => pascal_to_snake(name).replace('_', "-"),
@@ -97,14 +90,13 @@ pub(crate) fn apply_rename_all(style: &str, name: &str) -> String {
             }
         }
         unknown => {
-            eprintln!(
-                "warning: unrecognised serde `rename_all` style {unknown:?}; \
-                 rendering `{name}` unchanged. Add an arm to `apply_rename_all` \
-                 if this style needs to be supported.",
-            );
-            name.to_owned()
+            return Err(format!(
+                "unrecognised serde `rename_all` style {unknown:?}; add an arm \
+                 for it to gen-docs' `apply_rename_all`",
+            ));
         }
-    }
+    };
+    Ok(renamed)
 }
 
 /// Convert `PascalCase` (or `camelCase`) to `snake_case` by inserting
@@ -130,7 +122,12 @@ pub(crate) fn pascal_to_snake(name: &str) -> String {
     out
 }
 
-pub(crate) fn doc_attrs_to_markdown(attrs: &[Attribute]) -> String {
+/// Join the item's `#[doc = "..."]` attributes into markdown, one line
+/// per attribute. A `#[doc]` of another form, such as `#[doc(hidden)]`,
+/// carries no text and is skipped. A `#[doc = ...]` whose value is not
+/// a string literal, such as `include_str!(...)`, is an error, since the
+/// text it adds cannot be read without expanding it.
+pub(crate) fn doc_attrs_to_markdown(attrs: &[Attribute]) -> Result<String, String> {
     let mut lines = Vec::new();
     for attr in attrs {
         if !attr.path().is_ident("doc") {
@@ -143,7 +140,10 @@ pub(crate) fn doc_attrs_to_markdown(attrs: &[Attribute]) -> String {
             lit: Lit::Str(s), ..
         }) = &meta.value
         else {
-            continue;
+            return Err(format!(
+                "the doc comment value `{}` is not a string literal",
+                meta.value.to_token_stream(),
+            ));
         };
         // `/// foo` lexes as `#[doc = " foo"]`; drop the single
         // convention-space so the markdown round-trips cleanly.
@@ -151,7 +151,7 @@ pub(crate) fn doc_attrs_to_markdown(attrs: &[Attribute]) -> String {
         let trimmed = raw.strip_prefix(' ').unwrap_or(&raw).to_owned();
         lines.push(trimmed);
     }
-    lines.join("\n")
+    Ok(lines.join("\n"))
 }
 
 #[cfg(test)]
