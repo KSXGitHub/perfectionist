@@ -15,7 +15,6 @@ use crate::extract::config::{check_config_documented, extract_config};
 use crate::extract::serde_attrs::doc_attrs_to_markdown;
 use crate::extract::shared::SharedTypes;
 use crate::model::{DefaultState, Level, NAMESPACE, Rule};
-use pipe_trait::Pipe;
 use proc_macro2::TokenStream;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -24,10 +23,10 @@ use syn::{Attribute, Ident, Item, LitStr, Token};
 
 pub(crate) fn collect_rules(rules_dir: &Path) -> Vec<Rule> {
     // Shared newtypes live in `src/`, one level up from `src/rules`.
-    let shared = rules_dir
+    let src_dir = rules_dir
         .parent()
-        .map(SharedTypes::discover)
-        .unwrap_or_default();
+        .expect("the rules directory is inside `src/`");
+    let shared = SharedTypes::discover(src_dir).unwrap_or_else(|error| panic!("{error}"));
     let entries = fs::read_dir(rules_dir).expect("failed to read src/rules/");
     let mut rules = Vec::new();
     for entry in entries {
@@ -36,24 +35,102 @@ pub(crate) fn collect_rules(rules_dir: &Path) -> Vec<Rule> {
         if path.extension().is_none_or(|extension| extension != "rs") {
             continue;
         }
-        rules.extend(extract_rules(&path, &shared));
+        rules.push(extract_rule(&path, &shared));
     }
     rules
 }
 
-fn extract_rules(source_path: &Path, shared: &SharedTypes) -> Vec<Rule> {
+/// Read and parse the rule at `source_path`, and describe it. Every
+/// failure panics naming the file, since the fix is a source edit in it.
+fn extract_rule(source_path: &Path, shared: &SharedTypes) -> Rule {
     let source = fs::read_to_string(source_path)
         .unwrap_or_else(|error| panic!("failed to read {}: {error}", source_path.display()));
     let file = syn::parse_file(&source)
         .unwrap_or_else(|error| panic!("failed to parse {}: {error}", source_path.display()));
-    // `declare_tool_lint!` always lives in the parent file by
-    // convention. Collect the macro bodies into owned `TokenStream`s
-    // here so the merged-file step below (which consumes `file`) can't
-    // invalidate the references, and so an accidental
-    // `declare_tool_lint!` in a submodule wouldn't silently double-
-    // register the rule. `TokenStream` clones are cheap; the bodies
-    // are reparsed downstream anyway.
-    let macro_items: Vec<TokenStream> = file
+    let rule = rule_from_file(source_path, file, shared)
+        .unwrap_or_else(|error| panic!("{}: {error}", source_path.display()));
+    check_config_documented(source_path, &rule.config)
+        .expect("configuration items without a doc comment");
+    rule
+}
+
+/// Describe the rule declared in `file`, the parsed source of
+/// `source_path`.
+fn rule_from_file(
+    source_path: &Path,
+    file: syn::File,
+    shared: &SharedTypes,
+) -> Result<Rule, String> {
+    let tokens = declare_tool_lint_body(&file)?;
+    // Rules that have outgrown a flat `.rs` keep `CONFIG_KEY` and the
+    // `Config` struct in a sibling `<rule>/config.rs` (see CLAUDE.md's
+    // one-rule-per-file convention). The extractor used to only see
+    // the parent file's items, so those rules' configurations
+    // rendered as "Configuration: none." in the docs.
+    // Merging submodule items into a single `syn::File` lets the
+    // existing item walks in `extract_config` and `find_type_doc`
+    // discover them without further plumbing.
+    let merged_file = merge_submodule_items(source_path, file)?;
+    let declaration = syn::parse2::<DeclareToolLint>(tokens)
+        .map_err(|error| format!("failed to parse the `declare_tool_lint!` body: {error}"))?;
+    let level_ident = declaration.level.to_string();
+    let level: Level = level_ident
+        .parse()
+        .map_err(|_| format!("unknown lint level `{level_ident}`"))?;
+    // Catalogue policy (see `README.md` and the
+    // `Rule::default_state` doc comment): every rule's
+    // `declare_tool_lint!` declares level `Warn`. The
+    // default-disabled axis lives in the rule's `Register`
+    // impl, as `const DEFAULT_STATE: DefaultState =
+    // DefaultState::Inactive;`, not in the level. A non-`Warn` here means the source has
+    // drifted from the policy; we fail so a doc
+    // regeneration catches it rather than silently
+    // rendering the old "Default level" line we removed.
+    if !matches!(level, Level::Warn) {
+        return Err(format!(
+            "declares level `{level_ident}`; catalogue policy is that \
+             every `declare_tool_lint!` uses level `Warn`. Move the \
+             off-by-default signal into the rule's `Register` impl, \
+             as `const DEFAULT_STATE: DefaultState = \
+             DefaultState::Inactive;`, and change the level to `Warn`.",
+        ));
+    }
+    // Both renderers print the doc comment as the rule's description,
+    // so a rule without one would be shown with none.
+    let doc_markdown = doc_attrs_to_markdown(&declaration.attrs)?;
+    if doc_markdown.is_empty() {
+        return Err("the `declare_tool_lint!` has no doc comment. Document \
+             what the rule does and why, above its name inside the macro."
+            .to_owned());
+    }
+    let relative_source: PathBuf = source_path
+        .components()
+        .rev()
+        .take(3)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
+    Ok(Rule {
+        namespaced: format!(
+            "{NAMESPACE}{}",
+            declaration.name.to_string().to_ascii_lowercase(),
+        ),
+        default_state: extract_default_state(&merged_file)?,
+        short_desc: declaration.desc.value(),
+        doc_markdown,
+        relative_source,
+        config: extract_config(&merged_file, shared)?,
+    })
+}
+
+/// The body of the `declare_tool_lint!` in `file`, a rule's parent
+/// file. The convention is one rule per file, so a file with no
+/// `declare_tool_lint!` or several is an error. It is read before the
+/// submodule files' items are merged in, so a `declare_tool_lint!` in
+/// one of those is not counted.
+fn declare_tool_lint_body(file: &syn::File) -> Result<TokenStream, String> {
+    let bodies: Vec<&TokenStream> = file
         .items
         .iter()
         .filter_map(|item| match item {
@@ -65,112 +142,22 @@ fn extract_rules(source_path: &Path, shared: &SharedTypes) -> Vec<Rule> {
                     .last()
                     .is_some_and(|segment| segment.ident == "declare_tool_lint") =>
             {
-                item_macro.mac.tokens.clone().pipe(Some)
+                Some(&item_macro.mac.tokens)
             }
             _ => None,
         })
         .collect();
-    // Rules that have outgrown a flat `.rs` keep `CONFIG_KEY` and the
-    // `Config` struct in a sibling `<rule>/config.rs` (see CLAUDE.md's
-    // one-rule-per-file convention). The extractor used to only see
-    // the parent file's items, so those rules' configurations
-    // rendered as "Configuration: none." in the docs.
-    // Merging submodule items into a single `syn::File` lets the
-    // existing item walks in `extract_config` and `find_type_doc`
-    // discover them without further plumbing.
-    let merged_file = merge_submodule_items(source_path, file);
-    if macro_items.is_empty() {
-        // Silent skip for legitimate helper files. But if the
-        // file *looks* rule-shaped, having a `CONFIG_KEY` const
-        // or a `Config` struct, the missing macro is almost
-        // certainly a typo (`declare_tool_lin!`, etc.) that
-        // would otherwise drop the rule from the docs without
-        // any signal.
-        let looks_rule_shaped = merged_file.items.iter().any(|item| match item {
-            Item::Const(item_const) => item_const.ident == "CONFIG_KEY",
-            Item::Struct(item_struct) => item_struct.ident == "Config",
-            _ => false,
-        });
-        if looks_rule_shaped {
-            eprintln!(
-                "warning: {} looks rule-shaped (has `CONFIG_KEY` or `Config`) \
-                 but has no `declare_tool_lint!` macro; the rule will not \
-                 appear in the docs",
-                source_path.display(),
-            );
-        }
-        return Vec::new();
+    match bodies.as_slice() {
+        [body] => Ok((*body).clone()),
+        [] => Err("has no `declare_tool_lint!`. Every `.rs` file directly \
+             in `src/rules/` declares one rule."
+            .to_owned()),
+        several => Err(format!(
+            "has {} `declare_tool_lint!` invocations. Every `.rs` file \
+             directly in `src/rules/` declares one rule.",
+            several.len(),
+        )),
     }
-
-    // The convention is one rule per file with its own `Config`,
-    // so `macro_items` is expected to have exactly one entry. The
-    // code below still handles a multi-lint file defensively, every
-    // emitted rule receiving the same `config` value, but
-    // no rule in the catalogue uses that shape today.
-    let config = extract_config(source_path, &merged_file, shared);
-    check_config_documented(source_path, &config)
-        .expect("configuration items without a doc comment");
-    let default_state = extract_default_state(source_path, &merged_file);
-    let relative_source: std::path::PathBuf = source_path
-        .components()
-        .rev()
-        .take(3)
-        .collect::<Vec<_>>()
-        .into_iter()
-        .rev()
-        .collect();
-
-    macro_items
-        .iter()
-        .map(|tokens| {
-            let declaration =
-                syn::parse2::<DeclareToolLint>(tokens.clone()).unwrap_or_else(|error| {
-                    panic!(
-                        "failed to parse declare_tool_lint! body in {}: {error}",
-                        source_path.display(),
-                    )
-                });
-            let namespaced = format!(
-                "{NAMESPACE}{}",
-                declaration.name.to_string().to_ascii_lowercase(),
-            );
-            let doc_markdown = doc_attrs_to_markdown(&declaration.attrs);
-            let level_ident = declaration.level.to_string();
-            let level: Level = level_ident.parse().unwrap_or_else(|_| {
-                panic!(
-                    "unknown lint level `{level_ident}` in {}",
-                    source_path.display(),
-                )
-            });
-            // Catalogue policy (see `README.md` and the
-            // `Rule::default_state` doc comment): every rule's
-            // `declare_tool_lint!` declares level `Warn`. The
-            // default-disabled axis lives in the rule's `Register`
-            // impl, as `const DEFAULT_STATE: DefaultState =
-            // DefaultState::Inactive;`, not in the level. A non-`Warn` here means the source has
-            // drifted from the policy; we panic so a doc
-            // regeneration catches it rather than silently
-            // rendering the old "Default level" line we removed.
-            if !matches!(level, Level::Warn) {
-                panic!(
-                    "{} declares level `{level_ident}`; catalogue policy is that \
-                     every `declare_tool_lint!` uses level `Warn`. Move the \
-                     off-by-default signal into the rule's `Register` impl, \
-                     as `const DEFAULT_STATE: DefaultState = \
-                     DefaultState::Inactive;`, and change the level to `Warn`.",
-                    source_path.display(),
-                );
-            }
-            Rule {
-                namespaced,
-                default_state,
-                short_desc: declaration.desc.value(),
-                doc_markdown,
-                relative_source: relative_source.clone(),
-                config: config.clone(),
-            }
-        })
-        .collect()
 }
 
 /// Find the `const DEFAULT_STATE: DefaultState = <variant>;` item in
@@ -182,15 +169,13 @@ fn extract_rules(source_path: &Path, shared: &SharedTypes) -> Vec<Rule> {
 /// (in practice every rule keeps it next to `declare_tool_lint!`).
 ///
 /// The trait requires the constant, so a rule that reaches the
-/// registry has one. A source file that states none, a stand-in in a
-/// test or a rule-shaped file that never registered, is reported as on
-/// out of the box, the catalogue default.
+/// registry has one. A source file that states none is an error.
 ///
 /// No `bool` intermediate: the runtime constant uses the same enum
 /// shape gen-docs renders, and we read its initializer's *path* end
 /// segment directly. `DefaultState::Inactive` and a `use ... Inactive`
 /// alias both work because we only inspect the last segment.
-fn extract_default_state(source_path: &Path, merged_file: &syn::File) -> DefaultState {
+fn extract_default_state(merged_file: &syn::File) -> Result<DefaultState, String> {
     for item in &merged_file.items {
         let Item::Impl(item_impl) = item else {
             continue;
@@ -202,16 +187,20 @@ fn extract_default_state(source_path: &Path, merged_file: &syn::File) -> Default
             if impl_const.ident != "DEFAULT_STATE" {
                 continue;
             }
-            return read_default_state(source_path, &impl_const.ty, &impl_const.expr);
+            return read_default_state(&impl_const.ty, &impl_const.expr);
         }
     }
-    DefaultState::Active
+    Err(
+        "declares no `DEFAULT_STATE`. The rule's `Register` impl states \
+         it, as `const DEFAULT_STATE: DefaultState = DefaultState::Active;` \
+         or `DefaultState::Inactive`."
+            .to_owned(),
+    )
 }
 
 /// Validate one `DEFAULT_STATE` constant's type and initializer, and
-/// name the [`DefaultState`] its initializer points at. Every panic
-/// here names the file, since the fix is a source edit in it.
-fn read_default_state(source_path: &Path, ty: &syn::Type, expr: &syn::Expr) -> DefaultState {
+/// name the [`DefaultState`] its initializer points at.
+fn read_default_state(ty: &syn::Type, expr: &syn::Expr) -> Result<DefaultState, String> {
     use syn::{Expr, ExprPath, Type, TypePath};
 
     let is_default_state_type = matches!(
@@ -219,36 +208,27 @@ fn read_default_state(source_path: &Path, ty: &syn::Type, expr: &syn::Expr) -> D
         Type::Path(TypePath { path, qself: None }) if path.is_ident("DefaultState"),
     );
     if !is_default_state_type {
-        panic!(
-            "{}: `DEFAULT_STATE` must be typed `DefaultState`",
-            source_path.display(),
-        );
+        return Err("`DEFAULT_STATE` must be typed `DefaultState`".to_owned());
     }
     let Expr::Path(ExprPath {
         path, qself: None, ..
     }) = expr
     else {
-        panic!(
-            "{}: `DEFAULT_STATE` initializer must be a `DefaultState` \
+        return Err("`DEFAULT_STATE` initializer must be a `DefaultState` \
              variant path (e.g. `DefaultState::Active`); other \
-             expressions defeat the gen-docs syntactic extraction",
-            source_path.display(),
-        );
+             expressions defeat the gen-docs syntactic extraction"
+            .to_owned());
     };
     let Some(last_segment) = path.segments.last() else {
-        panic!(
-            "{}: `DEFAULT_STATE` initializer has an empty path",
-            source_path.display(),
-        );
+        return Err("`DEFAULT_STATE` initializer has an empty path".to_owned());
     };
     match last_segment.ident.to_string().as_str() {
-        "Active" => DefaultState::Active,
-        "Inactive" => DefaultState::Inactive,
-        other => panic!(
-            "{}: `DEFAULT_STATE` initializer names unknown `DefaultState` \
+        "Active" => Ok(DefaultState::Active),
+        "Inactive" => Ok(DefaultState::Inactive),
+        other => Err(format!(
+            "`DEFAULT_STATE` initializer names unknown `DefaultState` \
              variant `{other}`; only `Active` and `Inactive` are valid.",
-            source_path.display(),
-        ),
+        )),
     }
 }
 
@@ -264,58 +244,41 @@ fn read_default_state(source_path: &Path, ty: &syn::Type, expr: &syn::Expr) -> D
 /// nested further. Recursing would also pick up unrelated items from
 /// helper sub-trees if any rule ever grew them.
 ///
-/// File reads or `syn::parse_file` failures on submodule files emit a
-/// warning and skip the file rather than panicking. The parent file
-/// is the rule's source of truth; a malformed helper shouldn't take
-/// the whole catalogue offline. Submodule entries are sorted by file
-/// name so the merged item order is deterministic across platforms.
-fn merge_submodule_items(source_path: &Path, parent: syn::File) -> syn::File {
+/// A submodule directory or file that cannot be read or parsed is an
+/// error, as the parent file is: skipping it could drop the items the
+/// docs are built from, `Config` among them. Submodule entries are
+/// sorted by file name so the merged item order is deterministic
+/// across platforms.
+fn merge_submodule_items(source_path: &Path, parent: syn::File) -> Result<syn::File, String> {
     let Some(stem) = source_path.file_stem() else {
-        return parent;
+        return Ok(parent);
     };
     let Some(parent_dir) = source_path.parent() else {
-        return parent;
+        return Ok(parent);
     };
     let submodule_dir = parent_dir.join(stem);
     if !submodule_dir.is_dir() {
-        return parent;
+        return Ok(parent);
     }
-    let entries = match fs::read_dir(&submodule_dir) {
-        Ok(entries) => entries,
-        Err(error) => {
-            eprintln!(
-                "warning: failed to read {}: {error}",
-                submodule_dir.display(),
-            );
-            return parent;
+    let read_error = |error| format!("failed to read {}: {error}", submodule_dir.display());
+    let mut submodule_paths = Vec::new();
+    for entry in fs::read_dir(&submodule_dir).map_err(read_error)? {
+        let path = entry.map_err(read_error)?.path();
+        if path.extension().is_some_and(|extension| extension == "rs") {
+            submodule_paths.push(path);
         }
-    };
-    let mut submodule_paths: Vec<PathBuf> = entries
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| path.extension().is_some_and(|extension| extension == "rs"))
-        .collect();
+    }
     submodule_paths.sort();
 
     let mut merged = parent;
     for path in submodule_paths {
-        let source = match fs::read_to_string(&path) {
-            Ok(source) => source,
-            Err(error) => {
-                eprintln!("warning: failed to read {}: {error}", path.display());
-                continue;
-            }
-        };
-        let submodule = match syn::parse_file(&source) {
-            Ok(file) => file,
-            Err(error) => {
-                eprintln!("warning: failed to parse {}: {error}", path.display());
-                continue;
-            }
-        };
+        let source = fs::read_to_string(&path)
+            .map_err(|error| format!("failed to read {}: {error}", path.display()))?;
+        let submodule = syn::parse_file(&source)
+            .map_err(|error| format!("failed to parse {}: {error}", path.display()))?;
         merged.items.extend(submodule.items);
     }
-    merged
+    Ok(merged)
 }
 
 /// Minimal grammar of `declare_tool_lint!`'s body. The macro itself

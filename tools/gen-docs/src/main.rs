@@ -1,7 +1,6 @@
 //! Generate documentation for perfectionist's implemented lints.
 //!
-//! Reads each `src/rules/*.rs` (skipping `mod.rs`-style index files
-//! that don't declare a lint), locates the `declare_tool_lint!`
+//! Reads each `src/rules/*.rs`, locates its one `declare_tool_lint!`
 //! invocation, and pulls four things out of it: the lint identifier
 //! (`pub perfectionist::NAME`), its default level, its one-line
 //! description, and the `///` doc-comment block that documents it.
