@@ -242,7 +242,7 @@ fn pattern_literals(pat: &Pat<'_>, literals: &mut Vec<Symbol>) -> Option<Reach> 
             })
         }
         // A unit variant and a literal are both `PatKind::Expr`, so
-        // which one this is decided by the `PatExpr` inside.
+        // the `PatExpr` inside decides which one this is.
         PatKind::Expr(pattern) => match pattern.kind {
             PatExprKind::Lit { lit, .. } => {
                 literals.push(string_pattern(pattern.span, lit)?);
@@ -278,7 +278,7 @@ fn string_pattern(span: Span, literal: Lit) -> Option<Symbol> {
         return None;
     }
     // Negation is not tested: a string literal cannot carry one, and
-    // the `LitKind::Str` test below excludes every literal that can.
+    // the `LitKind::Str` test excludes every literal that can.
     match literal.node {
         LitKind::Str(value, _) => Some(value),
         _ => None,

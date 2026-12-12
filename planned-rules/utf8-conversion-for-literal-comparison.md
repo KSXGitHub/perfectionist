@@ -626,7 +626,8 @@ alike, while `p == Path::new(LIT)` disagreed on 19.
 
 A byte buffer meets no string literal, holding bytes rather than
 text, so its literal is a byte-string literal and the constraints
-below are what settle its spelling.
+under [Emitting a byte-string literal](#emitting-a-byte-string-literal)
+are what settle its spelling.
 
 ### Emitting a byte-string literal
 

@@ -363,7 +363,8 @@ fn an_if_let_names_the_failure(value: &OsStr) -> u8 {
 }
 
 // Not flagged: the pattern asks only whether the conversion succeeded,
-// which is that same question read the other way round.
+// which is whether the input is well-formed. The bytes hold no answer
+// to that.
 fn an_if_let_tests_validity(value: &OsStr) -> u8 {
     if let Some(_) = value.to_str() {
         1

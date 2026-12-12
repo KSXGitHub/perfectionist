@@ -161,8 +161,9 @@ fn report_author_written<'tcx>(
         return;
     }
     // A derive may stamp a user span on every token it synthesises,
-    // which leaves the check above nothing to find; the enclosing
-    // item's span is what still says where the expression lives.
+    // which leaves the `Span::from_expansion` test nothing to find; the
+    // enclosing item's span is what still says where the expression
+    // lives.
     if hir_in_external_macro(cx, consumed.hir_id, consumed.span) {
         return;
     }
