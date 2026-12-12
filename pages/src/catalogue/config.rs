@@ -69,7 +69,7 @@ pub fn config_field(
     type_label: &str,
     mandatory: bool,
     optionality: &str,
-    doc: Option<Markup>,
+    doc: Markup,
 ) -> Markup {
     html! {
         dt {
@@ -79,7 +79,7 @@ pub fn config_field(
             " "
             span.badge.badge-mandatory[mandatory].badge-optional[!mandatory] { (optionality) }
         }
-        dd { (documentation(doc)) }
+        dd { (doc) }
     }
 }
 
@@ -96,10 +96,8 @@ pub fn custom_type(name: &str, kind: &str, doc: Option<Markup>, entries: &[Marku
                 span.custom-type-kind { (kind) }
             }
             @if let Some(doc) = doc { (doc) }
-            @if !entries.is_empty() {
-                dl.config {
-                    @for entry in entries { (entry) }
-                }
+            dl.config {
+                @for entry in entries { (entry) }
             }
         }
     }
@@ -108,7 +106,7 @@ pub fn custom_type(name: &str, kind: &str, doc: Option<Markup>, entries: &[Marku
 /// One variant of a project-local enum: the string a TOML author writes
 /// for it (`serialized`), the Rust identifier in parentheses where
 /// `rust_name` gives one, and its `doc`.
-pub fn enum_variant(serialized: &str, rust_name: Option<&str>, doc: Option<Markup>) -> Markup {
+pub fn enum_variant(serialized: &str, rust_name: Option<&str>, doc: Markup) -> Markup {
     html! {
         dt {
             code.config-key { r#"""# (serialized) r#"""# }
@@ -121,31 +119,20 @@ pub fn enum_variant(serialized: &str, rust_name: Option<&str>, doc: Option<Marku
                 }
             }
         }
-        dd { (documentation(doc)) }
+        dd { (doc) }
     }
 }
 
 /// One field of a project-local struct: its TOML `name` and `type_label`,
 /// and its `doc`. Unlike a [`config_field`] it carries no badge: a custom
 /// struct's TOML representation requires every field to be present.
-pub fn struct_field(name: &str, type_label: &str, doc: Option<Markup>) -> Markup {
+pub fn struct_field(name: &str, type_label: &str, doc: Markup) -> Markup {
     html! {
         dt {
             code.config-key { (name) }
             " : "
             code.config-type { (type_label) }
         }
-        dd { (documentation(doc)) }
-    }
-}
-
-/// An item's `doc`, or a note that it has none.
-fn documentation(doc: Option<Markup>) -> Markup {
-    html! {
-        @if let Some(doc) = doc { (doc) } @else {
-            p {
-                em { "Undocumented." }
-            }
-        }
+        dd { (doc) }
     }
 }

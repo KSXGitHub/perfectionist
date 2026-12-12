@@ -36,14 +36,15 @@ fn config_field(field: &ConfigField, source_path: &str) -> Markup {
         &field.type_label,
         field.optionality == Optionality::Mandatory,
         field.optionality.as_ref(),
-        Some(doc_html(&field.doc_markdown, source_path)),
+        doc_html(&field.doc_markdown, source_path),
     )
 }
 
 /// Render one custom type referenced by a `Config` field. Enum
 /// variants are listed with the string a TOML author would write,
 /// since that's the user-facing value; the Rust identifier is shown
-/// in parentheses only when it differs.
+/// in parentheses only when it differs. The type's own doc comment is
+/// optional, unlike those of its variants and fields.
 fn custom_type(ty: &TypeDoc, source_path: &str) -> Markup {
     let (kind, entries): (_, Vec<Markup>) = match &ty.kind {
         TypeKind::Enum { variants } => (
@@ -70,7 +71,7 @@ fn enum_variant(variant: &EnumVariant, source_path: &str) -> Markup {
     catalogue::config::enum_variant(
         &variant.serialized,
         rust_name,
-        Some(doc_html(&variant.doc_markdown, source_path)),
+        doc_html(&variant.doc_markdown, source_path),
     )
 }
 
@@ -78,7 +79,7 @@ fn struct_field(field: &StructField, source_path: &str) -> Markup {
     catalogue::config::struct_field(
         &field.name,
         &field.type_label,
-        Some(doc_html(&field.doc_markdown, source_path)),
+        doc_html(&field.doc_markdown, source_path),
     )
 }
 
