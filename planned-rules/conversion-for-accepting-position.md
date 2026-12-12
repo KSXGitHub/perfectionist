@@ -622,7 +622,12 @@ here.
   `perfectionist::needless_utf8_conversion` and
   `perfectionist::utf8_conversion_for_literal_comparison` share are
   excluded here by [(a)](#a-the-conversion), so there is no list to
-  factor out and no shared module to build first.
+  factor out. The module that pair shares,
+  [`src/utf8_conversion.rs`](../src/utf8_conversion.rs), does not
+  serve this rule either: it names the non-UTF-8 native form a
+  decoded value came from, and answers `None` for `str`, `String`
+  and `Cow<'_, str>`, which this rule has to sort into the family
+  they compare in.
 - **The operand types come from the expression, not from the
   conversion's signature.** The reference-depth table in
   [(c)](#c-the-position-has-to-accept-the-operand-unconverted) is the
