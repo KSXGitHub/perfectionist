@@ -718,17 +718,28 @@ The lints that come closest, each confirmed by running it:
   this rule by construction, and changing the answer is exactly what
   the other rule is for.
 
-- **`perfectionist::utf8_conversion_for_literal_comparison`** reaches
-  the same comparison position, also with the UTF-8 conversions, and
-  reports the operand that **carries the conversion of the value**
-  where this rule reports the operand that carries the conversion of
-  the **literal**. They compose rather than collide, and the shape
-  that shows it is that rule's own suggestion:
-  `root.file_name() == Some(OsStr::new("main.rs"))`. That
-  `OsStr::new` cannot be dropped, because `Option` compares two of
-  the same type, so this rule declines it by
-  [(d)](#d-the-conversion-carries-nothing-else). A fix from one rule
-  does not become the other's violation.
+- **`perfectionist::utf8_conversion_for_literal_comparison`**
+  ([`src/rules/utf8_conversion_for_literal_comparison.rs`](../src/rules/utf8_conversion_for_literal_comparison.rs))
+  reaches the same comparison position, also with the UTF-8
+  conversions, and reports the operand that **carries the conversion
+  of the value** where this rule reports the operand that carries the
+  conversion of the **literal**. They compose rather than collide,
+  because that rule's suggestion puts no conversion in the literal
+  operand for this one to read: `os_str.to_str() == Some("main.rs")`
+  becomes `os_str == "main.rs"`, and
+  `path.file_name().and_then(|name| name.to_str()) == Some("main.rs")`,
+  whose `Option` comes from `file_name()` and so has to stay, becomes
+  `path.file_name().map(|value| value.as_encoded_bytes()) == Some(b"main.rs")`.
+  Neither literal operand is a call.
+
+  Written by hand, the `file_name()` comparison does carry one:
+  [`src/cargo_target.rs`](../src/cargo_target.rs) spells it
+  `root.file_name().eq(&Some(OsStr::new("main.rs")))`. This rule
+  declines that `OsStr::new` by
+  [(d)](#d-the-conversion-carries-nothing-else), because `PartialEq`
+  for `Option` compares two of the same type and no literal is an
+  `&OsStr`. A fix from one rule does not become the other's
+  violation.
 
 - **`perfectionist::costless_to_conversion`**,
   `perfectionist::owned_as_conversion` and
