@@ -47,7 +47,12 @@ declare_tool_lint! {
     /// runs in, so a caller a `#[cfg]` configures out is not among
     /// them. A parameter whose other values are passed only under a
     /// feature, or only from a `#[cfg(test)]` module, reads as
-    /// literal-only in the build that leaves that caller out.
+    /// literal-only in the build that leaves that caller out. Where
+    /// two builds of one crate see different call sites, as
+    /// `--all-targets` arranges, each reports what it sees: one can
+    /// say a parameter is always passed `true` where the other says it
+    /// is passed `true` and `false`, and the advice differs with the
+    /// reading.
     ///
     /// Test code is left alone; set `exempt_tests` to `false` to judge
     /// it like any other code.
