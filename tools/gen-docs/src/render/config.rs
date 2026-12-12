@@ -6,32 +6,37 @@
 use crate::model::{
     ConfigDoc, ConfigField, EnumVariant, Optionality, StructField, TypeDoc, TypeKind,
 };
-use crate::render::markdown::markdown_to_html;
+use crate::render::doc_html;
 use _pages::catalogue;
-use maud::{Markup, PreEscaped};
+use maud::Markup;
 
-/// Render the per-rule configuration block. Any doc comment on the
-/// `Config` struct itself is *not* surfaced: a rule with no fields has
-/// no user-facing schema to annotate, and one with fields documents
-/// each of them, so the comment is internal implementation prose that
-/// belongs in the source, not on the catalogue page.
-pub(crate) fn config_section(config: &ConfigDoc) -> Markup {
-    let fields = config.fields.iter().map(config_field).collect::<Vec<_>>();
+/// Render the per-rule configuration block of the rule at
+/// `source_path`. Any doc comment on the `Config` struct itself is
+/// *not* surfaced: a rule with no fields has no user-facing schema to
+/// annotate, and one with fields documents each of them, so the comment
+/// is internal implementation prose that belongs in the source, not on
+/// the catalogue page.
+pub(crate) fn config_section(config: &ConfigDoc, source_path: &str) -> Markup {
+    let fields = config
+        .fields
+        .iter()
+        .map(|field| config_field(field, source_path))
+        .collect::<Vec<_>>();
     let custom_types = config
         .custom_types
         .iter()
-        .map(custom_type)
+        .map(|ty| custom_type(ty, source_path))
         .collect::<Vec<_>>();
     catalogue::config::config_section(&config.key, &fields, &custom_types)
 }
 
-fn config_field(field: &ConfigField) -> Markup {
+fn config_field(field: &ConfigField, source_path: &str) -> Markup {
     catalogue::config::config_field(
         &field.name,
         &field.type_label,
         field.optionality == Optionality::Mandatory,
         field.optionality.as_ref(),
-        documentation(&field.doc_markdown),
+        Some(doc_html(&field.doc_markdown, source_path)),
     )
 }
 
@@ -39,34 +44,42 @@ fn config_field(field: &ConfigField) -> Markup {
 /// variants are listed with the string a TOML author would write,
 /// since that's the user-facing value; the Rust identifier is shown
 /// in parentheses only when it differs.
-fn custom_type(ty: &TypeDoc) -> Markup {
+fn custom_type(ty: &TypeDoc, source_path: &str) -> Markup {
     let (kind, entries): (_, Vec<Markup>) = match &ty.kind {
-        TypeKind::Enum { variants } => ("enum", variants.iter().map(enum_variant).collect()),
-        TypeKind::Struct { fields } => ("struct", fields.iter().map(struct_field).collect()),
+        TypeKind::Enum { variants } => (
+            "enum",
+            variants
+                .iter()
+                .map(|variant| enum_variant(variant, source_path))
+                .collect(),
+        ),
+        TypeKind::Struct { fields } => (
+            "struct",
+            fields
+                .iter()
+                .map(|field| struct_field(field, source_path))
+                .collect(),
+        ),
     };
-    catalogue::config::custom_type(&ty.name, kind, documentation(&ty.doc_markdown), &entries)
+    let doc = (!ty.doc_markdown.is_empty()).then(|| doc_html(&ty.doc_markdown, source_path));
+    catalogue::config::custom_type(&ty.name, kind, doc, &entries)
 }
 
-fn enum_variant(variant: &EnumVariant) -> Markup {
+fn enum_variant(variant: &EnumVariant, source_path: &str) -> Markup {
     let rust_name = (variant.rust_name != variant.serialized).then_some(variant.rust_name.as_str());
     catalogue::config::enum_variant(
         &variant.serialized,
         rust_name,
-        documentation(&variant.doc_markdown),
+        Some(doc_html(&variant.doc_markdown, source_path)),
     )
 }
 
-fn struct_field(field: &StructField) -> Markup {
+fn struct_field(field: &StructField, source_path: &str) -> Markup {
     catalogue::config::struct_field(
         &field.name,
         &field.type_label,
-        documentation(&field.doc_markdown),
+        Some(doc_html(&field.doc_markdown, source_path)),
     )
-}
-
-/// A doc comment as HTML, or `None` for an item that has none.
-fn documentation(doc_markdown: &str) -> Option<Markup> {
-    (!doc_markdown.is_empty()).then(|| PreEscaped(markdown_to_html(doc_markdown)))
 }
 
 #[cfg(test)]

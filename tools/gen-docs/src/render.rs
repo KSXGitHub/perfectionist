@@ -13,6 +13,7 @@ use crate::render::config::config_section;
 use crate::render::markdown::{markdown_inline_to_html, markdown_to_html};
 use _pages::catalogue;
 use maud::{Markup, PreEscaped};
+use pipe_trait::Pipe;
 
 pub(crate) fn render_page(rules: &[Rule], context: &RenderContext<'_>) -> String {
     let RenderContext {
@@ -77,8 +78,8 @@ fn rule_article(rule: &Rule, context: &RenderContext<'_>) -> Markup {
         catalogue::rule_heading(&anchor, NAMESPACE, unnamespaced(&rule.namespaced)),
         state_badge(rule.default_state),
         PreEscaped(markdown_inline_to_html(&rule.short_desc)),
-        PreEscaped(markdown_to_html(&rule.doc_markdown)),
-        config_section(&rule.config),
+        doc_html(&rule.doc_markdown, &source_path),
+        config_section(&rule.config, &source_path),
         catalogue::source_link(&source_url, &source_path),
     )
 }
@@ -102,8 +103,19 @@ fn anchor_for(namespaced: &str) -> String {
     format!("/rule/{}", unnamespaced(namespaced).replace('_', "-"))
 }
 
+/// Convert one of the doc comments of the rule at `source_path` to
+/// HTML. A code fence that cannot be highlighted panics, naming the
+/// file, since the fix is an edit there.
+pub(crate) fn doc_html(markdown: &str, source_path: &str) -> PreEscaped<String> {
+    markdown_to_html(markdown)
+        .unwrap_or_else(|error| panic!("{source_path}: {error}"))
+        .pipe(PreEscaped)
+}
+
 fn unnamespaced(namespaced: &str) -> &str {
-    namespaced.strip_prefix(NAMESPACE).unwrap_or(namespaced)
+    namespaced
+        .strip_prefix(NAMESPACE)
+        .expect("the extractor prefixes every rule name with the namespace")
 }
 
 #[cfg(test)]
