@@ -49,9 +49,10 @@ Implemented:
   goes beyond what [Difficulty](#difficulty) calls the core, which
   named only the conversion sitting in the operand or the scrutinee.
   It was added because the adapter is where the shape actually
-  occurs: both sites the rule reports in this repository are written
-  that way, and the closure is local, so none of the dataflow the
-  deferred tier needs is involved.
+  occurs: both sites this rule reported in this repository, fixed in
+  KSXGitHub/perfectionist#585, were written that way, and the closure
+  is local, so none of the dataflow the deferred tier needs is
+  involved.
 - The fix for every consumer, as a multipart suggestion. An equality
   replaces its two operands, and a consumer reading patterns replaces
   its scrutinee along with every pattern that named literals, which is
