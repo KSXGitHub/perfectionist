@@ -1,6 +1,6 @@
 ---
 name: coverage-holes
-description: Run the tests a change adds under llvm-cov coverage, find the lines the change adds that no test runs, and settle each hole by adding the test that reaches it or deleting it as dead code. Run before opening a pull request, and before pushing more commits to an open one, when those commits add or edit Rust code.
+description: Run the tests that reach a change under llvm-cov coverage, find the lines the change adds that no test runs, and settle each hole by adding the test that reaches it or deleting it as dead code. Run before opening a pull request, and before pushing more commits to an open one, when those commits add or edit Rust code.
 argument-hint: "[revision range]"
 ---
 
@@ -61,10 +61,14 @@ no test ran the change. Keep it, and run every target the change needs inside
 the one block: a second block cleans again, and its report holds only its own
 targets.
 
-Run the test targets that hold the tests the change adds or edits: the `ui`
-target for a fixture under `ui/`, the target under `tests/` for a directory
-under `ui-toml/`, and `--package <package> --lib` for a unit test. Their
-profiles add up into one report.
+Run the test targets that reach the code the change adds lines to, as well as
+those that hold the tests it adds or edits. For a lint rule, those are the `ui`
+target, which runs every fixture under `ui/`, and the target under `tests/`
+that runs the rule's directories under `ui-toml/`. For a helper that several
+rules share, they are the targets of each rule that calls it, and for a unit
+test, `--package <package> --lib`. A change that only rewrites code adds no
+test of its own and still needs the targets that test that code. Their profiles
+add up into one report.
 
 Give each report command a `--package` for each package the change adds
 lines to, by the `name` in its `Cargo.toml`. A report covers only the packages
@@ -72,23 +76,32 @@ it is given. Given none, it covers the `perfectionist` package alone and
 leaves out the files of the workspace's other packages, such as those under
 `tools/`.
 
-Leave out the targets that run `cargo dylint` over a crate under
-`tests/fixtures/`. They load a library cached under
+Leave out the tests that run `cargo dylint` on a project of their own: a crate
+under `tests/fixtures/`, or one a test writes from sources it holds or reads
+from there. Each of them passes `shared_target_dir()` or calls into
+`_utils::autofix`, and loads a library cached under
 `target/integration-fixtures` or `target/autofix-fixtures`, outside the block's
 target directory:
 
 - A library an ordinary run cached there is not rebuilt under the block, so
-  those targets measure nothing.
+  those tests measure nothing.
 - A library first built under the block stays there with coverage, and every
-  later ordinary run of those targets writes `.profraw` files into the fixture
-  directories, where the autofix tests fail on them. If one of those targets
-  ran under the block, delete `target/integration-fixtures/dylint/libraries`
-  and each `target/autofix-fixtures/*/dylint/libraries`, which the next
-  ordinary run rebuilds.
+  later ordinary run of those tests writes `.profraw` files into the fixture
+  directories, where the autofix tests fail on them. If one of those tests ran
+  under the block, delete `target/integration-fixtures/dylint/libraries` and
+  each `target/autofix-fixtures/*/dylint/libraries`, which the next ordinary
+  run rebuilds.
 
-Where a fixture under `ui/` or `ui-toml/` can reach the code that the
-`tests/fixtures/` targets test, run its target instead. A line that only those
-targets reach reads as a hole, so check a hole against them before settling it.
+A target under `tests/` can hold both a UI test and a test that runs
+`cargo dylint` on a project of its own. There, name the tests to run rather
+than running the target whole:
+`cargo test --test <file stem> -- --list` prints their names, and
+`cargo test --test <file stem> -- <test name> <test name>` runs only those.
+
+Where a fixture under `ui/` or `ui-toml/` reaches the code that a left-out
+test checks, run the fixture's target instead. A line that only a left-out
+test reaches reads as a hole, so check a hole against those tests before
+settling it.
 
 ## 2. Find the holes the change adds
 
@@ -100,12 +113,21 @@ Run it as a command of its own, outside the block in step 1. Under the block's
 variables, cargo would build the tool with coverage, and every later run of it
 would write a `.profraw` file into the repository.
 
+A branch that predates the tool has no such recipe. Run the tool from a
+checkout that has it, in the branch's own directory, since the tool diffs the
+repository it runs in:
+
+```bash
+cargo --config 'target."cfg(all())".linker="cc"' run --locked --manifest-path <checkout>/tools/coverage-holes/Cargo.toml --target-dir <checkout>/target/dev-tools-cc -- target/coverage/coverage.lcov
+```
+
 The tool diffs the working tree against where the branch left `master`, and
 counts a Rust file git does not track as added in full. A second argument
 names another base, such as the start of a revision range this skill was given.
 It prints each run of lines that the change adds and the report records as
 never run. Leave a hole outside the change alone, even in a function the
-change's tests call.
+change's tests call. A line the change moves or rewrites counts as added, so a
+refactor can bring a hole that was already there into the change.
 
 Before it prints a hole, the tool checks that the report measured the change.
 It leaves out tests and fixtures, which no report lists. It fails when the
@@ -132,7 +154,9 @@ report. It holds an annotated copy of each source file under
 `target/coverage/text/coverage/`, at the file's absolute path with `.txt`
 appended, and marks each region that never ran with a `^0` on the line beneath
 it. Read it for every file the change touches, and treat a `^0` under a line
-the change adds as a hole.
+the change adds as a hole. A `^0` at a macro call marks a region of the macro's
+expansion, which the source does not show: under `matches!`, it is the arm
+that yields `false`.
 
 ## 3. Settle each hole
 
@@ -145,14 +169,17 @@ types, not only the function the hole is in.
   conventions for tests and fixtures, and label it with the behaviour it pins.
 - **No input reaches it.** The code is dead. Delete it, along with whatever
   existed only to serve it. Where the hole is a branch the types could rule
-  out, prefer changing the types so that the branch cannot be written.
+  out, prefer changing the types so that the branch cannot be written. Where
+  the types belong to another crate, such as rustc's HIR, and the language
+  requires the branch, as it does the fallback of a `let ... else`, keep it
+  and name it in the report with the invariant that rules it out.
 - **Only a failure of the environment reaches it**, such as an I/O error or a
   toolchain the harness cannot build. Keep it, and name it in the report so a
   reader knows it was weighed.
 
-Then run the coverage again, over the targets that hold the change's tests and
-the tests added for the holes, and check that every hole is either gone or
-named in the report.
+Then run the coverage again, over the targets of step 1 and those that hold the
+tests added for the holes, and check that every hole is either gone or named in
+the report.
 
 A new test or a deletion is a change like any other, so finish with
 `just all`.
