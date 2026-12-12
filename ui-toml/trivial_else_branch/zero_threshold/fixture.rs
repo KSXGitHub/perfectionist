@@ -78,6 +78,27 @@ fn else_computes(ready: bool) -> u32 {
     if ready { work(1) } else { work(2) }
 }
 
+// Not flagged: the `else` holds a binding, which leaves nothing and
+// yields nothing.
+fn else_binds(ready: bool) {
+    if ready {
+        work(1);
+    } else {
+        let _bound = 0;
+    }
+}
+
+// Not flagged: the `else` returns a value from an associated function,
+// which is a call this rule does not count as simple.
+fn returns_associated_call(ready: bool) -> u32 {
+    if ready {
+        work(1);
+    } else {
+        return u32::from(ready);
+    }
+    2
+}
+
 // Not flagged: the `else` holds two statements.
 fn else_two_statements(ready: bool) {
     if ready {
