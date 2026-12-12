@@ -18,8 +18,9 @@ declare_tool_lint! {
     /// ### What it does
     ///
     /// Flags a `bool` or `Option` parameter of a function that every
-    /// call site in the crate passes as a literal — `true`, `false`,
-    /// `None`, or `Some(..)` — and never as a value it computed.
+    /// call site in the crate passes as a literal, never as a value it
+    /// computed. The literals are `true`, `false`, `None` and
+    /// `Some(..)`.
     ///
     /// When every call passes the same literal, the parameter is a
     /// constant and the diagnostic says to drop it. When the calls
