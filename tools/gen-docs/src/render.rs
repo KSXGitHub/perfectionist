@@ -16,6 +16,7 @@ use crate::model::{DefaultState, NAMESPACE, RenderContext, Rule};
 use crate::render::config::config_section;
 use crate::render::markdown::{markdown_inline_to_html, markdown_to_html};
 use maud::{DOCTYPE, Markup, PreEscaped, html};
+use pipe_trait::Pipe;
 
 /// The static stylesheets, each emitted as its own file beside
 /// `index.html` and linked with a dedicated `<link rel="stylesheet">`.
@@ -711,8 +712,8 @@ fn rule_article(rule: &Rule, context: &RenderContext<'_>) -> Markup {
                 (state_badge(rule.default_state))
                 (PreEscaped(markdown_inline_to_html(&rule.short_desc)))
             }
-            (PreEscaped(markdown_to_html(&rule.doc_markdown)))
-            (config_section(&rule.config))
+            (doc_html(&rule.doc_markdown, &source_path))
+            (config_section(&rule.config, &source_path))
             p.source {
                 "Source: "
                 a href=(source_url) {
@@ -757,8 +758,19 @@ fn breakable_lint_name(name: &str) -> Markup {
     }
 }
 
+/// Convert one of the doc comments of the rule at `source_path` to
+/// HTML. A code fence that cannot be highlighted panics, naming the
+/// file, since the fix is an edit there.
+pub(crate) fn doc_html(markdown: &str, source_path: &str) -> PreEscaped<String> {
+    markdown_to_html(markdown)
+        .unwrap_or_else(|error| panic!("{source_path}: {error}"))
+        .pipe(PreEscaped)
+}
+
 fn unnamespaced(namespaced: &str) -> &str {
-    namespaced.strip_prefix(NAMESPACE).unwrap_or(namespaced)
+    namespaced
+        .strip_prefix(NAMESPACE)
+        .expect("the extractor prefixes every rule name with the namespace")
 }
 
 #[cfg(test)]

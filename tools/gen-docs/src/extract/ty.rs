@@ -140,68 +140,72 @@ pub(crate) const BUILTIN_TYPES: &[&str] = &[
 /// from another crate); those are silently dropped rather than
 /// faked, since the docs are only useful when we can show the real
 /// shape.
+///
+/// An enum with no variants, or a struct without at least one named
+/// field, is an error: the renderers list a type's variants or fields
+/// as its description, so either would be shown with none.
 pub(crate) fn find_type_doc(
     file: &syn::File,
     ident: &str,
     shared: &SharedTypes,
-) -> Option<TypeDoc> {
+) -> Result<Option<TypeDoc>, String> {
     for item in &file.items {
         match item {
             Item::Enum(item_enum) if item_enum.ident == ident => {
-                let rename_all = serde_str_attr(&item_enum.attrs, "rename_all");
-                let variants = item_enum
-                    .variants
-                    .iter()
-                    .map(|variant| {
-                        let rust_name = variant.ident.to_string();
-                        let variant_rename = serde_str_attr(&variant.attrs, "rename");
-                        let serialized = variant_rename
-                            .or_else(|| {
-                                rename_all
-                                    .as_deref()
-                                    .map(|style| apply_rename_all(style, &rust_name))
-                            })
-                            .unwrap_or_else(|| rust_name.clone());
-                        EnumVariant {
-                            rust_name,
-                            serialized,
-                            doc_markdown: doc_attrs_to_markdown(&variant.attrs),
-                        }
-                    })
-                    .collect();
-                return Some(TypeDoc {
+                if item_enum.variants.is_empty() {
+                    return Err(format!("the enum `{ident}` has no variants"));
+                }
+                let rename_all = serde_str_attr(&item_enum.attrs, "rename_all")?;
+                let mut variants = Vec::new();
+                for variant in &item_enum.variants {
+                    let rust_name = variant.ident.to_string();
+                    let serialized = match (serde_str_attr(&variant.attrs, "rename")?, &rename_all)
+                    {
+                        (Some(renamed), _) => renamed,
+                        (None, Some(style)) => apply_rename_all(style, &rust_name)?,
+                        (None, None) => rust_name.clone(),
+                    };
+                    variants.push(EnumVariant {
+                        rust_name,
+                        serialized,
+                        doc_markdown: doc_attrs_to_markdown(&variant.attrs)?,
+                    });
+                }
+                return Ok(Some(TypeDoc {
                     name: ident.to_owned(),
-                    doc_markdown: doc_attrs_to_markdown(&item_enum.attrs),
+                    doc_markdown: doc_attrs_to_markdown(&item_enum.attrs)?,
                     kind: TypeKind::Enum { variants },
-                });
+                }));
             }
             Item::Struct(item_struct) if item_struct.ident == ident => {
-                let fields = match &item_struct.fields {
-                    syn::Fields::Named(named) => named
-                        .named
-                        .iter()
-                        .map(|field| StructField {
-                            name: field
-                                .ident
-                                .as_ref()
-                                .expect("named field always has an ident")
-                                .to_string(),
-                            type_label: toml_type_label(&field.ty, shared),
-                            doc_markdown: doc_attrs_to_markdown(&field.attrs),
-                        })
-                        .collect(),
-                    _ => Vec::new(),
+                let syn::Fields::Named(named) = &item_struct.fields else {
+                    return Err(format!("the struct `{ident}` has no named fields"));
                 };
-                return Some(TypeDoc {
+                if named.named.is_empty() {
+                    return Err(format!("the struct `{ident}` has no fields"));
+                }
+                let mut fields = Vec::new();
+                for field in &named.named {
+                    fields.push(StructField {
+                        name: field
+                            .ident
+                            .as_ref()
+                            .expect("named field always has an ident")
+                            .to_string(),
+                        type_label: toml_type_label(&field.ty, shared)?,
+                        doc_markdown: doc_attrs_to_markdown(&field.attrs)?,
+                    });
+                }
+                return Ok(Some(TypeDoc {
                     name: ident.to_owned(),
-                    doc_markdown: doc_attrs_to_markdown(&item_struct.attrs),
+                    doc_markdown: doc_attrs_to_markdown(&item_struct.attrs)?,
                     kind: TypeKind::Struct { fields },
-                });
+                }));
             }
             _ => {}
         }
     }
-    None
+    Ok(None)
 }
 
 /// Whether `ty` is `Option<...>` (matched on the final path segment,
@@ -246,19 +250,23 @@ pub(crate) fn is_option(ty: &Type) -> bool {
 ///   noise to the label)
 /// - `Box<T>` / `Rc<T>` / `Arc<T>` → `label-of-T` (the smart-pointer
 ///   wrappers are transparent at the serde layer)
-/// - Anything else (project-local enums and structs) → the Rust
+/// - Any other path (project-local enums and structs) → the Rust
 ///   identifier verbatim, since those names appear in the per-rule
 ///   Types subsection below and the reader can scan to them.
+///
+/// Anything else is an error rather than a label: a tuple, a trait
+/// object, a function pointer and the like, and a container or wrapper
+/// written without the type argument its label is built from. A TOML
+/// author writes a TOML value, and Rust syntax does not say which.
 ///
 /// **Keep in sync with [`is_builtin_type`].** Both functions must
 /// recognise the same set of identifiers; see the note on
 /// [`is_builtin_type`] for why.
-pub(crate) fn toml_type_label(ty: &Type, shared: &SharedTypes) -> String {
-    match ty {
+pub(crate) fn toml_type_label(ty: &Type, shared: &SharedTypes) -> Result<String, String> {
+    let unlabelled = || format!("the type `{}` has no TOML label", ty.to_token_stream());
+    let label = match ty {
         Type::Path(type_path) => {
-            let Some(segment) = type_path.path.segments.last() else {
-                return ty.to_token_stream().to_string();
-            };
+            let segment = type_path.path.segments.last().ok_or_else(unlabelled)?;
             let ident = segment.ident.to_string();
             let inner_types: Vec<&Type> = match &segment.arguments {
                 syn::PathArguments::AngleBracketed(args) => args
@@ -285,32 +293,26 @@ pub(crate) fn toml_type_label(ty: &Type, shared: &SharedTypes) -> String {
                 | "NonZeroIsize" => "non-zero integer".to_owned(),
                 "f32" | "f64" => "float".to_owned(),
                 "Vec" | "HashSet" | "BTreeSet" | "VecDeque" | "LinkedList" => {
-                    match inner_types.first() {
-                        Some(inner) => format!("[{}]", toml_type_label(inner, shared)),
-                        None => "array".to_owned(),
-                    }
+                    let element = inner_types.first().ok_or_else(unlabelled)?;
+                    format!("[{}]", toml_type_label(element, shared)?)
                 }
-                "HashMap" | "BTreeMap" => match inner_types.get(1) {
-                    Some(value) => format!("table of {}", toml_type_label(value, shared)),
-                    None => "table".to_owned(),
-                },
-                "Option" | "Box" | "Rc" | "Arc" => match inner_types.first() {
-                    Some(inner) => toml_type_label(inner, shared),
-                    None => ident,
-                },
+                "HashMap" | "BTreeMap" => {
+                    let value = inner_types.get(1).ok_or_else(unlabelled)?;
+                    format!("table of {}", toml_type_label(value, shared)?)
+                }
+                "Option" | "Box" | "Rc" | "Arc" => {
+                    let inner = inner_types.first().ok_or_else(unlabelled)?;
+                    toml_type_label(inner, shared)?
+                }
                 _ => shared.label_for(&ident).map(str::to_owned).unwrap_or(ident),
             }
         }
-        Type::Reference(type_ref) => toml_type_label(&type_ref.elem, shared),
-        Type::Paren(type_paren) => toml_type_label(&type_paren.elem, shared),
-        Type::Group(type_group) => toml_type_label(&type_group.elem, shared),
-        // Tuples, trait objects, function pointers, raw pointers,
-        // etc. fall through to a Rust-syntax fallback. No current
-        // `Config` field uses any of these; if one ever does, add
-        // a real arm rather than letting Rust syntax leak into the
-        // user-facing label.
-        _ => ty.to_token_stream().to_string(),
-    }
+        Type::Reference(type_ref) => toml_type_label(&type_ref.elem, shared)?,
+        Type::Paren(type_paren) => toml_type_label(&type_paren.elem, shared)?,
+        Type::Group(type_group) => toml_type_label(&type_group.elem, shared)?,
+        _ => return Err(unlabelled()),
+    };
+    Ok(label)
 }
 
 #[cfg(test)]

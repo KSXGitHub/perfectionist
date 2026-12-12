@@ -82,26 +82,19 @@ pub(crate) fn render_rule_md(rule: &Rule, source_link_prefix: &str) -> String {
     out.push('\n');
     let _ = writeln!(out, "> {}", rule.short_desc);
     out.push('\n');
-    if !rule.doc_markdown.is_empty() {
-        // The rule title above is `#` (h1), and the
-        // `## Configuration` section below is `h2`. Source doc
-        // comments by project convention use `### What it does` /
-        // `### Why restrict this?` / `### Example`, i.e. h3,
-        // which made sense in the rustdoc context where the rule
-        // itself was h2 under the crate's h1. In this markdown
-        // copy the rule *is* the h1, so source `h3` lands at the
-        // same TOC depth as the h3 config field headings and the
-        // reader can't tell sections apart from fields. Promote
-        // the doc-comment's headings up one level so every
-        // top-level prose section lands at h2, parallel to
-        // `## Configuration`.
-        let promoted = promote_headings(&rule.doc_markdown);
-        out.push_str(&promoted);
-        if !promoted.ends_with('\n') {
-            out.push('\n');
-        }
-        out.push('\n');
-    }
+    // The rule title above is `#` (h1), and the
+    // `## Configuration` section below is `h2`. Source doc
+    // comments by project convention use `### What it does` /
+    // `### Why restrict this?` / `### Example`, i.e. h3,
+    // which made sense in the rustdoc context where the rule
+    // itself was h2 under the crate's h1. In this markdown
+    // copy the rule *is* the h1, so source `h3` lands at the
+    // same TOC depth as the h3 config field headings and the
+    // reader can't tell sections apart from fields. Promote
+    // the doc-comment's headings up one level so every
+    // top-level prose section lands at h2, parallel to
+    // `## Configuration`.
+    append_doc(&promote_headings(&rule.doc_markdown), &mut out);
     render_config_section(&rule.config, &mut out);
     trim_trailing_blank_lines(&mut out);
     out
@@ -270,23 +263,19 @@ fn write_metadata(out: &mut String, label: &str, value: Option<&str>) {
 
 /// Append a doc-comment block, normalising trailing whitespace so
 /// the surrounding heading-then-blank-line rhythm stays consistent.
-/// An empty comment falls back to an italicised "Undocumented.",
-/// the same placeholder the HTML renderer uses, for the same
-/// reason: a silently empty section reads as a layout bug.
+/// `doc` is never empty: the extractor refuses an item without one.
 fn append_doc(doc: &str, out: &mut String) {
-    if doc.is_empty() {
-        let _ = writeln!(out, "*Undocumented.*");
-    } else {
-        out.push_str(doc);
-        if !doc.ends_with('\n') {
-            out.push('\n');
-        }
+    out.push_str(doc);
+    if !doc.ends_with('\n') {
+        out.push('\n');
     }
     out.push('\n');
 }
 
 fn unnamespaced(namespaced: &str) -> &str {
-    namespaced.strip_prefix(NAMESPACE).unwrap_or(namespaced)
+    namespaced
+        .strip_prefix(NAMESPACE)
+        .expect("the extractor prefixes every rule name with the namespace")
 }
 
 /// Render a path with `/` separators even on Windows. The path
