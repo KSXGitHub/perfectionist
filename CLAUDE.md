@@ -510,7 +510,9 @@ So before you commit, re-read every doc comment, guide sentence and
 fixture label the diff adds or touches against the conventions that
 govern it, and fix what fails; where a convention names a grep or a
 sweep, run it. A passage written with a convention in mind still has
-to be read against it.
+to be read against it. The
+[`review-prose`](.claude/skills/review-prose/SKILL.md) skill is that
+pass.
 
 ## When the implementation is complete
 
@@ -618,6 +620,11 @@ is the human-readable spec for one lint; walk the diff against
 the relevant rules and fix violations by hand. Note this
 fallback explicitly in your summary so the user knows the
 automated self-lint did not run.
+
+## Skills
+
+Each skill under `.claude/skills/` says in the `description` of its
+`SKILL.md` when it runs. Run it at that point.
 
 ## The docs-site JavaScript
 
@@ -859,7 +866,9 @@ and add the guard plus a `ui/<rule>_proc_macro.rs` regression
 fixture if the rule is vulnerable. The fixture is only real if it
 fails with the guard removed: build it around a trigger the rule
 actually fires on (not an exempt or trivial node), and
-mutation-check it before trusting it.
+mutation-check it before trusting it, as the
+[`mutation-test`](.claude/skills/mutation-test/SKILL.md) skill
+describes.
 
 ## Commit message style
 
