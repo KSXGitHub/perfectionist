@@ -1,4 +1,5 @@
-use super::{ICONS, sprite, symbol};
+use super::{sprite, symbol};
+use _pages::icons::ICONS;
 use text_block_macros::text_block;
 
 #[test]

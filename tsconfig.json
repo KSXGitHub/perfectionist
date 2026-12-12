@@ -15,5 +15,5 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["tools/gen-docs/src/*.js", "tools/gen-docs/tests/*.js"]
+  "include": ["pages/src/*.js", "pages/tests/*.js"]
 }
