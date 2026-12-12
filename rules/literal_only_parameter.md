@@ -14,10 +14,13 @@ call site in the crate passes as a literal, never as a value it
 computed. The literals are `true`, `false`, `None` and
 `Some(..)`.
 
-When every call passes the same literal, the parameter is a
-constant and the diagnostic says to drop it. When the calls
-differ, the function is two functions sharing a body, and the
-diagnostic says to split it.
+When every call passes `true`, `false` or `None`, the parameter
+is a constant and the diagnostic says to drop it. When every
+call wraps its argument in `Some`, the parameter is never
+absent, and since two `Some` arguments can hold different
+values the diagnostic says to take what the `Some` holds. When
+the calls differ, the function is two functions sharing a body,
+and the diagnostic says to split it.
 
 Only a function whose callers are all in the crate can be
 judged, so a function reachable from the crate's public API is
@@ -26,21 +29,28 @@ called, a function that is also used as a value (passed to
 `map`, stored in a struct), and a function produced by a macro.
 An argument produced by a macro expansion counts as computed.
 
-Test code is judged like any other code; set
-`exempt_tests` to leave it alone.
+A parameter the signature leaves unnamed, written `_`, is left
+alone, since the diagnostic names the parameter it reports.
+
+Test code is left alone; set `exempt_tests` to `false` to judge
+it like any other code.
 
 ## Why restrict this?
 
 This is a stylistic preference, not a correctness issue. A
 parameter that is only ever a literal is not a parameter but a
-mode switch: inside the function an `if` on it picks one of two
-control flows that no caller ever wants to choose at run time.
-The two flows share a name and a body while depending on each
-other's branches, and each caller reads a `true` or `false` with
-no idea what it selects. Splitting the function gives each flow
-a name, removes the branch, and moves what the two really share
-into a helper both call. rust-analyzer's style guide calls the
-shape "false sharing".
+mode switch: inside the function an `if` or a `match` on it
+picks one of two control flows that no caller ever wants to
+choose at run time. The two flows share a name and a body while
+depending on each other's branches, and each caller reads a
+`true`, a `false` or a `None` with no idea what it selects.
+rust-analyzer's style guide calls the shape "false sharing".
+
+Giving each flow its own function names it and removes the
+branch, so long as the helper they share does not take the
+parameter in turn, which only moves the branch. Letting the
+parameter carry data the body uses, such as a closure or the
+value a `Some` held, leaves the body nothing to branch on.
 
 ## Interaction with Clippy
 
@@ -100,4 +110,4 @@ Whether test code is left alone: a function inside a
 `#[cfg(test)]` module, a `#[test]` function, or an
 integration-test or benchmark target. Calls made from test code
 to a production function still count as call sites. Defaults to
-`false`.
+`true`.

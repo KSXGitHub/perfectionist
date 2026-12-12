@@ -48,7 +48,26 @@ fn lookup_lenient(key: u32) -> u32 {
     lookup(key, Some(0))
 }
 
-// Bad: a method's parameter is judged the same way.
+// Bad: every caller wraps its argument in `Some`, and the values differ,
+// so there is no one value to inline and the `Option` is what to drop.
+fn scaled(value: u32, factor: Option<u32>) -> u32 {
+    match factor {
+        Some(by) => work(value) * by,
+        None => work(value),
+    }
+}
+
+fn doubled(value: u32) -> u32 {
+    scaled(value, Some(2))
+}
+
+fn tripled(value: u32) -> u32 {
+    scaled(value, Some(3))
+}
+
+// Bad: a method's parameter is judged by the arguments its call sites
+// pass, the receiver counting as parameter zero, so a `self.step(..)`
+// call and a UFCS one are both counted.
 struct Machine {
     state: u32,
 }
@@ -68,7 +87,17 @@ impl Machine {
     }
 }
 
-// Good: a caller computes the value.
+// Not flagged: the signature leaves the parameter unnamed, so the
+// diagnostic would have nothing to call it.
+fn unnamed(_: bool) -> u32 {
+    1
+}
+
+fn unnamed_callers() -> u32 {
+    unnamed(true) + unnamed(false)
+}
+
+// Not flagged: a caller computes the value.
 fn forwarded(items: &[u32], verbose: bool) -> u32 {
     if verbose { items.len() as u32 } else { 0 }
 }
@@ -77,7 +106,7 @@ fn forward(items: &[u32], quiet: bool) -> u32 {
     forwarded(items, !quiet) + forwarded(items, true)
 }
 
-// Good: the function is also used as a value, so its callers cannot
+// Not flagged: the function is also used as a value, so its callers cannot
 // all be seen.
 fn as_value(flag: bool) -> u32 {
     if flag { 1 } else { 0 }
@@ -88,7 +117,7 @@ fn uses_value() -> u32 {
     as_value(true) + function(false)
 }
 
-// Good: a trait fixes the signature.
+// Not flagged: a trait fixes the signature.
 trait Toggle {
     fn toggle(&mut self, on: bool);
 }
@@ -103,12 +132,12 @@ fn toggles(machine: &mut Machine) {
     machine.toggle(true);
 }
 
-// Good: never called, so nothing can be said.
+// Not flagged: never called, so nothing can be said.
 fn uncalled(flag: bool) -> u32 {
     if flag { 1 } else { 0 }
 }
 
-// Good: an argument that comes from a macro expansion is computed as far
+// Not flagged: an argument that comes from a macro expansion is computed as far
 // as the rule can tell.
 macro_rules! call_with {
     ($flag:expr) => {

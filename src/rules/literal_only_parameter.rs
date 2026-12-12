@@ -22,10 +22,13 @@ declare_tool_lint! {
     /// computed. The literals are `true`, `false`, `None` and
     /// `Some(..)`.
     ///
-    /// When every call passes the same literal, the parameter is a
-    /// constant and the diagnostic says to drop it. When the calls
-    /// differ, the function is two functions sharing a body, and the
-    /// diagnostic says to split it.
+    /// When every call passes `true`, `false` or `None`, the parameter
+    /// is a constant and the diagnostic says to drop it. When every
+    /// call wraps its argument in `Some`, the parameter is never
+    /// absent, and since two `Some` arguments can hold different
+    /// values the diagnostic says to take what the `Some` holds. When
+    /// the calls differ, the function is two functions sharing a body,
+    /// and the diagnostic says to split it.
     ///
     /// Only a function whose callers are all in the crate can be
     /// judged, so a function reachable from the crate's public API is
@@ -34,21 +37,28 @@ declare_tool_lint! {
     /// `map`, stored in a struct), and a function produced by a macro.
     /// An argument produced by a macro expansion counts as computed.
     ///
-    /// Test code is judged like any other code; set
-    /// `exempt_tests` to leave it alone.
+    /// A parameter the signature leaves unnamed, written `_`, is left
+    /// alone, since the diagnostic names the parameter it reports.
+    ///
+    /// Test code is left alone; set `exempt_tests` to `false` to judge
+    /// it like any other code.
     ///
     /// ### Why restrict this?
     ///
     /// This is a stylistic preference, not a correctness issue. A
     /// parameter that is only ever a literal is not a parameter but a
-    /// mode switch: inside the function an `if` on it picks one of two
-    /// control flows that no caller ever wants to choose at run time.
-    /// The two flows share a name and a body while depending on each
-    /// other's branches, and each caller reads a `true` or `false` with
-    /// no idea what it selects. Splitting the function gives each flow
-    /// a name, removes the branch, and moves what the two really share
-    /// into a helper both call. rust-analyzer's style guide calls the
-    /// shape "false sharing".
+    /// mode switch: inside the function an `if` or a `match` on it
+    /// picks one of two control flows that no caller ever wants to
+    /// choose at run time. The two flows share a name and a body while
+    /// depending on each other's branches, and each caller reads a
+    /// `true`, a `false` or a `None` with no idea what it selects.
+    /// rust-analyzer's style guide calls the shape "false sharing".
+    ///
+    /// Giving each flow its own function names it and removes the
+    /// branch, so long as the helper they share does not take the
+    /// parameter in turn, which only moves the branch. Letting the
+    /// parameter carry data the body uses, such as a closure or the
+    /// value a `Some` held, leaves the body nothing to branch on.
     ///
     /// ### Interaction with Clippy
     ///
@@ -102,35 +112,64 @@ declare_tool_lint! {
 
 const CONFIG_KEY: &str = "perfectionist::literal_only_parameter";
 
-#[derive(Debug, Default, serde::Deserialize)]
+#[derive(Debug, serde::Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "snake_case")]
 struct Config {
     /// Whether test code is left alone: a function inside a
     /// `#[cfg(test)]` module, a `#[test]` function, or an
     /// integration-test or benchmark target. Calls made from test code
     /// to a production function still count as call sites. Defaults to
-    /// `false`.
+    /// `true`.
     exempt_tests: bool,
 }
 
+impl Default for Config {
+    fn default() -> Self {
+        Self { exempt_tests: true }
+    }
+}
+
 /// What a call site passed for one parameter.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy)]
 enum Argument {
+    Literal(Literal),
+    Computed,
+}
+
+/// A literal a call site passed. The variants are declared in the order
+/// the breakdown lists them, since a `BTreeMap` keyed by this type
+/// yields them in that order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Literal {
     True,
     False,
     None,
     Some,
-    Computed,
 }
 
-impl Argument {
-    fn literal_text(self) -> &'static str {
+impl Literal {
+    fn text(self) -> &'static str {
         match self {
-            Argument::True => "`true`",
-            Argument::False => "`false`",
-            Argument::None => "`None`",
-            Argument::Some => "`Some(..)`",
-            Argument::Computed => "a computed value",
+            Literal::True => "`true`",
+            Literal::False => "`false`",
+            Literal::None => "`None`",
+            Literal::Some => "`Some(..)`",
+        }
+    }
+
+    /// What to tell the reader where every call passes this literal.
+    fn sole_help(self) -> &'static str {
+        match self {
+            Literal::True | Literal::False | Literal::None => {
+                "drop the parameter and inline the value it always has"
+            }
+            // Two `Some(..)` arguments can hold different values, so
+            // there is no one value to inline. What every call agrees
+            // on is that the parameter is never absent.
+            Literal::Some => {
+                "take what the `Some` holds rather than the `Option`, since no call site leaves \
+                 it out"
+            }
         }
     }
 }
@@ -291,15 +330,20 @@ impl<'tcx> LateLintPass<'tcx> for LiteralOnlyParameter {
                 continue;
             }
             for parameter in &candidate.parameters {
-                let mut tally: BTreeMap<Argument, usize> = BTreeMap::new();
-                for call in &calls {
-                    let argument = call
-                        .get(parameter.index)
-                        .copied()
-                        .unwrap_or(Argument::Computed);
-                    *tally.entry(argument).or_default() += 1;
-                }
-                if tally.contains_key(&Argument::Computed) {
+                let mut tally: BTreeMap<Literal, usize> = BTreeMap::new();
+                let literal_only = calls.iter().all(|call| {
+                    match call.get(parameter.index) {
+                        Some(Argument::Literal(literal)) => {
+                            *tally.entry(*literal).or_default() += 1;
+                            true
+                        }
+                        // A call recording fewer arguments than the body
+                        // has parameters cannot be read for this one, so
+                        // it is taken the way a computed argument is.
+                        Some(Argument::Computed) | None => false,
+                    }
+                });
+                if !literal_only {
                     continue;
                 }
                 emit(cx, &candidate, parameter, &tally);
@@ -338,77 +382,89 @@ fn is_bool_or_option(cx: &LateContext<'_>, ty: ty::Ty<'_>) -> bool {
     }
 }
 
+/// Whether `qpath`, resolved at `hir_id`, names `item`'s constructor.
+fn is_ctor_of(cx: &LateContext<'_>, qpath: &hir::QPath<'_>, hir_id: HirId, item: LangItem) -> bool {
+    matches!(
+        cx.qpath_res(qpath, hir_id),
+        Res::Def(DefKind::Ctor(..), def_id) if is_lang_item_or_ctor(cx, def_id, item),
+    )
+}
+
 /// What `arg` is at its call site.
+///
+/// Written as guard clauses rather than one `match`, so that every
+/// argument no literal shape claims reaches a single `Computed`. A
+/// `match` would need one `Computed` arm per shape, and a fixture
+/// reaching every one of them is a fixture written for the rule's
+/// structure rather than for a shape real code takes.
 fn classify(cx: &LateContext<'_>, arg: &Expr<'_>) -> Argument {
     if arg.span.from_expansion() {
         return Argument::Computed;
     }
-    match arg.kind {
-        ExprKind::Lit(lit) => match lit.node {
-            rustc_ast::LitKind::Bool(true) => Argument::True,
-            rustc_ast::LitKind::Bool(false) => Argument::False,
-            _ => Argument::Computed,
-        },
-        ExprKind::Path(qpath) => match cx.qpath_res(&qpath, arg.hir_id) {
-            Res::Def(DefKind::Ctor(..), def_id)
-                if is_lang_item_or_ctor(cx, def_id, LangItem::OptionNone) =>
-            {
-                Argument::None
-            }
-            _ => Argument::Computed,
-        },
-        ExprKind::Call(callee, [_]) => {
-            let ExprKind::Path(qpath) = &callee.kind else {
-                return Argument::Computed;
-            };
-            match cx.qpath_res(qpath, callee.hir_id) {
-                Res::Def(DefKind::Ctor(..), def_id)
-                    if is_lang_item_or_ctor(cx, def_id, LangItem::OptionSome) =>
-                {
-                    Argument::Some
-                }
-                _ => Argument::Computed,
-            }
-        }
-        _ => Argument::Computed,
+    if let ExprKind::Lit(lit) = arg.kind
+        && let rustc_ast::LitKind::Bool(value) = lit.node
+    {
+        let literal = match value {
+            true => Literal::True,
+            false => Literal::False,
+        };
+        return Argument::Literal(literal);
     }
+    // `None` names the constructor, where `Some(value)` calls it.
+    if let ExprKind::Path(qpath) = arg.kind
+        && is_ctor_of(cx, &qpath, arg.hir_id, LangItem::OptionNone)
+    {
+        return Argument::Literal(Literal::None);
+    }
+    if let ExprKind::Call(callee, [_]) = arg.kind
+        && let ExprKind::Path(qpath) = &callee.kind
+        && is_ctor_of(cx, qpath, callee.hir_id, LangItem::OptionSome)
+    {
+        return Argument::Literal(Literal::Some);
+    }
+    Argument::Computed
 }
 
 fn emit(
     cx: &LateContext<'_>,
     candidate: &Candidate,
     parameter: &Parameter,
-    tally: &BTreeMap<Argument, usize>,
+    tally: &BTreeMap<Literal, usize>,
 ) {
     let function = candidate.name;
     let name = parameter.name;
-    let (message, help) = if let [(only, _)] = tally.iter().collect::<Vec<_>>()[..] {
-        let literal = only.literal_text();
-        (
-            format!("parameter `{name}` of `{function}` is always passed {literal}"),
-            "drop the parameter and inline the value it always has",
-        )
-    } else {
-        let breakdown: Vec<String> = tally
-            .iter()
-            .map(|(argument, count)| {
-                let literal = argument.literal_text();
-                let noun = if *count == 1 {
-                    "call site"
-                } else {
-                    "call sites"
-                };
-                format!("{literal} at {count} {noun}")
-            })
-            .collect();
-        let breakdown = breakdown.join(", ");
-        (
-            format!(
-                "parameter `{name}` of `{function}` is only ever passed a literal: {breakdown}",
-            ),
-            "split the function into one per case and move what the cases share into a helper",
-        )
-    };
+    let (message, helps): (String, Vec<&str>) =
+        if let [(only, _)] = tally.iter().collect::<Vec<_>>()[..] {
+            let literal = only.text();
+            (
+                format!("parameter `{name}` of `{function}` is always passed {literal}"),
+                vec![only.sole_help()],
+            )
+        } else {
+            let breakdown: Vec<String> = tally
+                .iter()
+                .map(|(literal, count)| {
+                    let literal = literal.text();
+                    let noun = if *count == 1 {
+                        "call site"
+                    } else {
+                        "call sites"
+                    };
+                    format!("{literal} at {count} {noun}")
+                })
+                .collect();
+            let breakdown = breakdown.join(", ");
+            (
+                format!(
+                    "parameter `{name}` of `{function}` is only ever passed a literal: {breakdown}",
+                ),
+                vec![
+                    "either give each case its own function, sharing only code that does not read \
+                 the parameter",
+                    "or let the parameter carry data the body uses rather than a branch it picks",
+                ],
+            )
+        };
     span_lint_hir_and_then(
         cx,
         LITERAL_ONLY_PARAMETER,
@@ -416,7 +472,9 @@ fn emit(
         parameter.span,
         message,
         |diag| {
-            diag.help(help);
+            for help in helps {
+                diag.help(help);
+            }
         },
     );
 }

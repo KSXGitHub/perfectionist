@@ -168,9 +168,9 @@ fn exempt_tests_leaves_test_files_alone() {
     assert_not_flagged(&stderr, "bench.rs");
 }
 
-/// Run the import fixture under `config`, with a 3-line limit the
-/// fixture is written against, and return its stderr.
-fn run_imports(package_name: &str, config: RuleConfig) -> String {
+/// Run the import fixture with a 3-line limit and the given
+/// `exclude_imports`, and return its stderr.
+fn run_imports(package_name: &str, exclude_imports: Option<bool>) -> String {
     let (_temp, stderr, success) = run_project_with_config(
         package_name,
         cargo_manifest_dir(),
@@ -178,7 +178,8 @@ fn run_imports(package_name: &str, config: RuleConfig) -> String {
         IMPORT_SOURCES,
         &dylint_toml(RuleConfig {
             max_lines: Some(3),
-            ..config
+            exclude_imports,
+            ..RuleConfig::default()
         }),
     );
     assert!(success, "`cargo dylint` failed; stderr was:\n{stderr}");
@@ -187,18 +188,12 @@ fn run_imports(package_name: &str, config: RuleConfig) -> String {
 
 #[test]
 fn imports_are_not_counted_by_default() {
-    let stderr = run_imports("fixture_olfile_imports_default", RuleConfig::default());
+    let stderr = run_imports("fixture_olfile_imports_default", None);
     assert_not_flagged(&stderr, "lib.rs");
 }
 
 #[test]
 fn exclude_imports_false_counts_import_lines() {
-    let stderr = run_imports(
-        "fixture_olfile_imports_counted",
-        RuleConfig {
-            exclude_imports: Some(false),
-            ..RuleConfig::default()
-        },
-    );
+    let stderr = run_imports("fixture_olfile_imports_counted", Some(false));
     assert_flagged(&stderr, "lib.rs");
 }

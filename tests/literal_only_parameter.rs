@@ -43,25 +43,28 @@ fn assert_not_flagged(stderr: &str, function: &str) {
     );
 }
 
+/// A call from test code still counts as a call site, which is why
+/// `private` is flagged although one of its three calls is in the
+/// `#[cfg(test)]` module.
 #[test]
 fn private_functions_are_judged_and_exported_ones_are_not() {
     let stderr = run("fixture_lop_default", "");
     assert_flagged(&stderr, "private");
-    assert_flagged(&stderr, "cfg_test_helper");
     assert_not_flagged(&stderr, "exported");
+    assert_not_flagged(&stderr, "cfg_test_helper");
 }
 
 #[test]
-fn exempt_tests_leaves_test_code_alone() {
+fn exempt_tests_false_judges_test_code() {
     let stderr = run(
-        "fixture_lop_test_exception",
+        "fixture_lop_test_judged",
         text_block_fnl! {
             r#"["perfectionist::literal_only_parameter"]"#
-            "exempt_tests = true"
+            "exempt_tests = false"
         },
     );
     assert_flagged(&stderr, "private");
-    assert_not_flagged(&stderr, "cfg_test_helper");
+    assert_flagged(&stderr, "cfg_test_helper");
 }
 
 #[test]
