@@ -711,15 +711,11 @@ maud templates, and the stylesheets, scripts and icons it links.
 `tools/gen-docs/` extracts the rules, decides what fills each
 template, and writes the result.
 
-Nothing in `pages/` knows what a rule is. A template takes what it
-shows as arguments, as strings, flags and already-rendered `Markup`,
-and lays it out. Control flow over those arguments belongs in the
-template: a loop over the items it is given, a piece shown only when
-present, a flag choosing between two classes. Anything that interprets
-the extracted data belongs in `tools/gen-docs/`, among it converting
-markdown, deriving an anchor or a URL from a rule's name, and matching
-on a model enum. So does any processing of the assets themselves, such
-as rewriting the icons into the page's sprite.
+Nothing in `pages/` knows what a rule is. A template lays out the
+strings, flags and rendered `Markup` it is given, and a loop or a
+branch over those belongs in the template. Whatever interprets the
+extracted data or processes the assets, such as converting markdown or
+building the icon sprite, belongs in `tools/gen-docs/`.
 
 These preferences shape what may go on the page:
 
