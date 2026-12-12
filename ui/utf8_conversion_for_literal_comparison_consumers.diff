@@ -1,0 +1,106 @@
+--- a/utf8_conversion_for_literal_comparison_consumers.rs
++++ b/utf8_conversion_for_literal_comparison_consumers.rs
+@@ -16,9 +16,9 @@ use std::path::Path;
+ // Bad: a `match` deciding which of three words a value is, where every
+ // arm carries a `Some` that no arm asked for.
+ fn match_over_an_os_string(value: &OsStr) -> Result<bool, ()> {
+-    match value.to_str() {
+-        Some("true") => Ok(true),
+-        Some("false") | Some("") => Ok(false),
++    match value.as_encoded_bytes() {
++        b"true" => Ok(true),
++        b"false" | b"" => Ok(false),
+         _ => Err(()),
+     }
+ }
+@@ -36,7 +36,7 @@ fn match_over_an_os_string_rewritten(value: &OsStr) -> Result<bool, ()> {
+ // Bad: a `matches!` expands to a `match`, so the rule reads its arms
+ // as literal patterns.
+ fn matches_over_a_path(path: &Path) -> bool {
+-    matches!(path.to_str(), Some("lib.rs" | "main.rs" | "mod.rs"))
++    matches!(path.as_os_str().as_encoded_bytes(), b"lib.rs" | b"main.rs" | b"mod.rs")
+ }
+ 
+ // Good: `matches_over_a_path` as the rule asks for it. A string
+@@ -52,9 +52,9 @@ fn matches_over_a_path_rewritten(path: &Path) -> bool {
+ // Bad: a `match` whose other arm names the conversion's own failure
+ // alongside the text it could not place.
+ fn the_other_arm_names_the_failure(value: &OsStr) -> u8 {
+-    match value.to_str() {
+-        Some("true") => 1,
+-        Some(_) | None => 0,
++    match value.as_encoded_bytes() {
++        b"true" => 1,
++        _ => 0,
+     }
+ }
+ 
+@@ -71,9 +71,9 @@ fn the_other_arm_names_the_failure_rewritten(value: &OsStr) -> u8 {
+ // Bad: a fallible conversion whose other arm names the error it
+ // reports.
+ fn the_other_arm_names_an_error(value: &CStr) -> u8 {
+-    match value.to_str() {
+-        Ok("yes") => 1,
+-        Ok(_) | Err(_) => 0,
++    match value.to_bytes() {
++        b"yes" => 1,
++        _ => 0,
+     }
+ }
+ 
+@@ -90,8 +90,8 @@ fn the_other_arm_names_an_error_rewritten(value: &CStr) -> u8 {
+ // the text, and a pattern naming only literals leaves it nothing of the
+ // text to read, so the rewrite carries the guard across untouched.
+ fn an_arm_carries_a_guard(value: &OsStr, strict: bool) -> u8 {
+-    match value.to_str() {
+-        Some("true") if strict => 1,
++    match value.as_encoded_bytes() {
++        b"true" if strict => 1,
+         _ => 0,
+     }
+ }
+@@ -272,7 +272,7 @@ fn the_comparand_comes_from_a_macro(value: &OsStr) -> bool {
+ // Bad: an `if let` asking whether the value is one word, where the
+ // `Some` carries a question about encoding that the body never asks.
+ fn an_if_let_over_an_os_string(value: &OsStr) -> u8 {
+-    if let Some("true") = value.to_str() {
++    if let b"true" = value.as_encoded_bytes() {
+         1
+     } else {
+         0
+@@ -292,7 +292,7 @@ fn an_if_let_over_an_os_string_rewritten(value: &OsStr) -> u8 {
+ 
+ // Bad: an `if let` naming two words in one alternation.
+ fn an_if_let_names_two_words(value: &OsStr) -> u8 {
+-    if let Some("true" | "yes") = value.to_str() {
++    if let b"true" | b"yes" = value.as_encoded_bytes() {
+         1
+     } else {
+         0
+@@ -313,7 +313,7 @@ fn an_if_let_names_two_words_rewritten(value: &OsStr) -> u8 {
+ // the whole condition is false, which is what the pattern asks either
+ // way, so the clauses beside it leave the rewrite alone.
+ fn a_let_chain_clause(value: &OsStr, strict: bool) -> u8 {
+-    if let Some("true") = value.to_str()
++    if let b"true" = value.as_encoded_bytes()
+         && strict
+     {
+         1
+@@ -337,7 +337,7 @@ fn a_let_chain_clause_rewritten(value: &OsStr, strict: bool) -> u8 {
+ // Bad: a let-else, whose `else` answers every input the pattern does
+ // not name.
+ fn a_let_else_over_a_c_string(value: &CStr) -> u8 {
+-    let Ok("yes") = value.to_str() else {
++    let b"yes" = value.to_bytes() else {
+         return 0;
+     };
+     1
+@@ -357,7 +357,7 @@ fn a_let_else_over_a_c_string_rewritten(value: &CStr) -> u8 {
+ // pattern does not name.
+ fn a_while_let_over_an_os_string(values: &mut Vec<&OsStr>) -> usize {
+     let mut seen = 0;
+-    while let Some("more") = values.pop().and_then(|value| value.to_str()) {
++    while let Some(b"more") = values.pop().map(|value| value.as_encoded_bytes()) {
+         seen += 1;
+     }
+     seen
