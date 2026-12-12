@@ -601,7 +601,13 @@ fn config_controls() -> Markup {
 fn theme_option(symbol: &str, value: &str, label: &str) -> Markup {
     let id = format!("color-scheme-{value}");
     html! {
-        input.theme-radio type="radio" name="color-scheme" id=(id) value=(value) checked[value == DEFAULT_THEME];
+        input
+            .theme-radio
+            type="radio"
+            name="color-scheme"
+            id=(id)
+            value=(value)
+            checked[value == DEFAULT_THEME];
         label.theme-option for=(id) {
             (icon(symbol, "theme-icon"))
             span.theme-label { (label) }
