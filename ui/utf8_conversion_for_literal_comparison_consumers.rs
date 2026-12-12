@@ -167,8 +167,8 @@ fn an_alternation_mixes_a_literal_and_a_wildcard(path: &Path) -> u8 {
 
 // Not flagged: the arm reaching everything else is spelled through the
 // conversion's own wrapper. The rewrite leaves that arm as it stands,
-// where it would name an `Option` the scrutinee no longer answers with,
-// so nothing the rewrite could do to the literal arm compiles.
+// where it names an `Option` the rewritten scrutinee no longer answers
+// with, so the rewrite would leave a pattern that does not compile.
 fn a_wildcard_arm_names_the_wrapper(value: &OsStr) -> u8 {
     match value.to_str() {
         Some("yes") => 0,
