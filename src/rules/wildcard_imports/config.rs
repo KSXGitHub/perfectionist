@@ -22,7 +22,8 @@ pub(super) struct Config {
     /// exception. Defaults to `["prelude"]`.
     pub(super) prelude_segment_names: Vec<String>,
     /// Module paths whose glob import is never flagged, regardless of the
-    /// exceptions above — the path before the `::*` of a `use <path>::*`.
+    /// exceptions above. Each is the path before the `::*` of a
+    /// `use <path>::*`.
     /// Each entry is **absolute**: an extern-crate path with a leading
     /// `::` (`"::rayon::iter"`, which exempts both `use rayon::iter::*;`
     /// and `use ::rayon::iter::*;`), or a crate-root path written
@@ -86,21 +87,21 @@ mod tests {
         assert!(!resolved.exempt_reexports);
     }
 
+    /// Setting one toggle to `false` leaves the other at its default
+    /// `true`: the two exceptions are independent and each flips on its
+    /// own.
     #[test]
     fn one_exception_can_be_disabled_independently() {
-        // Setting one toggle to `false` leaves the other at its default
-        // `true`: the two exceptions are independent and each flips on its
-        // own.
         let config: Config = toml::from_str("exempt_reexports = false").unwrap();
         let resolved = Resolved::from_config(config);
         assert!(resolved.exempt_prelude);
         assert!(!resolved.exempt_reexports);
     }
 
+    /// A table that sets only `allowed_paths` keeps both exceptions
+    /// enabled and the default prelude names.
     #[test]
     fn omitted_fields_fall_back_to_defaults() {
-        // A table that sets only `allowed_paths` keeps both exceptions
-        // enabled and the default prelude names.
         let config: Config = toml::from_str(r#"allowed_paths = ["::foo::bar"]"#).unwrap();
         let resolved = Resolved::from_config(config);
         assert!(resolved.exempt_prelude);

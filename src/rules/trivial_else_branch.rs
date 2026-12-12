@@ -1,6 +1,5 @@
 use crate::common::{DefaultState, span_is_macro_generated};
 use crate::rule_index::{Register, rule};
-use crate::test_code::item_in_test_code;
 use clippy_utils::diagnostics::span_lint_and_help;
 use rustc_hir::def::{DefKind, Res};
 use rustc_hir::{Block, Expr, ExprKind, Node, QPath, StmtKind};
@@ -11,37 +10,38 @@ declare_tool_lint! {
     /// ### What it does
     ///
     /// Flags an `if` or `if let` whose `else` branch does nothing but
-    /// leave — a bare `return`, `break`, or `continue`, or, when the
-    /// `if` is the last expression of a function body, a bare value such
-    /// as `None`, `false`, or `Ok(())` — while the branch before it holds
-    /// at least `min_then_statements` (default `2`) statements, its tail
-    /// expression included.
+    /// leave, while the branch before it holds at least
+    /// `min_then_statements` statements, its tail expression included.
+    ///
+    /// A branch leaves by a bare `return`, `break`, or `continue`.
+    /// Where the `if` is the last expression of a function body, a
+    /// bare value such as `None`, `false`, or `Ok(())` leaves too,
+    /// since it is what the function returns.
     ///
     /// Only an `if` in statement position or at the end of a block is
     /// flagged; one whose value feeds a `let` or a call is left alone,
     /// as is an `else if` chain, and an `if` produced by a macro.
     ///
-    /// Test code is measured like any other code; set
-    /// `exempt_tests` to leave it alone.
-    ///
     /// ### Why restrict this?
     ///
     /// This is a stylistic preference, not a correctness issue. Such an
     /// `if` is a guard clause written upside down: the case that
-    /// leaves comes last and the real work sits indented under a
-    /// condition the reader has to carry to the bottom. Inverting it —
-    /// `if !ready { return; }` or `let Some(item) = next else { return; }`
-    /// — puts the exit first, where the reader dismisses it, and lets
-    /// the work stand at the function's own level. Every level saved
+    /// leaves comes last, and the real work sits indented under a
+    /// condition the reader has to carry to the bottom. Inverting it
+    /// puts the exit first, where the reader dismisses it, and lets
+    /// the work stand at the function's own level. An `if` inverts to
+    /// `if !ready { return; }`, and an `if let` to
+    /// `let Some(item) = next else { return; };`. Every level saved
     /// this way is one the nesting rule never has to count.
     ///
     /// ### Interaction with Clippy
     ///
     /// `clippy::manual_let_else` (`pedantic`) rewrites a `let x = match
     /// .. { Some(x) => x, None => return }` into `let ... else`; it does
-    /// not look at an `if let` with a body. `clippy::needless_else` and
-    /// `clippy::redundant_else` handle an `else` after a diverging
-    /// `then`, the mirror image of this shape.
+    /// not look at an `if let` with a body.
+    ///
+    /// `clippy::needless_else` and `clippy::redundant_else` handle an
+    /// `else` after a diverging `then`, the mirror image of this shape.
     ///
     /// ### Example
     ///
@@ -92,17 +92,12 @@ struct Config {
     /// before the `else` must hold for the `if` to be flagged. Defaults
     /// to `2`.
     min_then_statements: usize,
-    /// Whether test code is left alone: an `if` inside a `#[cfg(test)]`
-    /// module, a `#[test]` function, or an integration-test or
-    /// benchmark target. Defaults to `false`.
-    exempt_tests: bool,
 }
 
 impl Default for Config {
     fn default() -> Self {
         Self {
             min_then_statements: DEFAULT_MIN_THEN_STATEMENTS,
-            exempt_tests: false,
         }
     }
 }
@@ -159,11 +154,6 @@ impl<'tcx> LateLintPass<'tcx> for TrivialElseBranch {
         if then_statements(then) < self.config.min_then_statements {
             return;
         }
-        if self.config.exempt_tests
-            && item_in_test_code(cx, cx.tcx.hir_enclosing_body_owner(expr.hir_id))
-        {
-            return;
-        }
         let is_if_let = matches!(cond.kind, ExprKind::Let(..));
         let message = match exit {
             Exit::Diverges => {
@@ -193,9 +183,9 @@ enum Position {
     FnBodyTail,
 }
 
-/// The position of `expr`, or `None` when its value is used — as a
-/// `let` initialiser, an argument, an operand — so an early exit would
-/// change what that use sees.
+/// The position of `expr`, or `None` when its value is used, as a
+/// `let` initialiser, an argument or an operand. An early exit would
+/// change what such a use sees.
 fn position_of(cx: &LateContext<'_>, expr: &Expr<'_>) -> Option<Position> {
     match cx.tcx.parent_hir_node(expr.hir_id) {
         Node::Stmt(stmt) if matches!(stmt.kind, StmtKind::Expr(_) | StmtKind::Semi(_)) => {
@@ -262,10 +252,14 @@ fn is_simple_value(expr: &Expr<'_>) -> bool {
 }
 
 /// Statements in the branch before the `else`, its tail expression
-/// included; a branch that is not a block is one expression.
+/// included.
+///
+/// rustc lowers the branch of every `if` and `if let` to a block, so a
+/// branch that is not a block never reaches this function. The
+/// fallback is what keeps the binding total.
 fn then_statements(then: &Expr<'_>) -> usize {
     let ExprKind::Block(block, _) = then.kind else {
-        return 1;
+        return 0;
     };
     block.stmts.len() + usize::from(block.expr.is_some())
 }

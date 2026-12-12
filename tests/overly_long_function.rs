@@ -32,17 +32,16 @@ fn dylint_toml(config: RuleConfig) -> String {
 
 #[test]
 fn zero_threshold_reports_every_line_count() {
-    let fixtures = _utils::copy_fixtures_with_directives(
-        env!("CARGO_MANIFEST_DIR"),
-        "ui-toml/overly_long_function/zero_threshold",
-    );
-    dylint_testing::ui::Test::src_base(env!("CARGO_PKG_NAME"), fixtures.path())
+    _utils::ConfiguredUiTest::builder()
+        .library_name(env!("CARGO_PKG_NAME"))
+        .manifest_dir(env!("CARGO_MANIFEST_DIR"))
+        .src_base("ui-toml/overly_long_function/zero_threshold")
         .dylint_toml(dylint_toml(RuleConfig { max_lines: Some(0) }))
         .run();
 }
 
 /// A library whose production function, `#[cfg(test)]` helper, and
-/// `#[test]` function each have fifty-two lines of code — two above
+/// `#[test]` function each have fifty-two lines of code, two above
 /// the default limit.
 const LIB_WITH_TEST_MODULE: &str =
     include_str!("fixtures/overly_long_function/lib_with_test_module.rs");
@@ -72,7 +71,8 @@ fn is_flagged(stderr: &str, function: &str) -> bool {
     let name = format!("`{function}` has");
     stderr
         .lines()
-        .any(|line| line.contains(&name) && line.contains("of code, above the limit of"))
+        .filter(|line| line.contains(&name))
+        .any(|line| line.contains("of code, above the limit of"))
 }
 
 fn assert_flagged(stderr: &str, function: &str) {

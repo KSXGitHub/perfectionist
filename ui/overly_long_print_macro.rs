@@ -1,3 +1,5 @@
+// run-rustfix
+// rustfix-only-machine-applicable
 use std::fmt::Write;
 
 // Stand-in for a `log`-family macro (the real `log` crate isn't linked
@@ -15,7 +17,7 @@ fn _println_basic() {
     println!("error: the operation failed because of {err_src} deep inside the subsystem\nhint: run {magic_cmd} to repair it");
 }
 
-// Bad: `writeln!` — the template is the second argument, behind the
+// Bad: `writeln!`, whose template is the second argument, behind the
 // writer, so the scan must skip the writer to find it.
 fn _writeln_second_arg() -> std::fmt::Result {
     let mut out = String::new();
@@ -33,7 +35,7 @@ fn _positional_args() {
     println!("the first value is {} and there is plenty of padding here to clear the width limit\nthe second value is {}", first, second);
 }
 
-// Bad: `eprintln!` to stderr is in the target set too.
+// Bad: `eprintln!` to stderr is in the target set.
 fn _eprintln_basic() {
     eprintln!("warning: the request took an unusually long time to finish and may have stalled\ncheck the upstream service");
 }
@@ -82,7 +84,7 @@ fn _newline_then_whitespace() {
 }
 
 // Bad: a trailing line comment in the argument list. The inserted
-// trailing comma must land after the last token, before the comment —
+// trailing comma must land after the last token, before the comment,
 // not buried inside it.
 fn _trailing_line_comment() {
     let value = 1;

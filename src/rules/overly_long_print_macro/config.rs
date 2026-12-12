@@ -4,7 +4,7 @@
 //!
 //! Only the `line_continuation` rewrite ships today, so the `style`
 //! knob documented in `planned-rules/overly-long-print-macro.md` is
-//! deliberately absent — a one-variant `style` enum would carry no
+//! deliberately absent, a one-variant `style` enum carrying no
 //! information. It returns when the `multiple_calls` half lands.
 
 use crate::macro_path::{matches_any, parse_path_list, reject_absolute_list};
@@ -17,8 +17,8 @@ const CONFIG_KEY: &str = "perfectionist::overly_long_print_macro";
 /// invocation is left alone. Matches rustfmt's column default.
 const DEFAULT_MAX_LINE_WIDTH: usize = 100;
 
-/// Macros eligible for folding. Every entry is a pure side-effect
-/// producer whose output is byte-equivalent before and after the
+/// Macros eligible for folding. Every entry is a side-effect-only
+/// macro whose output is byte-equivalent before and after the
 /// template is folded across lines. Macros that *return a value*
 /// (`format!`, `format_args!`) or *terminate* (`panic!`, `assert!`,
 /// the `debug_assert*` family, ...) are deliberately absent; the
@@ -48,7 +48,8 @@ pub(super) struct Config {
     /// `eprint`), the `Write` writers (`writeln`, `write`), and the
     /// `log` family (`log`, `error`, `warn`, `info`, `debug`,
     /// `trace`). Every one of those is single-segment, so `error`
-    /// covers `log::error!` and `tracing::error!` alike.
+    /// covers `log::error!` and
+    /// [`tracing::error!`](https://docs.rs/tracing) alike.
     pub target_macros: Vec<String>,
 }
 

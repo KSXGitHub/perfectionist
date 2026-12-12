@@ -273,7 +273,7 @@ pub fn synth_const_generic(input: TokenStream) -> TokenStream {
 
 /// `#[derive(SynthFieldRefBody)]` → emits
 /// `const _: () = { let _ = (); };` whose `let _ = ();` statement is
-/// spanned over the derived type's body `{ ... }` — the span that
+/// spanned over the derived type's body `{ ... }`, the span that
 /// covers its field / variant doc comments. The `const _` wrapper is
 /// anonymous, so the derive can be applied to several types in one
 /// crate without name collisions.
@@ -284,7 +284,7 @@ pub fn synth_const_generic(input: TokenStream) -> TokenStream {
 /// list, lowered *after* the struct itself. The comment-anchor finder
 /// must keep the documented field/variant as the anchor (the tightest
 /// containing node) rather than letting this wider, later-visited
-/// generated node steal it — the bug reported in issue #165's
+/// generated node steal it, the bug reported in issue #165's
 /// follow-up. Built-in derives (`Debug`, `Default`, ...) don't produce
 /// such a node, which is why they don't reproduce it.
 #[proc_macro_derive(SynthFieldRefBody)]
@@ -427,7 +427,8 @@ pub fn synth_owned_param(input: TokenStream) -> TokenStream {
         tree
     };
 
-    // `item: &str` — only the `&str` type tokens carry the user span.
+    // `item: &str`, where only the `&str` type tokens carry the user
+    // span.
     let mut params = TokenStream::new();
     params.extend([
         TokenTree::Ident(Ident::new("item", call_site)),
@@ -458,41 +459,75 @@ pub fn synth_owned_param(input: TokenStream) -> TokenStream {
     wrap_const_block(body)
 }
 
-/// `#[derive(SynthCloningGetter)]` + `#[synth_cloning_getter]` →
-/// `const _: () = { struct _Synth { s: String } impl _Synth {
-/// fn s(&self) -> String { self.s.clone() } } };` where the
-/// generated `impl` and every token of the method inside it inherit
-/// the user-span of `synth_cloning_getter`, the way a `getset`-style
-/// derive spans an accessor over the field it accesses. `cloning_getter`
-/// reports at the method's `def_span`, so that user span defeats
-/// `Span::from_expansion` and `report_in_external_macro: false`, and
-/// stamping the `impl` too leaves a parent-item span check nothing to
-/// find; this exercises the rule's `is_from_proc_macro` guard.
 #[proc_macro_derive(SynthCloningGetter, attributes(synth_cloning_getter))]
 pub fn synth_cloning_getter(input: TokenStream) -> TokenStream {
     let attr_span = find_attr_span(input, "synth_cloning_getter")
         .expect("`#[derive(SynthCloningGetter)]` requires a `#[synth_cloning_getter]`");
-    let call_site = Span::call_site();
+    // The method is named for the field it reads, so `cloning_getter`'s
+    // field-match clause admits it and only the proc-macro guard stops
+    // the diagnostic; a method named anything else would leave the
+    // fixture passing with the guard removed.
+    synth_field_copy(attr_span, "s")
+}
+
+/// `#[derive(SynthOwnedAsConversion)]` + `#[synth_owned_as_conversion]`
+/// → the same shape under an `as_`-prefixed method name, for the rule
+/// that measures that prefix. `owned_as_conversion` needs no field-name
+/// match: the prefix alone admits the method, and the body is a field
+/// copy, so both of the rule's shapes would report it and the
+/// proc-macro guard is the only thing that does not.
+#[proc_macro_derive(SynthOwnedAsConversion, attributes(synth_owned_as_conversion))]
+pub fn synth_owned_as_conversion(input: TokenStream) -> TokenStream {
+    let attr_span = find_attr_span(input, "synth_owned_as_conversion")
+        .expect("`#[derive(SynthOwnedAsConversion)]` requires a `#[synth_owned_as_conversion]`");
+    synth_field_copy(attr_span, "as_s")
+}
+
+/// `#[derive(SynthCostlessToConversion)]` +
+/// `#[synth_costless_to_conversion]` → a `to_`-prefixed method handing
+/// the field back as a borrow, under the same span shape.
+/// `costless_to_conversion` fires on this method when it is
+/// hand-written: the prefix, a `&self` receiver and nothing else, a
+/// borrow returned, and a body that hands the field straight over. The
+/// proc-macro guard is the only thing that does not report it.
+#[proc_macro_derive(SynthCostlessToConversion, attributes(synth_costless_to_conversion))]
+pub fn synth_costless_to_conversion(input: TokenStream) -> TokenStream {
+    let attr_span = find_attr_span(input, "synth_costless_to_conversion").expect(
+        "`#[derive(SynthCostlessToConversion)]` requires a `#[synth_costless_to_conversion]`",
+    );
+    synth_field_borrow(attr_span, "to_s")
+}
+
+/// `#[derive(SynthUnconsumedIntoConversion)]` +
+/// `#[synth_unconsumed_into_conversion]` → an `into_`-prefixed method
+/// handing the field back as a borrow, under the same span shape.
+/// `unconsumed_into_conversion` fires on it when hand-written: the
+/// prefix, a `&self` receiver and nothing else, and a return type that
+/// borrows from that receiver. The proc-macro guard is the only thing
+/// that does not report it.
+#[proc_macro_derive(
+    SynthUnconsumedIntoConversion,
+    attributes(synth_unconsumed_into_conversion)
+)]
+pub fn synth_unconsumed_into_conversion(input: TokenStream) -> TokenStream {
+    let attr_span = find_attr_span(input, "synth_unconsumed_into_conversion").expect(
+        "`#[derive(SynthUnconsumedIntoConversion)]` requires a \
+         `#[synth_unconsumed_into_conversion]`",
+    );
+    synth_field_borrow(attr_span, "into_s")
+}
+
+/// The copying form of [`synth_accessor`]: `-> String` from a body of
+/// `self.s.clone()`, which is the shape `cloning_getter` and
+/// `owned_as_conversion` read.
+fn synth_field_copy(attr_span: Span, method_name: &str) -> TokenStream {
     let at_sig = |mut tree: TokenTree| {
         tree.set_span(attr_span);
         tree
     };
-
-    // `struct _Synth { s: String }` — entirely at the call site.
-    let mut field = TokenStream::new();
-    field.extend([
-        TokenTree::Ident(Ident::new("s", call_site)),
-        TokenTree::Punct(Punct::new(':', Spacing::Alone)),
-        TokenTree::Ident(Ident::new("String", call_site)),
-    ]);
-    let mut body = TokenStream::new();
-    body.extend([
-        TokenTree::Ident(Ident::new("struct", call_site)),
-        TokenTree::Ident(Ident::new("_Synth", call_site)),
-        TokenTree::Group(Group::new(Delimiter::Brace, field)),
-    ]);
-
-    // `self.s.clone()` — stamped like the signature, the way
+    let mut ret = TokenStream::new();
+    ret.extend([at_sig(TokenTree::Ident(Ident::new("String", attr_span)))]);
+    // `self.s.clone()`, stamped like the signature, the way
     // `quote_spanned!(field.span() => ...)` stamps a whole accessor.
     let mut fn_body = TokenStream::new();
     fn_body.extend([
@@ -506,12 +541,72 @@ pub fn synth_cloning_getter(input: TokenStream) -> TokenStream {
             TokenStream::new(),
         ))),
     ]);
+    synth_accessor(attr_span, method_name, ret, fn_body)
+}
 
-    // `fn s(&self) -> String` — every signature token user-spanned. The
-    // method is named for the field it reads, so `cloning_getter`'s
-    // field-match clause admits it and only the proc-macro guard stops
-    // the diagnostic; a method named anything else would leave the
-    // fixture passing with the guard removed.
+/// The borrowing form of [`synth_accessor`]: `-> &str` from a body of
+/// `&self.s`, which is the shape `costless_to_conversion` reads.
+fn synth_field_borrow(attr_span: Span, method_name: &str) -> TokenStream {
+    let at_sig = |mut tree: TokenTree| {
+        tree.set_span(attr_span);
+        tree
+    };
+    let mut ret = TokenStream::new();
+    ret.extend([
+        at_sig(TokenTree::Punct(Punct::new('&', Spacing::Alone))),
+        at_sig(TokenTree::Ident(Ident::new("str", attr_span))),
+    ]);
+    // `&self.s`, stamped like the signature, as above.
+    let mut fn_body = TokenStream::new();
+    fn_body.extend([
+        at_sig(TokenTree::Punct(Punct::new('&', Spacing::Alone))),
+        at_sig(TokenTree::Ident(Ident::new("self", attr_span))),
+        at_sig(TokenTree::Punct(Punct::new('.', Spacing::Alone))),
+        at_sig(TokenTree::Ident(Ident::new("s", attr_span))),
+    ]);
+    synth_accessor(attr_span, method_name, ret, fn_body)
+}
+
+/// `const _: () = { struct _Synth { s: String } impl _Synth {
+/// fn <method_name>(&self) -> <ret> { <fn_body> } } };` where the
+/// generated `impl` and every token of the method inside it inherit
+/// `attr_span`, the way a `getset`-style derive spans an accessor over
+/// the field it accesses. The rules that read this shape report at the
+/// method's `def_span`, so that user span defeats `Span::from_expansion`
+/// and `report_in_external_macro: false`, and stamping the `impl` too
+/// leaves a parent-item span check nothing to find; this exercises
+/// their `is_from_proc_macro` guard.
+///
+/// `ret` and `fn_body` arrive stamped from the caller, because what the
+/// method hands back is what tells one rule's trigger from another's.
+fn synth_accessor(
+    attr_span: Span,
+    method_name: &str,
+    ret: TokenStream,
+    fn_body: TokenStream,
+) -> TokenStream {
+    let call_site = Span::call_site();
+    let at_sig = |mut tree: TokenTree| {
+        tree.set_span(attr_span);
+        tree
+    };
+
+    // `struct _Synth { s: String }`, entirely at the call site.
+    let mut field = TokenStream::new();
+    field.extend([
+        TokenTree::Ident(Ident::new("s", call_site)),
+        TokenTree::Punct(Punct::new(':', Spacing::Alone)),
+        TokenTree::Ident(Ident::new("String", call_site)),
+    ]);
+    let mut body = TokenStream::new();
+    body.extend([
+        TokenTree::Ident(Ident::new("struct", call_site)),
+        TokenTree::Ident(Ident::new("_Synth", call_site)),
+        TokenTree::Group(Group::new(Delimiter::Brace, field)),
+    ]);
+
+    // `fn <method_name>(&self) -> <ret>`, with every signature token
+    // user-spanned.
     let mut receiver = TokenStream::new();
     receiver.extend([
         at_sig(TokenTree::Punct(Punct::new('&', Spacing::Alone))),
@@ -520,18 +615,21 @@ pub fn synth_cloning_getter(input: TokenStream) -> TokenStream {
     let mut method = TokenStream::new();
     method.extend([
         at_sig(TokenTree::Ident(Ident::new("fn", attr_span))),
-        at_sig(TokenTree::Ident(Ident::new("s", attr_span))),
+        at_sig(TokenTree::Ident(Ident::new(method_name, attr_span))),
         at_sig(TokenTree::Group(Group::new(
             Delimiter::Parenthesis,
             receiver,
         ))),
         at_sig(TokenTree::Punct(Punct::new('-', Spacing::Joint))),
         at_sig(TokenTree::Punct(Punct::new('>', Spacing::Alone))),
-        at_sig(TokenTree::Ident(Ident::new("String", attr_span))),
-        at_sig(TokenTree::Group(Group::new(Delimiter::Brace, fn_body))),
     ]);
+    method.extend(ret);
+    method.extend([at_sig(TokenTree::Group(Group::new(
+        Delimiter::Brace,
+        fn_body,
+    )))]);
 
-    // `impl _Synth { ... }` — stamped as well, so that every span the
+    // `impl _Synth { ... }`, stamped as well, so that every span the
     // rule could consult, the method's and its parent item's alike, reads
     // as user-written. A span-based guard has nothing left to go on.
     body.extend([
@@ -540,6 +638,361 @@ pub fn synth_cloning_getter(input: TokenStream) -> TokenStream {
         at_sig(TokenTree::Group(Group::new(Delimiter::Brace, method))),
     ]);
     wrap_const_block(body)
+}
+
+/// `#[derive(SynthCommandSetter)]` + `#[synth_command_setter]` →
+/// `fn _synth_command_setter() { let mut command =`
+/// `std::process::Command::new("ls"); command.arg("-l"); }` where the
+/// whole setter call, the `arg` segment included, inherits the
+/// user-span of `synth_command_setter`.
+///
+/// The wrapping `fn` is stamped too, the way `SynthCloningGetter` stamps
+/// its `impl`, so every span the rule could consult reads as
+/// user-written and `hir_in_external_macro`, which checks the node's
+/// span and the enclosing item's `def_span`, has nothing to find. What
+/// stops the diagnostic is `is_from_proc_macro`, which reads the source
+/// text under the span instead.
+///
+/// The synthesised call is one the rule fires on when hand-written,
+/// a std setter on an owned local, so the fixture is not vacuous.
+#[proc_macro_derive(SynthCommandSetter, attributes(synth_command_setter))]
+pub fn synth_command_setter(input: TokenStream) -> TokenStream {
+    let attr_span = find_attr_span(input, "synth_command_setter")
+        .expect("`#[derive(SynthCommandSetter)]` requires a `#[synth_command_setter]`");
+    let call_site = Span::call_site();
+    let at_attr = |mut tree: TokenTree| {
+        tree.set_span(attr_span);
+        tree
+    };
+    let path = |segments: &[&str], span: Span| {
+        let mut out = Vec::new();
+        for (index, segment) in segments.iter().enumerate() {
+            if index > 0 {
+                out.push(TokenTree::Punct(Punct::new(':', Spacing::Joint)));
+                out.push(TokenTree::Punct(Punct::new(':', Spacing::Alone)));
+            }
+            out.push(TokenTree::Ident(Ident::new(segment, span)));
+        }
+        out
+    };
+
+    // `let mut command = std::process::Command::new("ls");` sits at
+    // the call site, so only the setter call below carries a user span.
+    let mut new_args = TokenStream::new();
+    new_args.extend([TokenTree::Literal(Literal::string("ls"))]);
+    let mut body = TokenStream::new();
+    body.extend([
+        TokenTree::Ident(Ident::new("let", call_site)),
+        TokenTree::Ident(Ident::new("mut", call_site)),
+        TokenTree::Ident(Ident::new("command", call_site)),
+        TokenTree::Punct(Punct::new('=', Spacing::Alone)),
+    ]);
+    body.extend(path(&["std", "process", "Command", "new"], call_site));
+    body.extend([
+        TokenTree::Group(Group::new(Delimiter::Parenthesis, new_args)),
+        TokenTree::Punct(Punct::new(';', Spacing::Alone)),
+    ]);
+
+    // `command.arg("-l");` has every token user-spanned, the way a
+    // derive spans a synthesised call over the attribute that drove it.
+    let mut arg_args = TokenStream::new();
+    arg_args.extend([TokenTree::Literal(Literal::string("-l"))]);
+    body.extend([
+        at_attr(TokenTree::Ident(Ident::new("command", attr_span))),
+        at_attr(TokenTree::Punct(Punct::new('.', Spacing::Alone))),
+        at_attr(TokenTree::Ident(Ident::new("arg", attr_span))),
+        at_attr(TokenTree::Group(Group::new(
+            Delimiter::Parenthesis,
+            arg_args,
+        ))),
+        at_attr(TokenTree::Punct(Punct::new(';', Spacing::Alone))),
+    ]);
+    // `wrap_fn_block` would leave the `fn` at the call site; stamp it
+    // so no span the rule reads betrays the expansion.
+    let mut out = TokenStream::new();
+    out.extend([
+        at_attr(TokenTree::Ident(Ident::new("fn", attr_span))),
+        at_attr(TokenTree::Ident(Ident::new("_synth_command_setter", attr_span))),
+        at_attr(TokenTree::Group(Group::new(
+            Delimiter::Parenthesis,
+            TokenStream::new(),
+        ))),
+        at_attr(TokenTree::Group(Group::new(Delimiter::Brace, body))),
+    ]);
+    out
+}
+
+/// `#[derive(SynthFoldedCommandSetter)]` +
+/// `#[synth_folded_command_setter]` → `source`, every token of which, the
+/// wrapping `fn` included, inherits the user-span of
+/// `synth_folded_command_setter`.
+///
+/// So both the fold call and the enclosing item read as user-written,
+/// and `hir_in_external_macro`, which checks the node's span and the
+/// enclosing item's `def_span`, has nothing to find.
+///
+/// `VARS` is the fixture's own `const`.
+#[proc_macro_derive(SynthFoldedCommandSetter, attributes(synth_folded_command_setter))]
+pub fn synth_folded_command_setter(input: TokenStream) -> TokenStream {
+    let attr_span = find_attr_span(input, "synth_folded_command_setter").expect(
+        "`#[derive(SynthFoldedCommandSetter)]` requires a `#[synth_folded_command_setter]`",
+    );
+    let source = r#"
+        fn _synth_folded_command_setter() {
+            let _ = VARS.iter().fold(
+                std::process::Command::new("ls"),
+                command_extra::CommandExtra::without_env,
+            );
+        }
+    "#;
+    respan(
+        source.parse().expect("the synthesised source is valid Rust"),
+        attr_span,
+    )
+}
+
+/// `#[derive(SynthFoldOwner)]` + `#[synth_fold_owner(<expr>)]` →
+/// `fn _synth_fold_owner() { let _ = <expr>; }`, where `<expr>` keeps the
+/// spans its author wrote it with and every other token takes the
+/// derive's call-site span.
+///
+/// The fold's text is then the user's own, which `is_from_proc_macro`
+/// accepts, and none of its spans is an expansion's. Only the enclosing
+/// item's `def_span` says where the fold now lives, which is what
+/// `hir_in_external_macro` reads.
+#[proc_macro_derive(SynthFoldOwner, attributes(synth_fold_owner))]
+pub fn synth_fold_owner(input: TokenStream) -> TokenStream {
+    let fold = find_attr_arguments(input, "synth_fold_owner")
+        .expect("`#[derive(SynthFoldOwner)]` requires a `#[synth_fold_owner(..)]`");
+    let mut body: TokenStream = "let _ =".parse().expect("valid tokens");
+    body.extend(fold);
+    body.extend(";".parse::<TokenStream>().expect("valid tokens"));
+    let mut out: TokenStream = "fn _synth_fold_owner()".parse().expect("valid tokens");
+    out.extend([TokenTree::Group(Group::new(Delimiter::Brace, body))]);
+    out
+}
+
+/// `#[derive(SynthSplittableAdapterStepChain)]` +
+/// `#[synth_splittable_adapter_step_chain]` → `source`, every token of
+/// which inherits the user-span of `synth_splittable_adapter_step_chain`.
+///
+/// `VARS` is the fixture's own `const`. The synthesised closure chains
+/// two steps onto the item, which the rule fires on when hand-written,
+/// so only the proc-macro guard keeps the fixture silent.
+#[proc_macro_derive(
+    SynthSplittableAdapterStepChain,
+    attributes(synth_splittable_adapter_step_chain)
+)]
+pub fn synth_splittable_adapter_step_chain(input: TokenStream) -> TokenStream {
+    let attr_span = find_attr_span(input, "synth_splittable_adapter_step_chain").expect(
+        "`#[derive(SynthSplittableAdapterStepChain)]` requires a \
+         `#[synth_splittable_adapter_step_chain]`",
+    );
+    let source = r#"
+        fn _synth_splittable_adapter_step_chain() -> Vec<usize> {
+            VARS.iter().map(|entry| entry.trim().len()).collect()
+        }
+    "#;
+    respan(
+        source.parse().expect("the synthesised source is valid Rust"),
+        attr_span,
+    )
+}
+
+/// `#[derive(SynthSplittableAdapterPredicate)]` +
+/// `#[synth_splittable_adapter_predicate]` → `source`, every token of
+/// which inherits the user-span of `synth_splittable_adapter_predicate`.
+///
+/// `VARS` is the fixture's own `const`. The synthesised predicate runs
+/// two tests on the item, which the rule fires on when hand-written, so
+/// only the proc-macro guard keeps the fixture silent.
+#[proc_macro_derive(
+    SynthSplittableAdapterPredicate,
+    attributes(synth_splittable_adapter_predicate)
+)]
+pub fn synth_splittable_adapter_predicate(input: TokenStream) -> TokenStream {
+    let attr_span = find_attr_span(input, "synth_splittable_adapter_predicate").expect(
+        "`#[derive(SynthSplittableAdapterPredicate)]` requires a \
+         `#[synth_splittable_adapter_predicate]`",
+    );
+    let source = r#"
+        fn _synth_splittable_adapter_predicate() -> Vec<&'static str> {
+            VARS.iter().copied().filter(|entry| !entry.is_empty() && entry.ends_with(' ')).collect()
+        }
+    "#;
+    respan(
+        source.parse().expect("the synthesised source is valid Rust"),
+        attr_span,
+    )
+}
+
+/// `#[derive(SynthSplittableAdapterOptionChain)]` +
+/// `#[synth_splittable_adapter_option_chain]` → `source`, every token of
+/// which inherits the user-span of
+/// `synth_splittable_adapter_option_chain`.
+///
+/// `VARS` is the fixture's own `const`. The synthesised closure joins a
+/// guard to a value, which the rule fires on when hand-written, so only
+/// the proc-macro guard keeps the fixture silent.
+#[proc_macro_derive(
+    SynthSplittableAdapterOptionChain,
+    attributes(synth_splittable_adapter_option_chain)
+)]
+pub fn synth_splittable_adapter_option_chain(input: TokenStream) -> TokenStream {
+    let attr_span = find_attr_span(input, "synth_splittable_adapter_option_chain").expect(
+        "`#[derive(SynthSplittableAdapterOptionChain)]` requires a \
+         `#[synth_splittable_adapter_option_chain]`",
+    );
+    let source = r#"
+        fn _synth_splittable_adapter_option_chain() -> Vec<usize> {
+            VARS.iter()
+                .filter_map(|entry| (!entry.is_empty()).then(|| entry.len()))
+                .collect()
+        }
+    "#;
+    respan(
+        source.parse().expect("the synthesised source is valid Rust"),
+        attr_span,
+    )
+}
+
+/// `#[derive(SynthSomeBoolComparison)]` +
+/// `#[synth_some_bool_comparison]` →
+/// `fn _synth_some_bool_comparison() { let _ = FLAG == Some(true); }`,
+/// where every token of the statement inherits the user-span of
+/// `synth_some_bool_comparison` and the wrapping `fn` keeps the derive's
+/// call-site span.
+///
+/// The comparison's own span is then a user span, which
+/// `Span::from_expansion` and `report_in_external_macro: false` both let
+/// through. Only the enclosing item's `def_span` still says where the
+/// comparison lives, which is what `hir_in_external_macro` reads.
+///
+/// `FLAG` is the fixture's own `const`.
+#[proc_macro_derive(SynthSomeBoolComparison, attributes(synth_some_bool_comparison))]
+pub fn synth_some_bool_comparison(input: TokenStream) -> TokenStream {
+    let attr_span = find_attr_span(input, "synth_some_bool_comparison")
+        .expect("`#[derive(SynthSomeBoolComparison)]` requires a `#[synth_some_bool_comparison]`");
+    let body = respan(
+        "let _ = FLAG == Some(true);"
+            .parse()
+            .expect("valid tokens"),
+        attr_span,
+    );
+    let mut out: TokenStream = "fn _synth_some_bool_comparison()"
+        .parse()
+        .expect("valid tokens");
+    out.extend([TokenTree::Group(Group::new(Delimiter::Brace, body))]);
+    out
+}
+
+/// `#[derive(SynthMapOr)]` + `#[synth_map_or]` →
+/// `fn _synth_map_or() { let _ = FLAG.map_or(bool::default(), |flag| flag); }`,
+/// where every token of the statement inherits the user-span of
+/// `synth_map_or` and the wrapping `fn` keeps the derive's
+/// call-site span.
+///
+/// The call's own span is then a user span, which
+/// `Span::from_expansion` and `report_in_external_macro: false` both
+/// let through. Only the enclosing item's `def_span` still says where
+/// the call lives, which is what `hir_in_external_macro` reads.
+///
+/// `FLAG` is the fixture's own `const`.
+#[proc_macro_derive(SynthMapOr, attributes(synth_map_or))]
+pub fn synth_map_or(input: TokenStream) -> TokenStream {
+    let attr_span = find_attr_span(input, "synth_map_or")
+        .expect("`#[derive(SynthMapOr)]` requires a `#[synth_map_or]`");
+    let body = respan(
+        "let _ = FLAG.map_or(bool::default(), |flag| flag);"
+            .parse()
+            .expect("valid tokens"),
+        attr_span,
+    );
+    wrap_fn_block("_synth_map_or", body)
+}
+
+/// `#[derive(SynthMapOrElse)]` + `#[synth_map_or_else]` →
+/// `fn _synth_map_or_else() { let _ = FLAG.map_or_else(|| false, |flag| flag); }`,
+/// where every token of the statement inherits the user-span of
+/// `synth_map_or_else` and the wrapping `fn` keeps the derive's
+/// call-site span.
+///
+/// The call's own span is then a user span, which
+/// `Span::from_expansion` and `report_in_external_macro: false` both
+/// let through. Only the enclosing item's `def_span` still says where
+/// the call lives, which is what `hir_in_external_macro` reads.
+///
+/// `FLAG` is the fixture's own `const`.
+#[proc_macro_derive(SynthMapOrElse, attributes(synth_map_or_else))]
+pub fn synth_map_or_else(input: TokenStream) -> TokenStream {
+    let attr_span = find_attr_span(input, "synth_map_or_else")
+        .expect("`#[derive(SynthMapOrElse)]` requires a `#[synth_map_or_else]`");
+    let body = respan(
+        "let _ = FLAG.map_or_else(|| false, |flag| flag);"
+            .parse()
+            .expect("valid tokens"),
+        attr_span,
+    );
+    wrap_fn_block("_synth_map_or_else", body)
+}
+
+/// `#[derive(SynthExpectMessage)]` + `#[synth_expect_message]` →
+/// `fn _synth_expect_message() { let _ = Some(1u32).expect(".."); }`
+/// with every token moved to the user-span of `synth_expect_message`,
+/// the message literal among them. A rule that reads the span's own
+/// source text finds the attribute identifier there rather than a
+/// string literal.
+#[proc_macro_derive(SynthExpectMessage, attributes(synth_expect_message))]
+pub fn synth_expect_message(input: TokenStream) -> TokenStream {
+    let attr_span = find_attr_span(input, "synth_expect_message")
+        .expect("`#[derive(SynthExpectMessage)]` requires a `#[synth_expect_message]`");
+    let body = respan(
+        r#"let _ = Some(1u32).expect("a synthesised message with a dash — here");"#
+            .parse()
+            .expect("valid tokens"),
+        attr_span,
+    );
+    let mut out: TokenStream = "fn _synth_expect_message()"
+        .parse()
+        .expect("valid tokens");
+    out.extend([TokenTree::Group(Group::new(Delimiter::Brace, body))]);
+    out
+}
+
+/// `#[derive(SynthDocComment)]` + `#[synth_doc_comment]` →
+/// `const _: () = { #[doc = ".."] pub struct Documented; };` with
+/// every token moved to the user-span of `synth_doc_comment`. The
+/// doc attribute is a token the expansion carries, where a `///` in a
+/// file is text a source-reading scan would have to find on disk.
+#[proc_macro_derive(SynthDocComment, attributes(synth_doc_comment))]
+pub fn synth_doc_comment(input: TokenStream) -> TokenStream {
+    let attr_span = find_attr_span(input, "synth_doc_comment")
+        .expect("`#[derive(SynthDocComment)]` requires a `#[synth_doc_comment]`");
+    let body = respan(
+        r#"#[doc = "a synthesised doc comment with a dash — here"] pub struct Documented;"#
+            .parse()
+            .expect("valid tokens"),
+        attr_span,
+    );
+    wrap_const_block(body)
+}
+
+/// Every token of `stream`, groups walked into, moved to `span`.
+fn respan(stream: TokenStream, span: Span) -> TokenStream {
+    stream
+        .into_iter()
+        .map(|tree| match tree {
+            TokenTree::Group(group) => {
+                let mut replacement = Group::new(group.delimiter(), respan(group.stream(), span));
+                replacement.set_span(span);
+                TokenTree::Group(replacement)
+            }
+            mut leaf => {
+                leaf.set_span(span);
+                leaf
+            }
+        })
+        .collect()
 }
 
 fn wrap_const_block(body: TokenStream) -> TokenStream {
@@ -600,4 +1053,26 @@ fn find_attr_span(input: TokenStream, name: &str) -> Option<Span> {
         }
     }
     None
+}
+
+/// The tokens between the parentheses of `#[name(..)]`, spans kept.
+fn find_attr_arguments(input: TokenStream, name: &str) -> Option<TokenStream> {
+    let tokens: Vec<TokenTree> = input.into_iter().collect();
+    tokens.windows(2).find_map(|window| {
+        let (TokenTree::Punct(hash), TokenTree::Group(attribute)) = (&window[0], &window[1]) else {
+            return None;
+        };
+        if hash.as_char() != '#' || attribute.delimiter() != Delimiter::Bracket {
+            return None;
+        }
+        let inner: Vec<TokenTree> = attribute.stream().into_iter().collect();
+        match inner.as_slice() {
+            [TokenTree::Ident(ident), TokenTree::Group(arguments)]
+                if ident.to_string() == name && arguments.delimiter() == Delimiter::Parenthesis =>
+            {
+                Some(arguments.stream())
+            }
+            _ => None,
+        }
+    })
 }

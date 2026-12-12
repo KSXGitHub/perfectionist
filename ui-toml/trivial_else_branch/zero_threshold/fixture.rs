@@ -11,7 +11,7 @@ fn work(value: u32) -> u32 {
     value
 }
 
-// Flagged: `return`.
+// Bad: `return`.
 fn returns(ready: bool) {
     if ready {
         work(1);
@@ -20,7 +20,7 @@ fn returns(ready: bool) {
     }
 }
 
-// Flagged: `return` with a simple value.
+// Bad: `return` with a simple value.
 fn returns_value(ready: bool) -> u32 {
     if ready {
         work(1);
@@ -30,7 +30,7 @@ fn returns_value(ready: bool) -> u32 {
     2
 }
 
-// Flagged: `break` and `continue`.
+// Bad: `break` and `continue`.
 fn loops(ready: bool) {
     loop {
         if ready {
@@ -48,8 +48,8 @@ fn loops(ready: bool) {
     }
 }
 
-// Flagged: bare values at the end of the function body — `None`,
-// `false`, `Ok(())`, `()`.
+// Bad: a bare value at the end of the function body. `None`,
+// `false`, `Ok(())` and `()` each count as one.
 fn value_none(ready: bool) -> Option<u32> {
     if ready { Some(work(1)) } else { None }
 }
@@ -62,9 +62,41 @@ fn value_ok(ready: bool) -> Result<(), u32> {
     if ready { Ok(work(1)).map(|_| ()) } else { Ok(()) }
 }
 
+// Not flagged: the `else` returns a value it computes, so the exit is
+// not the bare one this rule reports.
+fn returns_computed(ready: bool) -> u32 {
+    if ready {
+        work(1);
+    } else {
+        return work(0);
+    }
+    2
+}
+
 // Not flagged: the `else` computes something.
 fn else_computes(ready: bool) -> u32 {
     if ready { work(1) } else { work(2) }
+}
+
+// Not flagged: the `else` holds a binding, which leaves nothing and
+// yields nothing.
+fn else_binds(ready: bool) {
+    if ready {
+        work(1);
+    } else {
+        let _bound = 0;
+    }
+}
+
+// Not flagged: the `else` returns a value from an associated function,
+// which is a call this rule does not count as simple.
+fn returns_associated_call(ready: bool) -> u32 {
+    if ready {
+        work(1);
+    } else {
+        return u32::from(ready);
+    }
+    2
 }
 
 // Not flagged: the `else` holds two statements.
@@ -103,7 +135,8 @@ fn nested_value(ready: bool) -> u32 {
     value
 }
 
-// Flagged: a diverging `else` is fine at the tail of a nested block.
+// Bad: a `return` leaves the whole function, so its position stays
+// valid at the tail of a nested block.
 fn nested_diverging(ready: bool) -> u32 {
     let value = {
         if ready {

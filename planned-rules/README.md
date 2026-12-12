@@ -35,13 +35,22 @@ pattern that several rules call out by reference — live in
   default; opt in and pick `unqualified` or `qualified`.
 
 ### Trait bounds and signatures
+- [`async-as-conversion.md`](./async-as-conversion.md) — flag an
+  inherent `async fn` whose name begins with `as_`. The prefix
+  promises a free borrowed view; `async` says the operation may
+  suspend, which nothing free does, so the name is a claim the reader
+  must learn to disregard. Scoped to `as_`: `to_` promises cost, which
+  suspension is a kind of, and `into_` promises consumption, which is
+  orthogonal. The fix is a rename to a verb, so there is no autofix.
+  Nothing about the receiver, the body or the return type is read.
+  Active by default.
 - [`excessive-inline-bounds.md`](./excessive-inline-bounds.md) — prefer `where` clauses
   over inline bounds when there are multiple constraints.
 - [`needless-borrowed-parameters.md`](./needless-borrowed-parameters.md) — when a
   function takes `&T` but the body unconditionally calls
   `.to_owned()` / `.to_path_buf()` / equivalent, take `T` directly.
   Test code and build scripts are exempt by default, since neither
-  collects on the copy the owned signature saves. Pairs with
+  benefits from the copy the owned signature saves. Pairs with
   `clippy::ptr_arg` and `clippy::needless_pass_by_value` to cover the
   full owned-vs-borrowed trade-off from the pacquet guide.
 
@@ -62,6 +71,48 @@ pattern that several rules call out by reference — live in
   default and opt-in behind `include_handled_conversions`.
   `CStr`/`CString` are out of scope (FFI-shaped; satisfy no sink
   bound). Active by default.
+- [`utf8-conversion-for-literal-comparison.md`](./utf8-conversion-for-literal-comparison.md)
+  — flag a UTF-8 conversion of an OS string, a byte buffer or a
+  `CStr`/`CString` where every use of the result is a comparison
+  against a string literal
+  (`value.to_str() == Some("true")`, a `match` whose arms are all
+  literal patterns, `matches!(str::from_utf8(b), Ok("yes" | "no"))`).
+  The validity the conversion establishes reaches no arm, so the
+  comparison belongs on the native form: `== OsStr::new(lit)` for an
+  equality, and the byte view (`as_encoded_bytes()`, `to_bytes()`,
+  the buffer itself) against byte-string literals for a pattern,
+  which cannot hold an `OsStr`. A `Path` reaches either through
+  `as_os_str()`, never through `Path::new`, whose equality compares
+  normalised components. Exempt where the decoded text is used as
+  text, where a `match` gives the non-UTF-8 case an outcome of its
+  own, and where a lossy conversion meets a literal containing
+  U+FFFD. Sorts the same conversions as
+  [`needless-utf8-conversion.md`](./needless-utf8-conversion.md) on a
+  different axis: that rule fires on the ones that lose fidelity,
+  this one on the ones whose answer is discarded, so a faithful
+  `to_str()` is this rule's core and that rule's exemption. Active by
+  default.
+
+### Conversions
+- [`conversion-for-accepting-position.md`](./conversion-for-accepting-position.md)
+  — flag a free conversion (`OsStr::new`, `Path::new`, `as_str()`,
+  `as_slice()`, `as_os_str()`, `as_ref()`, …) standing in a position
+  that already accepts the unconverted operand: a comparison whose
+  other operand's type already compares against it
+  (`os_str == OsStr::new("x")`, where `OsStr` has compared equal to
+  `str` since Rust 1.0.0), or a generic argument whose single bound the
+  operand already satisfies (`File::open(Path::new("x"))`). Reports
+  only where the rewrite compiles and selects an impl that agrees, so
+  it declines the conversion that pins a shared type parameter, meets
+  a turbofish, feeds a `Some`, or decides which impl a second bound
+  uses. It also declines `os_str == path.as_os_str()`, where dropping
+  the view turns a bytewise comparison into a componentwise one.
+  Paths compared against literals are exempt by default
+  (`include_path_comparisons` opts in), the wrapper being the only
+  thing that tells a reader the answer is componentwise. Takes the
+  gap `clippy::cmp_owned` and `clippy::unnecessary_to_owned` leave:
+  both fire on the allocation, and these conversions are free.
+  Active by default.
 
 ### Derives and error types
 - [`error-type-derives.md`](./error-type-derives.md) — derive
@@ -83,6 +134,38 @@ pattern that several rules call out by reference — live in
   borrow of one (suggests `chain.pipe_ref(f)` /
   `chain.pipe_mut(f)`), and flags a unary call heading a chain that
   pipes (suggests `x.pipe(g)`). All four checks default to enforce.
+
+### Iterator adapters
+- [`splittable-adapter-closure.md`](./splittable-adapter-closure.md)
+  — flag a closure doing several jobs where one adapter per job would
+  do: a chain of steps on the item, a predicate that is a conjunction,
+  or a guard folded into a value. One rule,
+  `perfectionist::splittable_adapter_closure`, implements all three
+  triggers; the file's `## Status` section says which module answers
+  each trigger, which families the rule reaches, and how it is
+  narrower than the file. It remains the spec for the `[T; N]` receiver,
+  the unanchored chain and the autofix. Narrows what also satisfies
+  `perfectionist::overly_long_method_chain`, and contradicts it where the
+  lift target is a method of another name: that rule collapses a run of
+  one name, so `map` into `map` is free where `any` into `map` costs a
+  call. Active by default.
+
+### Loops and option guards
+- [`loop-in-option-guard.md`](./loop-in-option-guard.md) — flag an
+  `if let Some(..)` with no `else` whose only statement is a `for`
+  over the binding. An `Option` is already an iterator of at most one
+  item, so the guard adds a level of indentation and no decision.
+  Offers no rewrite, which of `.into_iter().flatten()` in the header
+  or a `let` first being a judgement about the scrutinee; the help
+  names both. Active by default, no configuration.
+- [`option-guard-in-loop.md`](./option-guard-in-loop.md) — the
+  mirror image: flag a `for` whose entire body is an `if let
+  Some(..)` on something derived from the loop binding, whose help
+  asks for the selection to move into a `filter_map`. Skips the
+  degenerate case where the element itself is the `Option`, which is
+  `clippy::manual_flatten`'s. Offers no rewrite, the choice of `for`
+  or `for_each` over the result being the author's. Active by
+  default, no configuration.
 
 ### Tests
 - [`cfg-attr-ignore-tests.md`](./cfg-attr-ignore-tests.md) — prefer
@@ -111,7 +194,7 @@ pattern that several rules call out by reference — live in
   `include_str!` of a sibling fixture file, a `text_block_fnl! { ... }`
   re-indented block, or — for a single logical line — a one-line
   `"…\n"`. Independent of `manual_json_string`: a dedented JSON
-  literal trips both.
+  literal triggers both.
 - [`overly-long-print-macro.md`](./overly-long-print-macro.md) — when a
   splittable print macro (`println!`, `eprintln!`, `writeln!`,
   log family, …) has an embedded-`\n` template *and* spans more
@@ -185,8 +268,6 @@ pattern that several rules call out by reference — live in
   default; opt in and choose `transparent` or `from_into`.
 
 ### Documentation
-- [`em-dash-prose.md`](./em-dash-prose.md) — flag em dashes in doc comments
-  and string literals reachable from `format!` / `println!` style macros.
 - [`commit-id-length-mismatch.md`](./commit-id-length-mismatch.md) — enforce a
   consistent SHA length for commit IDs that appear in forge URLs.
   Covers file references, single-commit views (`/commit/<sha>`),
@@ -220,8 +301,9 @@ external state, or judgement calls that a static lint cannot evaluate:
 - **Run `cargo fmt`, `cargo clippy`, and `cargo test`** before submitting —
   CI / pre-commit concerns, not source patterns.
 - **Build with no, default, and all features** — driven by CI matrix.
-- **Writing-style rules** beyond em dashes (formal tone, complete sentences,
-  no long parentheticals) — judgement-based prose review.
+- **Writing-style rules** beyond the dashes
+  `perfectionist::em_dash_prose` reports (formal tone, complete
+  sentences, no long parentheticals) — judgement-based prose review.
 - **"Use the most encompassing type" case** of the pacquet guide's
   owned-vs-borrowed section is already covered by
   `clippy::ptr_arg` (flags `&PathBuf` / `&String` / `&Vec<_>` and

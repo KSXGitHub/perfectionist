@@ -38,7 +38,7 @@ fn if_else(first: bool) {
     }
 }
 
-// Bad: `if`, `else if`, `else` — the chain adds no nesting.
+// Bad: `if`, `else if`, `else`, where the chain adds no nesting.
 fn else_if_chain(n: u8) {
     if n == 0 {
         work();
@@ -175,7 +175,7 @@ fn recursive(n: u32) -> u32 {
     if n == 0 { 0 } else { recursive(n - 1) }
 }
 
-// Bad: a method calling itself is recursion too.
+// Bad: a method calling itself is recursion, and the call counts 1.
 struct Counter;
 
 impl Counter {
@@ -222,7 +222,8 @@ fn if_let_chain(input: Option<u8>, first: bool) {
     }
 }
 
-// Bad for inner; outer is Not flagged — a nested function is scored on its own.
+// Bad for inner; outer is Not flagged, a nested function being scored
+// on its own.
 fn outer() {
     fn inner(first: bool) {
         if first {

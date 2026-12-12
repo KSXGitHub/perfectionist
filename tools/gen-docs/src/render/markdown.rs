@@ -9,26 +9,33 @@ use pulldown_cmark::{CodeBlockKind, CowStr, Event, Options, Tag, TagEnd, html as
 use std::sync::LazyLock;
 use syntect::highlighting::ThemeSet;
 use syntect::html::{ClassStyle, ClassedHTMLGenerator, css_for_theme_with_class_style};
-use syntect::parsing::SyntaxSet;
+use syntect::parsing::{SyntaxReference, SyntaxSet};
 use syntect::util::LinesWithEndings;
 
-pub(crate) fn markdown_to_html(markdown: &str) -> String {
+/// Convert `markdown` to HTML. A code fence that cannot be highlighted
+/// is an error; [`highlight_code_blocks`] says which fences cannot.
+pub(crate) fn markdown_to_html(markdown: &str) -> Result<String, String> {
     let options =
         Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_FOOTNOTES;
     let parser = pulldown_cmark::Parser::new_ext(markdown, options);
-    let events = highlight_code_blocks(parser);
+    let events = highlight_code_blocks(parser)?;
     let mut buffer = String::new();
     cmark_html::push_html(&mut buffer, events.into_iter());
-    buffer
+    Ok(buffer)
 }
 
 /// Walk pulldown-cmark events, replacing fenced code blocks with
-/// pre-highlighted HTML produced by `syntect`. The first comma-
-/// separated token of the fence's info string is the language tag
-/// (so `rust,ignore` is treated as Rust). Untagged fences pass
-/// through to pulldown-cmark's default rendering; unknown tags are
-/// highlighted as plain text.
-fn highlight_code_blocks<'a>(parser: impl Iterator<Item = Event<'a>>) -> Vec<Event<'a>> {
+/// pre-highlighted HTML produced by `syntect`. The first
+/// comma-separated token of the fence's info string is the
+/// language tag (so `rust,ignore` is treated as Rust).
+///
+/// An untagged fence is an error rather than left unhighlighted:
+/// rustdoc reads one as Rust, so the page would show differently from
+/// rustdoc. So is a language tag no bundled syntax highlights, or one
+/// that cannot go in an HTML `class` attribute.
+fn highlight_code_blocks<'a>(
+    parser: impl Iterator<Item = Event<'a>>,
+) -> Result<Vec<Event<'a>>, String> {
     let mut out = Vec::new();
     let mut current_lang: Option<String> = None;
     let mut code_buffer = String::new();
@@ -40,19 +47,17 @@ fn highlight_code_blocks<'a>(parser: impl Iterator<Item = Event<'a>>) -> Vec<Eve
                     .next()
                     .map(str::trim)
                     .filter(|part| !part.is_empty())
-                    .map(str::to_owned);
-                if let Some(lang) = lang {
-                    current_lang = Some(lang);
-                    code_buffer.clear();
-                } else {
-                    // Untagged fenced blocks have no language to highlight;
-                    // let pulldown-cmark emit them as plain `<pre><code>`.
-                    out.push(Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(info))));
-                }
+                    .ok_or_else(|| {
+                        "a code fence has no language tag; rustdoc reads one as \
+                         Rust, so tag it with its language"
+                            .to_owned()
+                    })?;
+                current_lang = Some(lang.to_owned());
+                code_buffer.clear();
             }
             Event::End(TagEnd::CodeBlock) if current_lang.is_some() => {
                 let lang = current_lang.take().expect("guarded above");
-                let html = highlight_to_html(&code_buffer, &lang);
+                let html = highlight_to_html(&code_buffer, &lang)?;
                 out.push(Event::Html(CowStr::Boxed(html.into_boxed_str())));
             }
             Event::Text(text) if current_lang.is_some() => {
@@ -61,20 +66,16 @@ fn highlight_code_blocks<'a>(parser: impl Iterator<Item = Event<'a>>) -> Vec<Eve
             other => out.push(other),
         }
     }
-    out
+    Ok(out)
 }
 
-fn highlight_to_html(code: &str, lang: &str) -> String {
+fn highlight_to_html(code: &str, lang: &str) -> Result<String, String> {
     let syntax_set: &SyntaxSet = &SYNTAX_SET;
-    let extension = match lang {
-        "rust" => "rs",
-        other => other,
-    };
-    let syntax = syntax_set
-        .find_syntax_by_extension(extension)
-        .or_else(|| syntax_set.find_syntax_by_name(lang))
-        .or_else(|| syntax_set.find_syntax_by_token(lang))
-        .unwrap_or_else(|| syntax_set.find_syntax_plain_text());
+    let syntax = find_syntax(lang)
+        .ok_or_else(|| format!("no bundled syntax highlights the code fence language `{lang}`"))?;
+    let class_attr = lang_class_attr(lang).ok_or_else(|| {
+        format!("the code fence language `{lang}` cannot go in an HTML `class` attribute")
+    })?;
     let mut generator =
         ClassedHTMLGenerator::new_with_class_style(syntax, syntax_set, ClassStyle::Spaced);
     for line in LinesWithEndings::from(code) {
@@ -85,31 +86,37 @@ fn highlight_to_html(code: &str, lang: &str) -> String {
             .expect("classed highlighting of bundled syntax should not fail");
     }
     let body = generator.finalize();
-    let class_attr = lang_class_attr(lang);
-    format!("<pre><code{class_attr}>{body}</code></pre>\n")
+    Ok(format!("<pre><code{class_attr}>{body}</code></pre>\n"))
 }
 
-/// Render the `language-...` class attribute for a code block, but
-/// only when the fence's language tag is made of characters that
-/// are unambiguously safe to drop into an HTML attribute. Anything
-/// outside the safe-character set yields an empty attribute — the page
-/// still renders correctly because the inline `<span class>`es
-/// generated by `syntect` carry the actual highlighting, and the
-/// `language-...` class is purely decorative here.
-fn lang_class_attr(lang: &str) -> String {
+/// The bundled syntax that highlights a fence tagged `lang`, looked up
+/// by file extension (with `rust` read as `rs`), then by exact name,
+/// then by extension or case-insensitive name.
+fn find_syntax(lang: &str) -> Option<&'static SyntaxReference> {
+    let syntax_set: &'static SyntaxSet = &SYNTAX_SET;
+    let extension = match lang {
+        "rust" => "rs",
+        other => other,
+    };
+    syntax_set
+        .find_syntax_by_extension(extension)
+        .or_else(|| syntax_set.find_syntax_by_name(lang))
+        .or_else(|| syntax_set.find_syntax_by_token(lang))
+}
+
+/// Render the `language-...` class attribute for a code block, or
+/// `None` when the fence's language tag has a character outside the
+/// set that is unambiguously safe to drop into an HTML attribute.
+fn lang_class_attr(lang: &str) -> Option<String> {
     let safe = !lang.is_empty()
         && lang.chars().all(|char| {
             char.is_ascii_alphanumeric() || matches!(char, '_' | '-' | '+' | '#' | '.')
         });
-    if safe {
-        format!(r#" class="language-{lang}""#)
-    } else {
-        String::new()
-    }
+    safe.then(|| format!(r#" class="language-{lang}""#))
 }
 
 // `two_face::syntax::extra_newlines` returns a `SyntaxSet` that
-// supersets syntect's bundled defaults with extra languages —
+// supersets syntect's bundled defaults with extra languages,
 // notably TOML, which several rules use in `dylint.toml`
 // configuration snippets. Without it, fenced ```toml blocks fall
 // through to syntect's plain-text fallback while ```rust blocks
@@ -119,9 +126,9 @@ static SYNTAX_SET: LazyLock<SyntaxSet> = LazyLock::new(two_face::syntax::extra_n
 /// The light and dark classed-highlight stylesheets.
 ///
 /// Both are generated from one [`ThemeSet::load_defaults`] call (see
-/// [`HIGHLIGHT_CSS`]). The `Theme` values themselves aren't kept — once
-/// their CSS is generated, nothing else needs them — so this holds only
-/// the two finished sheets.
+/// [`HIGHLIGHT_CSS`]). The `Theme` values themselves aren't kept:
+/// once their CSS is generated, nothing else needs them, so this holds
+/// only the two finished sheets.
 pub(crate) struct HighlightCss {
     /// Light-mode sheet, written to `highlight-light.css`.
     pub(crate) light: String,
@@ -133,7 +140,7 @@ pub(crate) struct HighlightCss {
 ///
 /// [`ThemeSet::load_defaults`] parses the *entire* bundled theme set, so
 /// it is called exactly once here and both themes are taken from that
-/// single load — calling it per theme would parse the whole set twice.
+/// single load. Calling it per theme would parse the whole set twice.
 pub(crate) static HIGHLIGHT_CSS: LazyLock<HighlightCss> = LazyLock::new(|| {
     let themes = ThemeSet::load_defaults().themes;
     let light = themes
@@ -161,8 +168,8 @@ pub(crate) static HIGHLIGHT_CSS: LazyLock<HighlightCss> = LazyLock::new(|| {
 
 /// Prefix every rule selector in a syntect-generated sheet with `scope`
 /// so the rules apply only inside that ancestor. syntect emits one
-/// selector line per rule — `<selectors> {`, where `<selectors>` may be
-/// comma-separated compound selectors — with the declarations on the
+/// selector line per rule, `<selectors> {`, where `<selectors>` may be
+/// comma-separated compound selectors, with the declarations on the
 /// following lines; the selector line is the only one that ends with
 /// `{`. Comment lines (`/* ... */`), declaration lines, and the closing
 /// `}` pass through untouched. Each comma-separated part is prefixed
@@ -204,20 +211,4 @@ pub(crate) fn markdown_inline_to_html(markdown: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::scope_highlight_css;
-
-    #[test]
-    fn scopes_each_selector_in_a_comma_list() {
-        // syntect emits comma-separated compound selectors on the rule's
-        // opening line; every part must be prefixed individually, or a
-        // bare `scope ` would bind only to the first selector. Comment
-        // lines, declarations, and the closing brace pass through.
-        let input = "/* c */\n.a, .b .c {\n color: #fff;\n}\n";
-        let scoped = scope_highlight_css(input, ":root[x]");
-        assert_eq!(
-            scoped,
-            "/* c */\n:root[x] .a, :root[x] .b .c {\n color: #fff;\n}\n",
-        );
-    }
-}
+mod tests;

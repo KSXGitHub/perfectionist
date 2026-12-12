@@ -15,10 +15,12 @@ policy that rustfmt itself does not apply inside macro bodies:
 multi-line invocations must end with a trailing comma; single-line
 invocations must not.
 
-Eligibility is name-based — a curated list of `core` / `std` and
-well-known third-party macros (`vec!`, `format!`, `println!`,
-`assert_eq!`, `dbg!`, `log::info!`, `tracing::debug!`,
-`anyhow::bail!`, `maplit::hashmap!`, ...), extended via
+Eligibility is name-based, resting on a curated list of `core` /
+`std` and well-known third-party macros (`vec!`, `format!`, `println!`,
+`assert_eq!`, `dbg!`, [`log::info!`](https://docs.rs/log),
+[`tracing::debug!`](https://docs.rs/tracing),
+[`anyhow::bail!`](https://docs.rs/anyhow),
+[`maplit::hashmap!`](https://docs.rs/maplit), ...), extended via
 `extra_macros` and overridden via `ignore`.
 
 Attribute-style invocations (`#[derive(...)]`, `#[serde(...)]`,
@@ -30,7 +32,7 @@ This is a stylistic preference, not a correctness issue. rustfmt's
 default `trailing_comma = "Vertical"` policy keeps argument lists
 uniform: every multi-line list ends with a comma, every single-line
 list does not. rustfmt opts out of macro bodies because a macro
-matcher *can* make the trailing comma load-bearing; for the curated
+matcher *can* make the trailing comma meaningful; for the curated
 macros covered by this lint, it cannot, and the policy applies
 without risk.
 

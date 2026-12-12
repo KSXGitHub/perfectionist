@@ -10,7 +10,7 @@
     reason = "ui fixture",
 )]
 
-// Bad: a homoglyph typo of `unicode_ellipsis_in_comments` — the `o` of
+// Bad: a homoglyph typo of `unicode_ellipsis_in_comments`: the `o` of
 // `comments` is a Cyrillic `о`. `mixed_script_confusables` is rustc's
 // own crate-level complaint about that character and is allowed above
 // so this fixture shows only what perfectionist adds.
@@ -18,7 +18,7 @@
 fn homoglyph() {}
 
 // Bad: the offending character is a combining mark. Reported raw it
-// would ride the quote of the help message, so it is escaped. The
+// would attach to the help message's quote, so it is escaped. The
 // help reads `'\u{951}'`; compiletest rewrites every backslash to a
 // forward slash when it normalises expected output for Windows, hence
 // the `/u{951}` in the stderr file.

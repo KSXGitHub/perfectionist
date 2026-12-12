@@ -32,17 +32,16 @@ fn dylint_toml(config: RuleConfig) -> String {
 
 #[test]
 fn zero_threshold_reports_every_depth() {
-    let fixtures = _utils::copy_fixtures_with_directives(
-        env!("CARGO_MANIFEST_DIR"),
-        "ui-toml/excessive_nesting/zero_threshold",
-    );
-    dylint_testing::ui::Test::src_base(env!("CARGO_PKG_NAME"), fixtures.path())
+    _utils::ConfiguredUiTest::builder()
+        .library_name(env!("CARGO_PKG_NAME"))
+        .manifest_dir(env!("CARGO_MANIFEST_DIR"))
+        .src_base("ui-toml/excessive_nesting/zero_threshold")
         .dylint_toml(dylint_toml(RuleConfig { max_depth: Some(0) }))
         .run();
 }
 
 /// A library whose production function, `#[cfg(test)]` helper, and
-/// `#[test]` function each nest 4 levels deep — 1 above the
+/// `#[test]` function each nest 4 levels deep, 1 above the
 /// default limit.
 const LIB_WITH_TEST_MODULE: &str =
     include_str!("fixtures/excessive_nesting/lib_with_test_module.rs");

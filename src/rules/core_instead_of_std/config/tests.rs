@@ -27,17 +27,18 @@ fn skip_paths_accepts_core_and_alloc_entries() {
     assert!(validate(&config).is_ok());
 }
 
+/// Without the leading `::` the entry is a relative path, which is not
+/// the shape the lint matches against.
 #[test]
 fn skip_paths_rejects_a_missing_leading_root() {
-    // Without the leading `::` the entry is a relative path, which is not
-    // the shape the lint matches against.
     let config: Config = toml::from_str(r#"skip_paths = ["core::mem::transmute"]"#).unwrap();
     assert!(validate(&config).is_err());
 }
 
 #[test]
 fn skip_paths_rejects_a_path_the_rule_could_never_flag() {
-    // Another crate entirely — the rule only ever flags `core` / `alloc`.
+    // Another crate entirely, and the rule only ever flags `core` /
+    // `alloc`.
     let other: Config = toml::from_str(r#"skip_paths = ["::rayon::iter"]"#).unwrap();
     assert!(validate(&other).is_err());
     // The crate root on its own names no item under it.

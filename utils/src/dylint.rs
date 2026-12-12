@@ -1,22 +1,37 @@
 //! Shell out to `cargo dylint` and capture its output.
 //!
-//! Every command here is built by [`cargo_command`], which clears the
-//! variables the in-process UI harness leaves set — see
-//! [`UI_HARNESS_VARS`].
+//! A run that loads no libraries reports no diagnostics and exits
+//! zero, which an assertion that a rule *stays silent* cannot tell
+//! from the rule never running. `--fail-on-no-libraries` turns that
+//! into a test failure.
+//!
+//! A `cargo dylint` that predates a flag passed here rejects the
+//! whole invocation as an unknown argument, so every run fails for a
+//! reason that reads as a bad flag. [`check_dylint_version`] checks
+//! the binary on `PATH` against the version this workspace pins.
+//!
+//! Every command here clears the dylint-specific variables the
+//! in-process UI harness leaves set in this process, so a spawned
+//! `cargo dylint` never inherits them.
 
+use cargo_toml::{Dependency, Manifest};
 use command_extra::CommandExtra;
+use derive_more::Display;
 use pipe_trait::Pipe;
+use std::io;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, ExitStatus};
+
+mod banner;
 
 /// The dylint-specific environment variables `dylint_testing` sets in
 /// *this* process, and which a spawned `cargo dylint` must not inherit.
 ///
-/// A test binary that holds both a UI run configured through
-/// `Test::dylint_toml` and a fixture project run through [`run_dylint`]
-/// would otherwise lint the fixture under the UI test's environment:
-/// the UI harness reaches its driver by setting process-global
-/// variables, and a subprocess inherits them.
+/// A test binary that holds both a UI run built by
+/// [`crate::ConfiguredUiTest`] and a fixture project run through
+/// [`run_dylint`] would otherwise lint the fixture under the UI
+/// test's environment: the UI harness reaches its driver by setting
+/// process-global variables, and a subprocess inherits them.
 ///
 /// * `DYLINT_TOML` *replaces* the fixture project's own `dylint.toml`
 ///   rather than adding to it, so the fixture is linted under the UI
@@ -34,13 +49,13 @@ use std::process::Command;
 /// Clearing them is what makes the two kinds of test independent of
 /// each other. Serialising them on a mutex does not: `dylint_testing`
 /// scopes only `DYLINT_TOML` to one UI run, and sets the other two once,
-/// on the first UI test, without ever restoring them — so they are still
-/// set long after any lock is released.
+/// on the first UI test, without ever restoring them. They are therefore
+/// still set long after the lock [`crate::ui_test`] takes is released.
 const UI_HARNESS_VARS: &[&str] = &["DYLINT_LIBRARY_PATH", "DYLINT_LIBS", "DYLINT_TOML"];
 
 /// A `cargo` command rooted at `project_dir`, pointed at
 /// `shared_target_dir`, and with [`UI_HARNESS_VARS`] cleared.
-fn cargo_command(project_dir: &Path, shared_target_dir: &Path) -> Command {
+pub(crate) fn cargo_command(project_dir: &Path, shared_target_dir: &Path) -> Command {
     "cargo"
         .pipe(Command::new)
         .without_envs(UI_HARNESS_VARS)
@@ -75,6 +90,7 @@ pub fn run_dylint_fix(project_dir: &Path, shared_target_dir: &Path) -> (String, 
         .with_arg("dylint")
         .with_arg("--fix")
         .with_arg("--all")
+        .with_arg("--fail-on-no-libraries")
         .with_arg("--")
         .with_arg("--lib")
         .with_arg("--allow-no-vcs")
@@ -89,11 +105,87 @@ fn run_dylint_inner(project_dir: &Path, shared_target_dir: &Path, args: &[&str])
     let output = cargo_command(project_dir, shared_target_dir)
         .with_arg("dylint")
         .with_arg("--all")
+        .with_arg("--fail-on-no-libraries")
         .with_args(args)
         .output()
         .expect("failed to run `cargo dylint`");
     let stderr = String::from_utf8(output.stderr).expect("dylint stderr is not UTF-8");
     (stderr, output.status.success())
+}
+
+/// The dependency whose version requirement the `cargo dylint` on
+/// `PATH` has to satisfy.
+const DYLINT_LIBRARY_CRATE: &str = "dylint_linting";
+
+/// Installing the pinned version belongs to the recipe this names,
+/// never to a test run.
+const REMEDY: &str = "run `just install-dev-tools`";
+
+/// What a check of the `cargo dylint` on `PATH` can come out short of.
+#[derive(Display)]
+pub enum DylintVersionError {
+    #[display("Failed to read Cargo.toml: {_0}")]
+    ReadManifest(cargo_toml::Error),
+    #[display("Cargo.toml pins {DYLINT_LIBRARY_CRATE} to no version requirement")]
+    Pin,
+    #[display("Failed to spawn `cargo dylint`: {_0}; {REMEDY}")]
+    Spawn(io::Error),
+    #[display("`cargo dylint --version` failed with {_0}; {REMEDY}\n{_1}")]
+    Status(ExitStatus, String),
+    #[display("`cargo dylint --version` printed {_0:?} rather than a version banner; {REMEDY}")]
+    Unreadable(String),
+    #[display("cargo-dylint {_0} is not the pinned {DYLINT_LIBRARY_CRATE} {_1}; {REMEDY}")]
+    Mismatch(String, String),
+}
+
+/// The version `repository_dir`'s manifest pins
+/// [`DYLINT_LIBRARY_CRATE`] to, which `cargo install --version` reads
+/// as that one release rather than as a range.
+fn pinned_version(repository_dir: &Path) -> Result<String, DylintVersionError> {
+    repository_dir
+        .join("Cargo.toml")
+        .pipe(Manifest::from_path)
+        .map_err(DylintVersionError::ReadManifest)?
+        .dependencies
+        .get(DYLINT_LIBRARY_CRATE)
+        .map(Dependency::try_req)
+        .and_then(Result::ok)
+        .map(str::to_owned)
+        .ok_or(DylintVersionError::Pin)
+}
+
+/// Check the `cargo dylint` that [`run_dylint`] would spawn against
+/// the version `repository_dir`'s manifest pins, returning that
+/// version.
+pub fn check_dylint_version(repository_dir: &Path) -> Result<String, DylintVersionError> {
+    let pinned = pinned_version(repository_dir)?;
+    let output = "cargo"
+        .pipe(Command::new)
+        .with_current_dir(repository_dir)
+        .with_arg("dylint")
+        .with_arg("--version")
+        .output()
+        .map_err(DylintVersionError::Spawn)?;
+    if !output.status.success() {
+        let stderr = output
+            .stderr
+            .pipe(String::from_utf8)
+            .expect("dylint stderr is not UTF-8")
+            .trim()
+            .to_owned();
+        return Err(DylintVersionError::Status(output.status, stderr));
+    }
+    let reported = output
+        .stdout
+        .pipe(String::from_utf8)
+        .expect("dylint stdout is not UTF-8");
+    let Some(installed) = banner::parse_version(&reported) else {
+        return Err(DylintVersionError::Unreadable(reported.trim().to_owned()));
+    };
+    match installed == pinned {
+        true => Ok(pinned),
+        false => Err(DylintVersionError::Mismatch(installed.to_owned(), pinned)),
+    }
 }
 
 #[cfg(test)]

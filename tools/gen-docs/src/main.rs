@@ -1,7 +1,6 @@
 //! Generate documentation for perfectionist's implemented lints.
 //!
-//! Reads each `src/rules/*.rs` (skipping `mod.rs`-style index files
-//! that don't declare a lint), locates the `declare_tool_lint!`
+//! Reads each `src/rules/*.rs`, locates its one `declare_tool_lint!`
 //! invocation, and pulls four things out of it: the lint identifier
 //! (`pub perfectionist::NAME`), its default level, its one-line
 //! description, and the `///` doc-comment block that documents it.
@@ -14,8 +13,10 @@
 //! subcommand:
 //!
 //! - `html` writes the `index.html` GitHub Pages reads (the
-//!   project's public catalogue) plus the sibling assets it links —
-//!   one file per stylesheet and the navigation script.
+//!   project's public catalogue) plus the sibling assets it links,
+//!   one file per stylesheet, per page script and per icon, and,
+//!   beside it, the `tests.html` that runs the page's own JavaScript
+//!   unit tests in whatever browser opens it.
 //! - `write-md` writes a `rules/` directory with one markdown file
 //!   per rule plus a `README.md` index, intended for in-repo
 //!   browsing alongside `src/rules/` and `planned-rules/`.
@@ -24,10 +25,15 @@
 //!   anything drifts (missing files, orphan files, content
 //!   mismatch). Wired into CI so the in-repo markdown stays in
 //!   lockstep with the rule sources.
+//!
+//! The HTML page's templates and assets are the `_pages` crate under
+//! `pages/`. This binary decides what fills them and writes what they
+//! return to disk.
 
 mod check_md;
 mod extract;
 mod fonts;
+mod icons;
 mod model;
 mod render;
 mod render_md;
@@ -36,12 +42,11 @@ use crate::check_md::{CheckOutcome, check_rules_dir, write_rules_dir};
 use crate::extract::collect_rules;
 use crate::model::{RenderContext, Rule};
 use crate::render::markdown::HIGHLIGHT_CSS;
-use crate::render::{
-    CONFIG_TOGGLE_SCRIPT, CONFIG_TOGGLE_SCRIPT_FILENAME, HIGHLIGHT_CSS_DARK_FILENAME,
-    HIGHLIGHT_CSS_LIGHT_FILENAME, NAV_TOGGLE_SCRIPT, NAV_TOGGLE_SCRIPT_FILENAME, RULE_ANCHOR_ICON,
-    RULE_ANCHOR_ICON_FILENAME, STYLESHEETS, THEME_ICONS, THEME_TOGGLE_SCRIPT,
-    THEME_TOGGLE_SCRIPT_FILENAME, render_page,
+use crate::render::render_page;
+use _pages::catalogue::{
+    HIGHLIGHT_CSS_DARK_FILENAME, HIGHLIGHT_CSS_LIGHT_FILENAME, PAGE_SCRIPT_FILES, STYLESHEETS,
 };
+use _pages::test_page::{TEST_PAGE_ASSETS, TEST_PAGE_FILENAME, render_test_page};
 use cargo_toml::Manifest;
 use clap::{Parser, Subcommand};
 use command_extra::CommandExtra;
@@ -140,6 +145,20 @@ fn load_rules(root: &Path) -> Result<Vec<Rule>, ExitCode> {
     Ok(rules)
 }
 
+/// The human-facing repository URL, read from `Cargo.toml` so a fork
+/// picks up its own URL without hand-editing the renderer. Cargo's
+/// `repository` field typically ends in `.git` for clone ergonomics,
+/// which is stripped. `None` when the manifest has no
+/// `package.repository`, or inherits it from a workspace.
+fn repository_url(manifest: &Manifest) -> Option<String> {
+    let repository = manifest.package.as_ref()?.repository.as_ref()?.get().ok()?;
+    repository
+        .strip_suffix(".git")
+        .unwrap_or(repository)
+        .to_owned()
+        .pipe(Some)
+}
+
 fn run_html(root: &Path, out_dir: &Path, git_ref: &str) -> ExitCode {
     // Resolve the user-supplied ref (typically a branch like `master`)
     // to a commit SHA so the rendered "Source:" links are permalinks
@@ -149,16 +168,7 @@ fn run_html(root: &Path, out_dir: &Path, git_ref: &str) -> ExitCode {
     let commit_sha = resolve_git_ref(root, git_ref);
 
     let manifest = Manifest::from_path(root.join("Cargo.toml")).expect("failed to read Cargo.toml");
-    // Derive the human-facing repository URL from Cargo.toml so a
-    // fork picks up its own URL without hand-editing the renderer.
-    // Cargo's `repository` field typically ends in `.git` for clone
-    // ergonomics; strip it for the human-facing URL.
-    let repo_url = manifest
-        .package
-        .as_ref()
-        .and_then(|package| package.repository.as_ref().and_then(|repo| repo.get().ok()))
-        .map(|url| url.strip_suffix(".git").unwrap_or(url).to_owned())
-        .unwrap_or_else(|| "https://github.com/KSXGitHub/perfectionist".to_owned());
+    let repo_url = repository_url(&manifest).expect("`Cargo.toml` names no `package.repository`");
 
     let rules = match load_rules(root) {
         Ok(rules) => rules,
@@ -196,34 +206,23 @@ fn run_html(root: &Path, out_dir: &Path, git_ref: &str) -> ExitCode {
     )
     .expect("failed to write dark highlight CSS");
     // The page scripts, loaded via `<script src>`.
-    fs::write(out_dir.join(NAV_TOGGLE_SCRIPT_FILENAME), NAV_TOGGLE_SCRIPT)
-        .expect("failed to write nav script");
-    fs::write(
-        out_dir.join(THEME_TOGGLE_SCRIPT_FILENAME),
-        THEME_TOGGLE_SCRIPT,
-    )
-    .expect("failed to write theme script");
-    fs::write(
-        out_dir.join(CONFIG_TOGGLE_SCRIPT_FILENAME),
-        CONFIG_TOGGLE_SCRIPT,
-    )
-    .expect("failed to write config-toggle script");
+    for &(name, content) in PAGE_SCRIPT_FILES {
+        let path = out_dir.join(name);
+        fs::write(&path, content).unwrap_or_else(|error| panic!("failed to write {name}: {error}"));
+    }
 
-    // Lands beside index.html so the stylesheet's relative `url(...)`
-    // resolves.
-    let icon_path = out_dir.join(RULE_ANCHOR_ICON_FILENAME);
-    fs::write(&icon_path, RULE_ANCHOR_ICON).expect("failed to write rule-anchor icon");
-
-    // The colour-scheme icons, referenced as CSS masks by settings.css.
-    for (name, content) in THEME_ICONS {
+    // The JavaScript test page and the files only it loads.
+    fs::write(out_dir.join(TEST_PAGE_FILENAME), render_test_page())
+        .unwrap_or_else(|error| panic!("failed to write {TEST_PAGE_FILENAME}: {error}"));
+    for (name, content) in TEST_PAGE_ASSETS.concat() {
         let path = out_dir.join(name);
         fs::write(&path, content).unwrap_or_else(|error| panic!("failed to write {name}: {error}"));
     }
 
     let font_cache = fonts::cache_dir(root);
-    fonts::ensure_cached(&font_cache, fonts::DOWNLOADS)
+    fonts::ensure_cached(&font_cache, _pages::fonts::DOWNLOADS)
         .unwrap_or_else(|error| panic!("failed to provision fonts: {error}"));
-    fonts::install_into(out_dir, &font_cache, fonts::DOWNLOADS)
+    fonts::install_into(out_dir, &font_cache, _pages::fonts::DOWNLOADS)
         .unwrap_or_else(|error| panic!("failed to install fonts: {error}"));
 
     eprintln!("wrote {} rule(s) to {}", rules.len(), index_path.display());
@@ -240,7 +239,7 @@ fn run_html(root: &Path, out_dir: &Path, git_ref: &str) -> ExitCode {
 /// touch files outside the repo), when it's the same directory as
 /// `root` (the catalogue's `README.md` would collide with the
 /// project's own), when it resolves to a path outside `root`, or
-/// when the path contains `..` segments — `std::path::absolute`
+/// when the path contains `..` segments, since `std::path::absolute`
 /// doesn't normalise those, so `rules/../rules` would otherwise be
 /// (silently) interpreted as depth 3 and produce broken links.
 fn source_link_prefix_for(rules_dir: &Path, root: &Path) -> Result<String, String> {
@@ -249,7 +248,7 @@ fn source_link_prefix_for(rules_dir: &Path, root: &Path) -> Result<String, Strin
     // Symlink guard. `std::path::absolute` is purely lexical
     // (doesn't follow symlinks), so a `rules_dir` that's itself a
     // symlink to `/etc` would pass the `strip_prefix` containment
-    // check below — and then `write-md`'s orphan-delete loop
+    // check below, and then `write-md`'s orphan-delete loop
     // would happily remove `.md` files via the symlink target.
     // Refuse before any filesystem mutation. Only checked when
     // the path exists; a non-existent `rules_dir` (check-md
@@ -287,7 +286,7 @@ fn source_link_prefix_for(rules_dir: &Path, root: &Path) -> Result<String, Strin
     // Walk the relative components by hand instead of using
     // `components().count()`: `std::path::absolute` does *not*
     // collapse `..` or `.`, so `rules/../rules` and `rules/sub/..`
-    // would both report depth ≥ 3 — producing a `Source:` link
+    // would both report depth ≥ 3, producing a `Source:` link
     // three directories too deep. Reject `..` outright (the user
     // should write the path they mean) and skip `.` (semantically
     // a no-op).

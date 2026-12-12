@@ -1,7 +1,8 @@
-use super::collect_rules;
+use super::{collect_rules, rule_from_file};
+use crate::extract::shared::SharedTypes;
 use crate::model::DefaultState;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Allocate a fresh temp directory unique across both processes
 /// (cargo's test harness forks per binary) and across tests in
@@ -48,6 +49,10 @@ fn collect_rules_finds_config_in_submodule_file() {
                 pub perfectionist::DEMO_RULE,
                 Warn,
                 "demo description"
+            }
+
+            impl Register for rule::DemoRule {
+                const DEFAULT_STATE: DefaultState = DefaultState::Active;
             }
         "#,
     )
@@ -129,5 +134,128 @@ fn collect_rules_reads_default_state_from_the_register_impl() {
         rules[0].default_state,
     );
 
+    let _ = fs::remove_dir_all(&base);
+}
+
+/// A complete rule source: `doc` is the `declare_tool_lint!` doc comment
+/// and `rest` follows the macro.
+fn rule_source(doc: &str, rest: &str) -> String {
+    format!(
+        r#"
+            declare_tool_lint! {{
+                {doc}
+                pub perfectionist::DEMO_RULE,
+                Warn,
+                "demo description"
+            }}
+
+            const CONFIG_KEY: &str = "perfectionist::demo_rule";
+
+            /// The rule has no configuration knobs. Not dead code: the read
+            /// below rejects a mistyped key in the rule's `dylint.toml` table,
+            /// and gen-docs needs the struct for `Configuration: none.`
+            struct Config {{}}
+
+            {rest}
+        "#,
+    )
+}
+
+const DEFAULT_STATE_IMPL: &str = r#"
+    impl Register for rule::DemoRule {
+        const DEFAULT_STATE: DefaultState = DefaultState::Active;
+    }
+"#;
+
+/// The error [`rule_from_file`] returns for `source`, read as a rule
+/// file at `source_path`.
+fn rule_error(source_path: &Path, source: &str) -> String {
+    let file = syn::parse_file(source).unwrap();
+    rule_from_file(source_path, file, &SharedTypes::default())
+        .err()
+        .expect("the rule should be refused")
+}
+
+#[test]
+fn rule_from_file_accepts_a_complete_rule() {
+    let source = rule_source("/// Demo.", DEFAULT_STATE_IMPL);
+    let file = syn::parse_file(&source).unwrap();
+    let rule = rule_from_file(Path::new("demo_rule.rs"), file, &SharedTypes::default())
+        .unwrap_or_else(|error| panic!("{error}"));
+    assert_eq!(rule.namespaced, "perfectionist::demo_rule");
+    assert_eq!(rule.doc_markdown, "Demo.");
+}
+
+/// Every `.rs` file directly in `src/rules/` declares one rule, so a
+/// file with none would drop a rule from the docs without a word.
+#[test]
+fn rule_from_file_rejects_a_file_without_a_declaration() {
+    let error = rule_error(Path::new("demo_rule.rs"), DEFAULT_STATE_IMPL);
+    assert!(
+        error.starts_with("has no `declare_tool_lint!`"),
+        "got: {error}",
+    );
+}
+
+/// Every lint in one file would be documented with that file's one
+/// `Config`.
+#[test]
+fn rule_from_file_rejects_a_file_with_several_declarations() {
+    let source = format!(
+        "{}\n{}",
+        rule_source("/// Demo.", DEFAULT_STATE_IMPL),
+        r#"
+            declare_tool_lint! {
+                /// Other.
+                pub perfectionist::OTHER,
+                Warn,
+                "other"
+            }
+        "#,
+    );
+    let error = rule_error(Path::new("demo_rule.rs"), &source);
+    assert!(
+        error.starts_with("has 2 `declare_tool_lint!` invocations"),
+        "got: {error}",
+    );
+}
+
+/// Both renderers print the doc comment as the rule's description.
+#[test]
+fn rule_from_file_rejects_a_rule_without_a_doc_comment() {
+    let error = rule_error(
+        Path::new("demo_rule.rs"),
+        &rule_source("", DEFAULT_STATE_IMPL),
+    );
+    assert!(
+        error.starts_with("the `declare_tool_lint!` has no doc comment"),
+        "got: {error}",
+    );
+}
+
+/// A stand-in that states no `DEFAULT_STATE` would be documented as on
+/// whatever it registers as.
+#[test]
+fn rule_from_file_rejects_a_rule_without_a_default_state() {
+    let error = rule_error(Path::new("demo_rule.rs"), &rule_source("/// Demo.", ""));
+    assert!(
+        error.starts_with("declares no `DEFAULT_STATE`"),
+        "got: {error}",
+    );
+}
+
+/// Skipping a submodule file it cannot parse could drop the rule's
+/// `Config` from the docs.
+#[test]
+fn rule_from_file_rejects_a_submodule_it_cannot_parse() {
+    let base = tempdir("broken-submodule");
+    let source_path = base.join("demo_rule.rs");
+    let submodule_dir = base.join("demo_rule");
+    fs::create_dir_all(&submodule_dir).unwrap();
+    let broken = submodule_dir.join("config.rs");
+    fs::write(&broken, "fn {").unwrap();
+    let error = rule_error(&source_path, &rule_source("/// Demo.", DEFAULT_STATE_IMPL));
+    let expected = format!("failed to parse {}: ", broken.display());
+    assert!(error.starts_with(&expected), "got: {error}");
     let _ = fs::remove_dir_all(&base);
 }

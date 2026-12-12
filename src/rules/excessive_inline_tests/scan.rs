@@ -13,7 +13,7 @@ use rustc_lint::{LateContext, LintContext};
 use rustc_span::hygiene::ExpnKind;
 use rustc_span::source_map::SourceMap;
 use rustc_span::{BytePos, SourceFile, Span, Symbol};
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 /// One inline test item charged to a file's footprint.
@@ -31,7 +31,7 @@ struct TestItem {
 struct FileAcc {
     /// Top-level production items seen in this file. A file with zero
     /// of these is entirely test code and exempt from the inline-style
-    /// check — it is itself a valid extraction target.
+    /// check, being itself a valid extraction target.
     production_count: usize,
     /// The inline test items contributing to the footprint.
     test_items: Vec<TestItem>,
@@ -45,8 +45,8 @@ struct FileAcc {
 pub(super) fn run(state: &ExcessiveInlineTests, cx: &LateContext<'_>) {
     // Integration tests, benchmarks, and examples are separate crates
     // Cargo hands the rule under `--all-targets`. For the ones built
-    // under `cfg(test)` — integration tests, benchmarks, and
-    // `test = true` examples — the top-level `#[test]` functions *are*
+    // under `cfg(test)`, namely integration tests, benchmarks and
+    // `test = true` examples, the top-level `#[test]` functions *are*
     // the target, not unit tests misplaced inside a production file;
     // sitting beside ordinary helper `fn`s the rule counts as
     // production, they would otherwise be flagged. (A plain example
@@ -57,20 +57,20 @@ pub(super) fn run(state: &ExcessiveInlineTests, cx: &LateContext<'_>) {
     if crate_target(cx).is_separate_target() {
         return;
     }
-    let mut files: HashMap<BytePos, FileAcc> = HashMap::new();
+    let mut files = BTreeMap::<BytePos, FileAcc>::new(); // `BTreeMap` for diagnostic deterministic order.
     walk(cx, cx.tcx.hir_root_module(), &mut files);
     for acc in files.values() {
         emit_inline_style(state, cx, acc);
     }
 }
 
-fn walk(cx: &LateContext<'_>, module: &Mod<'_>, files: &mut HashMap<BytePos, FileAcc>) {
+fn walk(cx: &LateContext<'_>, module: &Mod<'_>, files: &mut BTreeMap<BytePos, FileAcc>) {
     for item_id in module.item_ids {
         classify(cx, cx.tcx.hir_item(*item_id), files);
     }
 }
 
-fn classify(cx: &LateContext<'_>, item: &Item<'_>, files: &mut HashMap<BytePos, FileAcc>) {
+fn classify(cx: &LateContext<'_>, item: &Item<'_>, files: &mut BTreeMap<BytePos, FileAcc>) {
     // The rule runs in a `cfg(test)` build, so the AST it sees contains
     // items that are not the author's hand-written layout. Treat them by
     // origin rather than skipping every expansion wholesale:
@@ -78,8 +78,8 @@ fn classify(cx: &LateContext<'_>, item: &Item<'_>, files: &mut HashMap<BytePos, 
     if matches!(expn_kind, ExpnKind::AstPass(_) | ExpnKind::Desugaring(_)) {
         // Compiler-synthesised: the test harness `main`, `extern crate
         // test`, the descriptor const, AST desugarings. Not the
-        // author's code and tied to no file they control — ignore them
-        // entirely so they neither charge the footprint nor inflate a
+        // author's code and tied to no file they control, so ignore
+        // them entirely: they must neither charge the footprint nor inflate a
         // file's production count (which would rob an all-test crate
         // root of its exemption).
         return;
@@ -95,7 +95,7 @@ fn classify(cx: &LateContext<'_>, item: &Item<'_>, files: &mut HashMap<BytePos, 
         // call site. Count a production expansion toward that file so a
         // file whose only production is macro-generated still fails the
         // all-test exemption; but never charge macro-expanded test code
-        // to the budget (a single macro call must not bust it), and do
+        // to the budget (a single macro call must not exceed it), and do
         // not recurse into the expansion.
         if !is_test {
             record_production(cx, item.span.source_callsite(), files);
@@ -151,8 +151,8 @@ fn classify(cx: &LateContext<'_>, item: &Item<'_>, files: &mut HashMap<BytePos, 
 }
 
 /// Whether a module's body lives in a different source file than its
-/// `mod` declaration — i.e. it is an external `mod X;`, not an inline
-/// `mod X { ... }`.
+/// `mod` declaration, i.e. it is an external `mod X;` rather than an
+/// inline `mod X { ... }`.
 fn is_external_module(cx: &LateContext<'_>, declaration: Span, module: &Mod<'_>) -> bool {
     let source_map = cx.sess().source_map();
     source_map.lookup_source_file(declaration.lo()).start_pos
@@ -161,11 +161,11 @@ fn is_external_module(cx: &LateContext<'_>, declaration: Span, module: &Mod<'_>)
             .start_pos
 }
 
-fn record_production(cx: &LateContext<'_>, span: Span, files: &mut HashMap<BytePos, FileAcc>) {
+fn record_production(cx: &LateContext<'_>, span: Span, files: &mut BTreeMap<BytePos, FileAcc>) {
     acc_for(cx.sess().source_map(), span, files).production_count += 1;
 }
 
-fn record_test(cx: &LateContext<'_>, item: TestItem, files: &mut HashMap<BytePos, FileAcc>) {
+fn record_test(cx: &LateContext<'_>, item: TestItem, files: &mut BTreeMap<BytePos, FileAcc>) {
     let source_map = cx.sess().source_map();
     let lines = line_count(source_map, item.span);
     let acc = acc_for(source_map, item.span, files);
@@ -176,7 +176,7 @@ fn record_test(cx: &LateContext<'_>, item: TestItem, files: &mut HashMap<BytePos
 fn acc_for<'a>(
     source_map: &SourceMap,
     span: Span,
-    files: &'a mut HashMap<BytePos, FileAcc>,
+    files: &'a mut BTreeMap<BytePos, FileAcc>,
 ) -> &'a mut FileAcc {
     let file = source_map.lookup_source_file(span.lo());
     let acc = files.entry(file.start_pos).or_default();
@@ -246,7 +246,7 @@ fn emit_inline_style(state: &ExcessiveInlineTests, cx: &LateContext<'_>, acc: &F
 }
 
 /// The single module name shared by every recorded test item, if they
-/// agree — e.g. a file with one over-budget `#[cfg(test)] mod tests`.
+/// agree, as in a file with one over-budget `#[cfg(test)] mod tests`.
 /// `None` when the items disagree or any is a bare item, so the help
 /// falls back to the conventional `tests`.
 fn common_module_name(items: &[TestItem]) -> Option<Symbol> {
@@ -259,7 +259,9 @@ fn common_module_name(items: &[TestItem]) -> Option<Symbol> {
 /// the inline module's own identifier when known; bare test items have
 /// none and fall back to the conventional `tests`.
 fn help_extract(file: &SourceFile, module_name: Option<Symbol>) -> String {
-    let name = module_name.map_or_else(|| "tests".to_owned(), |name| name.to_string());
+    let name = module_name
+        .map(|name| name.to_string())
+        .unwrap_or_else(|| "tests".to_owned());
     match paths::real_path(file).and_then(|path| paths::canonical_target(&path, &name)) {
         Some(target) => format!(
             "move the inline test code into a separate file (e.g. `{}`) and replace it with an \

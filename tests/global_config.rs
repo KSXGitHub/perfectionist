@@ -3,29 +3,21 @@
 //! exercised by each rule's own `tests/<rule>.rs`; these tests live
 //! here because they're about the global table, which isn't tied to
 //! any one rule.
-//!
-//! `Test::dylint_toml` works by setting the `DYLINT_TOML` env var for
-//! the duration of `run_tests`. The env var is process-global, so
-//! the `#[test]`s in this binary serialise themselves on a shared
-//! [`Mutex`] to avoid clobbering each other under the default
-//! parallel test harness.
 
-use std::sync::{Mutex, PoisonError};
 use text_block_macros::text_block_fnl;
 
-static SERIAL: Mutex<()> = Mutex::new(());
-
 fn run(src_base: &str, dylint_toml_contents: &str) {
-    let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
-    let fixtures = _utils::copy_fixtures_with_directives(env!("CARGO_MANIFEST_DIR"), src_base);
-    dylint_testing::ui::Test::src_base(env!("CARGO_PKG_NAME"), fixtures.path())
+    _utils::ConfiguredUiTest::builder()
+        .library_name(env!("CARGO_PKG_NAME"))
+        .manifest_dir(env!("CARGO_MANIFEST_DIR"))
+        .src_base(src_base)
         .dylint_toml(dylint_toml_contents)
         .run();
 }
 
 /// `disable = ["<rule>"]` skips the rule's `register_pass` call, so
 /// the fixture's violation produces no diagnostic. Reuses the
-/// `impure_macro_arguments/disabled` fixture — it has no `.stderr`
+/// `impure_macro_arguments/disabled` fixture, which has no `.stderr`
 /// (no diagnostics expected) and otherwise triggers
 /// `impure_macro_arguments` at its default level.
 #[test]
@@ -74,7 +66,7 @@ fn disable_accepts_array_of_tables_form() {
 /// call site that suppresses the rule keeps resolving. Guarding
 /// `register_lint` the same way would turn every such
 /// `#[allow(perfectionist::<rule>)]` into an `unknown_lints` warning
-/// from rustc — the fixture carries one, and expects no output.
+/// from rustc. The fixture carries one, and expects no output.
 /// `allow_attributes` is turned off alongside it so that the
 /// fixture's own suppression is not itself a finding.
 #[test]

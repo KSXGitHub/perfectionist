@@ -8,10 +8,44 @@ guidance lives in exactly one place.
 
 When a rule needs to parse a non-trivial string — a URL, an email
 address, a markdown span, a serde-attribute type literal, a
-`#[derive(...)]` list — **prefer parser combinators over regex-style
-matching**. Implement the scanner as a collection of small `take_*`
-functions, each one consuming a prefix of its input and returning the
-remainder.
+`#[derive(...)]` list — **write a recursive-descent parser by hand
+rather than a regex**. Implement it as a collection of small `take_*`
+functions, one per production, each consuming a prefix of its input
+and returning the remainder.
+
+The shape is the one `nom`, `chumsky`, `combine` and `winnow` expose;
+the libraries themselves are not used, so that no parser crate loads
+into the Dylint pass.
+
+Failure lets the caller try the next alternative from the same input
+at no cost, the input being an immutable slice with nothing to
+rewind. Ordered choice with backtracking and no left recursion is
+what a PEG formalises; this is that by hand.
+
+### Prefix parsers and the parse that owns the input
+
+Conflating these jobs is the mistake this section exists to prevent,
+because the code compiles and the names look right either way.
+
+A **prefix parser** consumes what it recognises and hands back the
+rest, making no claim about that rest. A `take_*` that stops at the
+end of a version makes no claim about whether `/rest`, whitespace or
+nothing at all follows it.
+
+An **all-consuming parse** is the entry point. It runs the prefix
+parsers and then requires the input to be exhausted, so an input
+with a tail is rejected rather than half-read.
+
+> [!IMPORTANT]
+> A `take_*` never asserts end of input. The parse that owns the
+> input always does.
+
+That parse may be a `parse_*` function, a `FromStr` implementation,
+or a `TryFrom` over a string-like input.
+
+Leave the assertion out and the entry point is a prefix parser
+named as a parse, which accepts every input that merely
+*starts* with something valid.
 
 The canonical shapes are:
 
@@ -29,7 +63,18 @@ fn take_url_scheme(input: &str) -> Option<(UrlScheme, &str)>;
 // input but the input may be malformed. The `Error` carries enough
 // context for a useful diagnostic.
 fn take_email_local_part(input: &str) -> Result<(Cow<'_, str>, &str), EmailParseError>;
+
+// The entry point. Runs the prefix parsers, then requires the input
+// to be exhausted, so a tail is a parse failure rather than
+// something every caller has to remember to check.
+fn parse_url(input: &str) -> Option<Url>;
 ```
+
+A prefix parser with nothing to report still returns the remainder in
+a tuple — `Option<((), &str)>` — rather than the remainder alone. The
+bare `Option<&str>` is the shape of a parser that returns a *value*,
+so a parser that returns the rest under that signature misleads the
+reader.
 
 The pattern is well-trodden — `nom`, `chumsky`, `combine`, and
 `winnow` all expose the same essential shape. Within `perfectionist`
@@ -52,7 +97,7 @@ inspectable, and free of regex backtracking surprises.
 - **Trailing-punctuation handling falls out naturally.** The
   caller's choice of when to commit to a match is visible in the
   call graph rather than buried in a non-greedy quantifier.
-- **Span construction stays accurate.** Each combinator knows
+- **Span construction stays accurate.** Each parser knows
   exactly how many bytes it consumed; converting that into a `Span`
   on the source map is a one-liner per call site.
 
@@ -64,18 +109,18 @@ inspectable, and free of regex backtracking surprises.
 - Cramming a multi-step parser into a single `chars().filter().fold()`
   chain. The fold loses intermediate state and obscures where the
   failure points are.
-- Returning byte offsets without the slice. The combinator return
-  type bundles `(Parsed, &str)` so the caller cannot accidentally
+- Returning byte offsets without the slice. The return type
+  bundles `(Parsed, &str)` so the caller cannot accidentally
   forget to advance.
 
 ### Where to draw the line
 
 Trivial scans — locating one Unicode codepoint, counting lines,
 matching a literal three-byte UTF-8 sequence — do not need a
-combinator scaffold. Reach for `&[u8]::iter()` or
-`memchr::memchr` directly. The combinator style is for rules whose
-grammar has more than one alternative, more than one position-
-dependent decision, or any kind of optional / repeated structure.
+parser scaffold. Reach for `&[u8]::iter()` or `memchr::memchr`
+directly. The style is for rules whose grammar has more than one
+alternative, more than one position-dependent decision, or any
+kind of optional / repeated structure.
 
 The rules that explicitly call this convention out in their
 implementation notes are the candidates; rules that just walk a
@@ -85,7 +130,7 @@ fixed-size byte sequence do not.
 
 Several rules scan a slice of markdown: every rule that imports
 `crate::markdown`. They share that one crate-internal scanner, built
-from `take_*` combinators per [Parser style](#parser-style). The
+from `take_*` parsers per [Parser style](#parser-style). The
 helper is hand-written. **Do not pull in `pulldown_cmark`, `comrak`,
 `markdown-rs`, or `markdown-it`** for any of them without first
 revisiting the rationale below.
@@ -105,7 +150,7 @@ Consumers divide by how much structure they need.
   `scan_code_regions` — `take_code_span` plus `take_code_block` in
   a loop over the input, not a separate Tier-A-style classifier.
 
-### Combinator surface
+### Parser surface
 
 One `take_*` per CommonMark construct the catalogue recognises:
 
@@ -124,7 +169,7 @@ One `take_*` per CommonMark construct the catalogue recognises:
 
 The full Tier A classifier `classify_constructs` stitches these into
 one walk that returns each construct's byte range and kind. Each
-combinator returns the matched substring and the remainder per the
+parser returns the matched substring and the remainder per the
 canonical shapes in [Parser style](#parser-style). Rust-specific
 extraction layered on top — pulling an identifier out of a
 `take_code_span` result, pulling a scheme out of `take_autolink`
@@ -151,12 +196,12 @@ whole comment. No library hits that target without overshooting:
   Heavier than `pulldown_cmark` and aimed at GFM rendering, not
   at "give me byte spans of code regions".
 - **`markdown-rs`** (`wooorm/markdown-rs`) — CommonMark + GFM +
-  MDX + frontmatter. Most spec-faithful, largest dep tree, worst
-  weight-vs-need ratio for this use case.
-- **`markdown-it`** — JS port. Pluggable. Less battle-tested in
+  MDX + frontmatter. Most spec-faithful, largest dep tree,
+  heaviest for what these rules need.
+- **`markdown-it`** — JS port. Pluggable. Less proven in
   Rust than `pulldown_cmark`.
 
-The combinator approach also keeps span construction precise
+The hand-written approach also keeps span construction precise
 without a mapping layer: each `take_*` knows exactly how many
 bytes it consumed, which is how the lints' diagnostics anchor
 into the source map.
@@ -189,13 +234,13 @@ still be custom code in this repo.
 The decision is per-helper, not per-codebase.
 `perfectionist::clap_help_markdown` — the most demanding consumer —
 has since been implemented on the hand-rolled scanner: its HTML-tag,
-heading, emphasis, and list combinators were added to `src/markdown.rs`
+heading, emphasis, and list parsers were added to `src/markdown.rs`
 (see `classify_constructs`) without dominating the helper's complexity
 or forcing a library, so no switch was needed. Should a future
 construct tip that balance for one rule, that rule may switch to a
 vendored `pulldown_cmark` walk while the others continue on the
-hand-rolled helper. Open a follow-up PR; do not silently expand
-`src/markdown.rs`'s dependency surface for the other consumers.
+hand-rolled helper. Open a follow-up PR; do not silently add
+dependencies to `src/markdown.rs` for the other consumers.
 
 ## Reaching every module (source-layout rules)
 
@@ -269,7 +314,7 @@ write a fresh module-discovery or re-parse path; route through:
    code reading but **not** yet pinned by a cfg-disabled-inline-module
    test. Confirm with such a test before treating either as a model
    to copy or "fixing" them.)
-3. **`enclosing_hir::find_enclosing_hir_ids`** to anchor each parked
+3. **`enclosing_hir::find_enclosing_hir_ids`** to anchor each pending
    violation at its enclosing HIR node, emitting through
    `clippy_utils::diagnostics::span_lint_hir_and_then`, so a
    per-module / per-item `#[allow]` / `#[expect]` resolves. Anchor on
@@ -299,6 +344,32 @@ A layout rule needs both reach and cfg-preservation at once, which
 only re-parsing in a late pass gives. So if you reach for a
 pre-expansion pass and match `ModKind` to walk module bodies, stop —
 that is the trap.
+
+## `include!` targets are out of scope
+
+A lint does not report a violation inside an `include!` target, and
+does not edit one. Their contents stay part of the crate for every
+other purpose — name resolution, types, the traits in scope at a call
+elsewhere — and could not be otherwise: by the time a pass runs, an
+included item is an ordinary item in the HIR.
+
+What a target is not is a unit of source. It has no scope of its own —
+the imports, the `#[cfg]` gates and the surrounding items all come
+from whichever site included it — and one target can serve several
+sites, so a span inside it has no single meaning and an edit computed
+for one site rewrites the file for all of them. A generated target is
+a macro under another name, and the generator is where a change
+belongs; a hand-written one had `mod` and `use` available, which
+express the same thing with a scope attached.
+
+None of this is free. A source-layout rule gets it by routing through
+`module_reparse`, whose file set is scoped to files backing a module
+in the HIR tree. A rule walking the HIR gets nothing: an included item
+is an ordinary HIR item, and a target's spans are **not**
+`from_expansion()`, so the guard that keeps a rule out of macro bodies
+does not keep it out of here either. Closing that is unimplemented, so
+for now this section says what the catalogue intends rather than what
+it enforces.
 
 ## Recognising test-exclusive code
 
@@ -429,7 +500,7 @@ knows the Clippy lint then transfers that knowledge directly.
 
 - `allow_attributes_without_reason` mirrors
   `clippy::allow_attributes_without_reason` (adds a `min_reason_length`
-  quality floor and an `exempt_lints` list).
+  threshold and an `exempt_lints` list).
 - `allow_attributes` mirrors `clippy::allow_attributes` (rewrites
   `#[allow]` to `#[expect]`, restricted to deterministically-firing
   lints).
@@ -641,7 +712,7 @@ shapes — `"::<extern crate>::..."` and `"crate::..."` — and must
 `"::self"`, `"::super"`) rather than silently accepting them.
 Treating `"::crate::internals"` as valid is a real bug, not a
 harmless typo: it cannot occur in source, yet a naive "prepend
-`::` to the import path" matcher will happily match it against
+`::` to the import path" matcher will match it against
 `use crate::internals::*;`. The typo'd entry then matches while the
 correctly-spelled one (`"crate::internals"`) never does.
 
@@ -776,7 +847,7 @@ routes:
 - **`LateLintPass`** — call
   `crate::common::hir_in_external_macro(cx, hir_id, span)`. It checks
   the node's own span *and* the enclosing item's `def_span`. The second
-  check is load-bearing for spans that are nothing but the identifier
+  check is required for spans that are nothing but the identifier
   (a `<T>` generic parameter has no surrounding tokens to carry the
   expansion's `SyntaxContext`); the synthesised owner item's `def_span`
   does carry it.
@@ -810,7 +881,7 @@ The trap — and it has already cost one round of work — is that the
 fixture is only meaningful if its synthesised trigger is one the rule
 **would otherwise fire on**. A fixture built around a node the rule
 exempts or treats as trivial passes whether or not the guard exists: it
-exercises nothing and bestows false confidence. Concretely:
+exercises nothing and gives false confidence. Concretely:
 
 - `allow_attributes` exempts `#[allow(dead_code)]`, so a fixture
   using the `dead_code`-emitting `SynthSilenceReason` derive is vacuous.
@@ -862,7 +933,7 @@ code, and a guard present but never actually tested:
   `#[allow(...)]`; fixed with the early-pass `is_from_proc_macro`
   variant, since the late-pass helper did not apply.
 - `allow_attributes` shipped *with* the early-pass guard in
-  place — it learned from `allow_attributes_without_reason` — but its first
+  place — copied from `allow_attributes_without_reason` — but its first
   regression fixture reused the `dead_code` derive the rule exempts
   anyway. The test was vacuous: it would have passed even with the
   guard deleted. A follow-up commit added a rewriteable-`#[allow]`
@@ -911,9 +982,9 @@ The two states map to the consumer-visible behaviour as follows:
 Reserve `Inactive by default` for rules whose triggers are
 known to false-positive in real codebases, advisory sub-checks
 gated behind a "are you sure?" knob, or rules whose preferred
-configuration genuinely varies per project to the point that
-shipping a baseline policy would be presumptuous. Everything
-else is `Active by default`.
+configuration genuinely varies per project to the point that no
+baseline policy would suit. Everything else is `Active by
+default`.
 
 ### Mandatory configuration on opt-in rules
 
