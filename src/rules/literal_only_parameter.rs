@@ -1,0 +1,520 @@
+use crate::common::DefaultState;
+use crate::rule_index::{Register, rule};
+use crate::test_code::item_in_test_code;
+use clippy_utils::diagnostics::span_lint_hir_and_then;
+use clippy_utils::{is_from_proc_macro, is_lang_item_or_ctor};
+use rustc_hir as hir;
+use rustc_hir::def::{DefKind, Res};
+use rustc_hir::def_id::{DefId, LocalDefId};
+use rustc_hir::intravisit::FnKind;
+use rustc_hir::{Expr, ExprKind, HirId, LangItem};
+use rustc_lint::{LateContext, LateLintPass, LintStore};
+use rustc_middle::ty::{self, AssocContainer};
+use rustc_session::{declare_tool_lint, impl_lint_pass};
+use rustc_span::{Span, Symbol, kw};
+use std::collections::{BTreeSet, HashMap, HashSet};
+
+declare_tool_lint! {
+    /// ### What it does
+    ///
+    /// Flags a `bool` or `Option` parameter of a function that every
+    /// call site in the crate passes as a literal, never as a value it
+    /// computed. The literals are `true`, `false`, `None` and
+    /// `Some(..)`.
+    ///
+    /// When every call passes `true`, `false` or `None`, the parameter
+    /// is a constant and the diagnostic says to drop it. When every
+    /// call wraps its argument in `Some`, the parameter is never
+    /// absent, and the diagnostic says to take what the `Some` holds
+    /// rather than the `Option`; whether the calls also agree on the
+    /// value inside is not measured. When the calls differ, the
+    /// function is two functions sharing a body, and the diagnostic
+    /// says to split it.
+    ///
+    /// Only a function whose callers are all in the crate can be
+    /// judged, so a function reachable from the crate's public API is
+    /// left alone, as is a trait method, a function that is never
+    /// called, a function that is also used as a value (passed to
+    /// `map`, stored in a struct), and a function produced by a macro.
+    /// An argument a macro's body writes counts as computed. A literal
+    /// written at a macro's call site counts as that literal, even
+    /// where the macro passes it through.
+    ///
+    /// A parameter the signature leaves unnamed, written `_`, is left
+    /// alone, since the diagnostic names the parameter it reports.
+    ///
+    /// The call sites the rule counts are those of the compilation it
+    /// runs in, so a caller a `#[cfg]` configures out is not among
+    /// them. A parameter whose other values are passed only under a
+    /// feature, or only from a `#[cfg(test)]` module, reads as
+    /// literal-only in the build that leaves that caller out.
+    ///
+    /// Test code is left alone; set `exempt_tests` to `false` to judge
+    /// it like any other code.
+    ///
+    /// ### Why restrict this?
+    ///
+    /// This is a stylistic preference, not a correctness issue. A
+    /// parameter that is only ever a literal is not a parameter but a
+    /// mode switch: inside the function an `if` or a `match` on it
+    /// picks one of two control flows that no caller ever wants to
+    /// choose at run time. The two flows share a name and a body while
+    /// depending on each other's branches, and each caller reads a
+    /// `true`, a `false` or a `None` with no idea what it selects.
+    /// rust-analyzer's style guide calls the shape "false sharing".
+    ///
+    /// Giving each flow its own function names it and removes the
+    /// branch, so long as the helper they share does not take the
+    /// parameter in turn, which only moves the branch. Letting the
+    /// parameter carry data the body uses, such as a closure or the
+    /// value a `Some` held, leaves the body nothing to branch on.
+    ///
+    /// ### Interaction with Clippy
+    ///
+    /// `clippy::fn_params_excessive_bools` (`pedantic`) counts the
+    /// `bool` parameters of a signature regardless of how they are
+    /// called. This rule looks at the calls, so a single `bool` that
+    /// every caller hard-codes is caught while a `bool` a caller really
+    /// computes is not.
+    ///
+    /// ### Example
+    ///
+    /// **Avoid:**
+    ///
+    /// ```rust,ignore
+    /// fn render(entries: &[Entry], with_sizes: bool) -> String {
+    ///     let mut out = String::new();
+    ///     for entry in entries {
+    ///         out.push_str(&entry.name);
+    ///         if with_sizes {
+    ///             out.push_str(&format!(" ({})", entry.size));
+    ///         }
+    ///         out.push('\n');
+    ///     }
+    ///     out
+    /// }
+    ///
+    /// fn list(entries: &[Entry]) -> String { render(entries, false) }
+    /// fn list_verbose(entries: &[Entry]) -> String { render(entries, true) }
+    /// ```
+    ///
+    /// **Prefer:**
+    ///
+    /// ```rust,ignore
+    /// fn list(entries: &[Entry]) -> String {
+    ///     render(entries, |entry| entry.name.clone())
+    /// }
+    ///
+    /// fn list_verbose(entries: &[Entry]) -> String {
+    ///     render(entries, |entry| format!("{} ({})", entry.name, entry.size))
+    /// }
+    ///
+    /// fn render(entries: &[Entry], line: impl Fn(&Entry) -> String) -> String {
+    ///     entries.iter().map(|entry| line(entry) + "\n").collect()
+    /// }
+    /// ```
+    pub perfectionist::LITERAL_ONLY_PARAMETER,
+    Warn,
+    "`bool` or `Option` parameter that every call site passes as a literal",
+    report_in_external_macro: false
+}
+
+const CONFIG_KEY: &str = "perfectionist::literal_only_parameter";
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(default, deny_unknown_fields, rename_all = "snake_case")]
+struct Config {
+    /// Whether test code is left alone: a function inside a
+    /// `#[cfg(test)]` module, a `#[test]` function, or an
+    /// integration-test or benchmark target. A call made from test
+    /// code to a production function counts as a call site whichever
+    /// way this is set. Defaults to `true`.
+    exempt_tests: bool,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self { exempt_tests: true }
+    }
+}
+
+/// What a call site passed for one parameter.
+#[derive(Debug, Clone, Copy)]
+enum Argument {
+    Literal(Literal),
+    Computed,
+}
+
+/// A literal a call site passed. The variants are declared in the order
+/// the breakdown lists them, since a `BTreeSet` of this type yields
+/// them in that order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Literal {
+    True,
+    False,
+    None,
+    Some,
+}
+
+impl Literal {
+    fn text(self) -> &'static str {
+        match self {
+            Literal::True => "`true`",
+            Literal::False => "`false`",
+            Literal::None => "`None`",
+            Literal::Some => "`Some(..)`",
+        }
+    }
+
+    /// What to tell the reader where every call passes this literal.
+    fn sole_help(self) -> &'static str {
+        match self {
+            Literal::True | Literal::False | Literal::None => {
+                "drop the parameter and inline the value it always has"
+            }
+            // What every call agrees on is that the parameter is
+            // never absent. Whether they also agree on the value the
+            // `Some` holds is not measured, so the help names the
+            // `Option` as what to drop and stops there.
+            Literal::Some => {
+                "take what the `Some` holds rather than the `Option`, since no call site leaves \
+                 it out"
+            }
+        }
+    }
+}
+
+/// A `bool` or `Option` parameter of a function under judgement.
+struct Parameter {
+    /// Position among the body's parameters, `self` included.
+    index: usize,
+    name: Symbol,
+    span: Span,
+}
+
+struct Candidate {
+    name: Symbol,
+    hir_id: HirId,
+    parameters: Vec<Parameter>,
+}
+
+pub struct LiteralOnlyParameter {
+    config: Config,
+    candidates: HashMap<LocalDefId, Candidate>,
+    calls: HashMap<LocalDefId, Vec<Vec<Argument>>>,
+    used_as_value: HashSet<LocalDefId>,
+    /// Callee expressions of calls already recorded, so the path
+    /// expression a call goes through is not also taken for a use as
+    /// a value.
+    callees: HashSet<HirId>,
+}
+
+impl_lint_pass!(LiteralOnlyParameter => [LITERAL_ONLY_PARAMETER]);
+
+impl Register for rule::LiteralOnlyParameter {
+    const DEFAULT_STATE: DefaultState = DefaultState::Active;
+
+    fn register_lint(lint_store: &mut LintStore) {
+        lint_store.register_lints(&[LITERAL_ONLY_PARAMETER]);
+    }
+
+    fn register_pass(lint_store: &mut LintStore) {
+        lint_store.register_late_lint_pass(Box::new(|_| {
+            Box::new(LiteralOnlyParameter {
+                config: dylint_linting::config_or_default(CONFIG_KEY),
+                candidates: HashMap::new(),
+                calls: HashMap::new(),
+                used_as_value: HashSet::new(),
+                callees: HashSet::new(),
+            })
+        }));
+    }
+}
+
+impl<'tcx> LateLintPass<'tcx> for LiteralOnlyParameter {
+    fn check_fn(
+        &mut self,
+        cx: &LateContext<'tcx>,
+        kind: FnKind<'tcx>,
+        _decl: &'tcx hir::FnDecl<'tcx>,
+        body: &'tcx hir::Body<'tcx>,
+        span: Span,
+        def_id: LocalDefId,
+    ) {
+        let (FnKind::ItemFn(ident, ..) | FnKind::Method(ident, ..)) = kind else {
+            return;
+        };
+        if cx.tcx.def_span(def_id).from_expansion() {
+            return;
+        }
+        // `is_reachable` rather than `is_exported`: method resolution
+        // needs the type to be reachable, not nameable, so a `pub`
+        // method of a `pub` type in a private module is callable from
+        // another crate once a public signature hands that type out.
+        if cx.tcx.effective_visibilities(()).is_reachable(def_id) {
+            return;
+        }
+        // A symbol in the export table is callable from outside Rust.
+        if cx.tcx.codegen_fn_attrs(def_id).contains_extern_indicator() {
+            return;
+        }
+        // A trait fixes the signature of its methods.
+        if let Some(assoc) = cx.tcx.opt_associated_item(def_id.to_def_id())
+            && !matches!(assoc.container, AssocContainer::InherentImpl)
+        {
+            return;
+        }
+        if self.config.exempt_tests && item_in_test_code(cx, def_id) {
+            return;
+        }
+        let inputs = cx
+            .tcx
+            .fn_sig(def_id)
+            .instantiate_identity()
+            .skip_binder()
+            .inputs();
+        let parameters: Vec<Parameter> = body
+            .params
+            .iter()
+            .zip(inputs)
+            .enumerate()
+            .filter(|(_, (_, input))| is_bool_or_option(cx, **input))
+            .filter_map(|(index, (param, _))| {
+                // An `async fn` lowers a `_` parameter to a binding of
+                // the name `_`, so the name rather than the pattern is
+                // what tells it from the `_` of a plain `fn`.
+                let hir::PatKind::Binding(_, _, ident, None) = param.pat.kind else {
+                    return None;
+                };
+                if ident.name == kw::Underscore {
+                    return None;
+                }
+                Some(Parameter {
+                    index,
+                    name: ident.name,
+                    span: param.span,
+                })
+            })
+            .collect();
+        if parameters.is_empty() {
+            return;
+        }
+        // Text-based, and slower than this function's span checks,
+        // so it runs only once a parameter has been found to report. A
+        // derive that stamps a user span on its whole output leaves
+        // every one of those checks nothing to find.
+        if is_from_proc_macro(
+            cx,
+            &(&kind, body, cx.tcx.local_def_id_to_hir_id(def_id), span),
+        ) {
+            return;
+        }
+        self.candidates.insert(
+            def_id,
+            Candidate {
+                name: ident.name,
+                hir_id: cx.tcx.local_def_id_to_hir_id(def_id),
+                parameters,
+            },
+        );
+    }
+
+    fn check_expr(&mut self, cx: &LateContext<'tcx>, expr: &'tcx Expr<'tcx>) {
+        match expr.kind {
+            ExprKind::Call(callee, args) => {
+                let ExprKind::Path(qpath) = &callee.kind else {
+                    return;
+                };
+                let Some(def_id) = local_fn(cx.qpath_res(qpath, callee.hir_id)) else {
+                    return;
+                };
+                self.callees.insert(callee.hir_id);
+                self.record_call(cx, def_id, args.iter());
+            }
+            ExprKind::MethodCall(_, receiver, args, _) => {
+                let Some(def_id) = cx
+                    .typeck_results()
+                    .type_dependent_def_id(expr.hir_id)
+                    .and_then(DefId::as_local)
+                else {
+                    return;
+                };
+                self.record_call(cx, def_id, core::iter::once(receiver).chain(args));
+            }
+            ExprKind::Path(qpath) => {
+                if self.callees.contains(&expr.hir_id) {
+                    return;
+                }
+                if let Some(def_id) = local_fn(cx.qpath_res(&qpath, expr.hir_id)) {
+                    self.used_as_value.insert(def_id);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn check_crate_post(&mut self, cx: &LateContext<'tcx>) {
+        let mut candidates: Vec<_> = self.candidates.drain().collect();
+        candidates.sort_by_key(|(_, candidate)| candidate.parameters[0].span);
+        for (def_id, candidate) in candidates {
+            let Some(calls) = self.calls.remove(&def_id) else {
+                continue;
+            };
+            if self.used_as_value.contains(&def_id) {
+                continue;
+            }
+            for parameter in &candidate.parameters {
+                let mut tally: BTreeSet<Literal> = BTreeSet::new();
+                let literal_only = calls.iter().all(|call| {
+                    match call.get(parameter.index) {
+                        Some(Argument::Literal(literal)) => {
+                            tally.insert(*literal);
+                            true
+                        }
+                        // A call recording fewer arguments than the body
+                        // has parameters cannot be read for this one, so
+                        // it is taken the way a computed argument is.
+                        Some(Argument::Computed) | None => false,
+                    }
+                });
+                if !literal_only {
+                    continue;
+                }
+                emit(cx, &candidate, parameter, &tally);
+            }
+        }
+    }
+}
+
+impl LiteralOnlyParameter {
+    /// Record one call of `def_id`, aligning `args` to the body's
+    /// parameters: a method call's receiver is parameter zero.
+    fn record_call<'tcx>(
+        &mut self,
+        cx: &LateContext<'tcx>,
+        def_id: LocalDefId,
+        args: impl Iterator<Item = &'tcx Expr<'tcx>>,
+    ) {
+        let arguments = args.map(|arg| classify(cx, arg)).collect();
+        self.calls.entry(def_id).or_default().push(arguments);
+    }
+}
+
+/// The local function or inherent method `res` names, if any.
+fn local_fn(res: Res) -> Option<LocalDefId> {
+    let Res::Def(DefKind::Fn | DefKind::AssocFn, def_id) = res else {
+        return None;
+    };
+    def_id.as_local()
+}
+
+fn is_bool_or_option(cx: &LateContext<'_>, ty: ty::Ty<'_>) -> bool {
+    match ty.kind() {
+        ty::Bool => true,
+        ty::Adt(def, _) => cx.tcx.is_lang_item(def.did(), LangItem::Option),
+        _ => false,
+    }
+}
+
+/// Whether `qpath`, resolved at `hir_id`, names `item`'s constructor.
+fn is_ctor_of(cx: &LateContext<'_>, qpath: &hir::QPath<'_>, hir_id: HirId, item: LangItem) -> bool {
+    matches!(
+        cx.qpath_res(qpath, hir_id),
+        Res::Def(DefKind::Ctor(..), def_id) if is_lang_item_or_ctor(cx, def_id, item),
+    )
+}
+
+/// What `arg` is at its call site.
+///
+/// Written as guard clauses rather than one `match`, so that every
+/// argument no literal shape claims reaches a single `Computed`. A
+/// `match` would need one `Computed` arm per shape, and a fixture
+/// reaching every one of them is a fixture written for the rule's
+/// structure rather than for a shape real code takes.
+fn classify<'tcx>(cx: &LateContext<'tcx>, arg: &Expr<'tcx>) -> Argument {
+    match literal_shape(cx, arg) {
+        // The text-based check runs only once a shape has claimed the
+        // argument, which is 66 of the 10151 arguments a self-lint of
+        // this workspace classifies. A derive that stamps a user span
+        // on its whole output leaves `literal_shape`'s own span check
+        // nothing to find, and no cheaper check finds it either.
+        Some(literal) if !is_from_proc_macro(cx, arg) => Argument::Literal(literal),
+        _ => Argument::Computed,
+    }
+}
+
+/// Which literal `arg` is written as, by its shape alone.
+fn literal_shape(cx: &LateContext<'_>, arg: &Expr<'_>) -> Option<Literal> {
+    if arg.span.from_expansion() {
+        return None;
+    }
+    if let ExprKind::Lit(lit) = arg.kind
+        && let rustc_ast::LitKind::Bool(value) = lit.node
+    {
+        return Some(match value {
+            true => Literal::True,
+            false => Literal::False,
+        });
+    }
+    // `None` names the constructor, where `Some(value)` calls it.
+    if let ExprKind::Path(qpath) = arg.kind
+        && is_ctor_of(cx, &qpath, arg.hir_id, LangItem::OptionNone)
+    {
+        return Some(Literal::None);
+    }
+    if let ExprKind::Call(callee, [_]) = arg.kind
+        && let ExprKind::Path(qpath) = &callee.kind
+        && is_ctor_of(cx, qpath, callee.hir_id, LangItem::OptionSome)
+    {
+        return Some(Literal::Some);
+    }
+    None
+}
+
+fn emit(
+    cx: &LateContext<'_>,
+    candidate: &Candidate,
+    parameter: &Parameter,
+    tally: &BTreeSet<Literal>,
+) {
+    let function = candidate.name;
+    let name = parameter.name;
+    let (message, helps): (String, Vec<&str>) = if let [only] = tally.iter().collect::<Vec<_>>()[..]
+    {
+        let literal = only.text();
+        (
+            format!("parameter `{name}` of `{function}` is always passed {literal}"),
+            vec![only.sole_help()],
+        )
+    } else {
+        // The literals, and not how many call sites passed each:
+        // a count is a fact about the compilation rather than about
+        // the code, since a `#[cfg]` configures callers in and out,
+        // and two counts of one parameter would reach the reader as
+        // two warnings cargo cannot tell are the same.
+        let breakdown: Vec<&str> = tally.iter().map(|literal| literal.text()).collect();
+        let breakdown = breakdown.join(", ");
+        (
+            format!(
+                "parameter `{name}` of `{function}` is only ever passed a literal: {breakdown}",
+            ),
+            vec![
+                "either give each case its own function, sharing only code that does not read \
+                 the parameter",
+                "or let the parameter carry data the body uses rather than a branch it picks",
+            ],
+        )
+    };
+    span_lint_hir_and_then(
+        cx,
+        LITERAL_ONLY_PARAMETER,
+        candidate.hir_id,
+        parameter.span,
+        message,
+        |diag| {
+            for help in helps {
+                diag.help(help);
+            }
+        },
+    );
+}

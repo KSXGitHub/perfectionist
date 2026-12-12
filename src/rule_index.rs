@@ -119,6 +119,7 @@ rule_index! {
     import_grouping_mismatch => ImportGroupingMismatch,
     impure_macro_arguments => ImpureMacroArguments,
     lint_attribute_trailing_comment => LintAttributeTrailingComment,
+    literal_only_parameter => LiteralOnlyParameter,
     macro_trailing_comma => MacroTrailingComma,
     map_or => MapOr,
     map_or_else => MapOrElse,

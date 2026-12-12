@@ -160,7 +160,7 @@ fn written_or_moved_by<'tcx>(
         return false;
     };
     match path.res {
-        Res::Local(local) => touches(cx, initial, Some(local), &fields),
+        Res::Local(local) => touches_local(cx, initial, local, &fields),
         // Anything can write a `static mut`, a call the initial value
         // makes included.
         Res::Def(
@@ -175,19 +175,40 @@ fn written_or_moved_by<'tcx>(
 }
 
 /// Whether evaluating `initial`, the fold's taking it included, moves,
-/// mutably borrows or writes `local`, or any local where `local` is
-/// `None`.
-fn touches<'tcx>(
+/// mutably borrows or writes `local` along `fields`.
+fn touches_local<'tcx>(
     cx: &LateContext<'tcx>,
     initial: &'tcx Expr<'tcx>,
-    local: Option<HirId>,
+    local: HirId,
     fields: &[usize],
 ) -> bool {
-    let mut touch = Touch {
-        local,
-        fields,
-        found: false,
-    };
+    touches(
+        cx,
+        initial,
+        Touch {
+            local: Some(local),
+            fields,
+            found: false,
+        },
+    )
+}
+
+/// Whether evaluating `initial`, the fold's taking it included, moves,
+/// mutably borrows or writes any local.
+fn touches_any_local<'tcx>(cx: &LateContext<'tcx>, initial: &'tcx Expr<'tcx>) -> bool {
+    touches(
+        cx,
+        initial,
+        Touch {
+            local: None,
+            fields: &[],
+            found: false,
+        },
+    )
+}
+
+/// Whether `touch` finds what it looks for while `initial` is evaluated.
+fn touches<'tcx>(cx: &LateContext<'tcx>, initial: &'tcx Expr<'tcx>, mut touch: Touch<'_>) -> bool {
     // `consume_expr` rather than `walk_expr`: the initial value is itself
     // moved into the fold, and may be the root itself.
     let Ok(()) = ExprUseVisitor::for_clippy(cx, initial.hir_id.owner.def_id, &mut touch)
@@ -296,9 +317,9 @@ fn aliased_by<'tcx>(cx: &LateContext<'tcx>, place: &Expr<'_>, initial: &'tcx Exp
                 return through_a_reference
                     && matches!(path.res, Res::Local(local)
                         if !matches!(cx.tcx.parent_hir_node(local), Node::Param(_)))
-                    && touches(cx, initial, None, &[]);
+                    && touches_any_local(cx, initial);
             }
-            _ => return through_a_reference && touches(cx, initial, None, &[]),
+            _ => return through_a_reference && touches_any_local(cx, initial),
         }
     }
 }
