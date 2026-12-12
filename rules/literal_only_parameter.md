@@ -13,6 +13,16 @@ Flags a `bool` or `Option` parameter that every call site in
 the crate passes as a literal, `true`, `false`, `None` or
 `Some(..)`, and never as a value the caller computed.
 
+## Why restrict this?
+
+This is a stylistic preference, not a correctness issue. A
+parameter that is only ever a literal asks the caller to choose
+something no caller chooses at run time. Where the body
+branches on it, the two flows share a name and a body while
+depending on each other's branches, and each caller reads a
+`true`, a `false` or a `None` with no idea what it selects.
+rust-analyzer's style guide calls the shape "false sharing".
+
 ## When it stays silent
 
 Only a function whose callers can all be seen is judged, so
@@ -37,16 +47,6 @@ the rule says nothing about:
 The callers counted are those of the compilation the lint runs
 in, so one a `#[cfg]` configures out is not among them, and two
 builds of one crate can read the same parameter differently.
-
-## Why restrict this?
-
-This is a stylistic preference, not a correctness issue. A
-parameter that is only ever a literal asks the caller to choose
-something no caller chooses at run time. Where the body
-branches on it, the two flows share a name and a body while
-depending on each other's branches, and each caller reads a
-`true`, a `false` or a `None` with no idea what it selects.
-rust-analyzer's style guide calls the shape "false sharing".
 
 ## Interaction with Clippy
 
