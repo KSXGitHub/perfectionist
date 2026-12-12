@@ -63,7 +63,8 @@ pub(crate) fn check_config_documented<'a>(
         .fields
         .iter()
         .filter(|field| field.doc_markdown.is_empty())
-        .map(|field| UndocumentedItem::ConfigField(field.name.clone()))
+        .map(|field| field.name.clone())
+        .map(UndocumentedItem::ConfigField)
         .chain(config.custom_types.iter().flat_map(undocumented_members))
         .collect::<Vec<_>>();
     if items.is_empty() {
