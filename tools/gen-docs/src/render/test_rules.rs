@@ -69,7 +69,7 @@ fn config_key_offers_a_line_break_after_every_underscore() {
         }],
         custom_types: Vec::new(),
     };
-    let html = crate::render::config::config_section(&config).into_string();
+    let html = crate::render::config::config_section(&config, "src/rules/demo.rs").into_string();
     assert!(
         html.contains("[&quot;perfectionist::demo_<wbr>rule&quot;]"),
         "the dylint.toml key must break on `_` boundaries, got: {html}",
