@@ -1,0 +1,76 @@
+--- a/named_prelude_imports.rs
++++ b/named_prelude_imports.rs
+@@ -28,40 +28,40 @@ pub mod prelude {
+ // Bad: a named item cherry-picked from the prelude. Fixable to its
+ // canonical module `crate::thing`.
+ mod named {
+-    use crate::prelude::A;
++    use crate::thing::A;
+ }
+ 
+ // Bad: a renamed item cherry-picked from the prelude. The replaced
+ // span stops before the rename, so the fix leaves it in place rather
+ // than reproducing it.
+ mod renamed {
+-    use crate::prelude::B as Renamed;
++    use crate::thing::B as Renamed;
+ }
+ 
+ // Bad: a brace list flags each leaf in turn. The fix rebuilds the whole
+ // tree, so it is offered once on the first leaf. Both entries land
+ // back under the prefix they now share.
+ mod braced {
+-    use crate::prelude::{A, helper};
++    use crate::thing::{A, helper};
+ }
+ 
+ // Bad: a brace list whose entries keep their renames when the tree is
+ // rebuilt around the canonical prefix.
+ mod braced_rename {
+-    use crate::prelude::{A as First, B as Second};
++    use crate::thing::{A as First, B as Second};
+ }
+ 
+ // Bad: a redundant one-entry brace list. The rebuilt tree drops the
+ // braces along with the prelude.
+ mod braced_single {
+-    use crate::prelude::{helper};
++    use crate::thing::helper;
+ }
+ 
+ // Bad: only the named entry is a cherry-pick. The glob is left as
+ // written, and the rebuilt tree folds out only the prefix the two
+ // actually share.
+ mod braced_glob {
+-    use crate::prelude::{A, *};
++    use crate::{thing::A, prelude::*};
+ }
+ 
+ // Bad, but not fixed: rebuilding the tree around `crate` would turn the
+@@ -76,7 +76,7 @@ mod braced_self {
+ mod attributed {
+     /// A doc comment and a `#[cfg(...)]`, both outside the rewrite.
+     #[cfg(not(test))]
+-    pub use crate::prelude::{A, helper};
++    pub use crate::thing::{A, helper};
+ }
+ 
+ // Not flagged: the glob form is the canonical prelude shape.
+@@ -131,7 +131,7 @@ pub mod kw_prelude {
+     }
+ }
+ mod kw_cherry {
+-    use crate::kw_prelude::prelude::Thing;
++    use crate::r#type::Thing;
+ }
+ 
+ // One prelude curating items from two modules: the rebuilt tree can only
+@@ -146,7 +146,7 @@ pub mod mixed {
+     }
+ }
+ mod mixed_cherry {
+-    use crate::mixed::prelude::{A, C};
++    use crate::{thing::A, other::C};
+ }
+ 
+ // Bad, but not rewritten: the braces live in the macro body, so the

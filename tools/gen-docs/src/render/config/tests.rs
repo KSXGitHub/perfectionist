@@ -24,7 +24,7 @@ fn config_section_badges_mandatory_and_optional_fields() {
         ],
         custom_types: Vec::new(),
     };
-    let html = config_section(&config).into_string();
+    let html = config_section(&config, "src/rules/demo.rs").into_string();
     // Tie each badge to its field so a mis-mapping (mandatory <->
     // optional) is caught, not just badge presence.
     assert!(

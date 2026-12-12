@@ -1,5 +1,5 @@
-//! The page's icons: one `<symbol>` per file under `assets/`, gathered
-//! into the sprite [`crate::render`] emits.
+//! The page's icons, `_pages::icons`, rewritten as one `<symbol>` per
+//! file, gathered into the sprite [`crate::render`] hands the page.
 //!
 //! Those files are left as they are, licence notice and all. What they
 //! carry besides the drawing, a fixed `width` and `height` and a
@@ -10,48 +10,11 @@
 //! theme loading. A hand-rolled scanner would have spent most of its
 //! length on attribute values that may contain `>`.
 
+use _pages::icons::ICONS;
 use pipe_trait::Pipe;
 use quick_xml::Reader;
 use quick_xml::escape::escape;
 use quick_xml::events::Event;
-
-/// One icon: the `id` a `<use>` points at, and the file behind it.
-pub(crate) struct Icon {
-    pub(crate) id: &'static str,
-    source: &'static str,
-}
-
-/// Name every icon once, as the stem shared by its `id` and its file.
-///
-/// Both are derived from that one token, and [`ICONS`] is the same
-/// list again, so an `id` cannot name one file while [`sprite`] reads
-/// another, and no icon can be left out of the sprite.
-macro_rules! icons {
-    ($($vis:vis $name:ident = $stem:literal;)*) => {
-        $($vis const $name: Icon = Icon {
-            id: concat!("icon-", $stem),
-            source: include_str!(concat!("assets/", $stem, ".svg")),
-        };)*
-
-        /// Every icon the page draws.
-        const ICONS: &[Icon] = &[$($name),*];
-    };
-}
-
-icons! {
-    pub(crate) SEARCH = "search";
-    pub(crate) FILTER = "filter";
-    pub(crate) THEME_LIGHT = "theme-light";
-    pub(crate) THEME_DARK = "theme-dark";
-    pub(crate) THEME_SYSTEM = "theme-system";
-    pub(crate) RULE_ANCHOR = "rule-anchor";
-    pub(crate) RULE_JUMP = "rule-jump";
-    pub(crate) NAV_MENU = "nav-menu";
-    pub(crate) SETTINGS = "settings";
-    pub(crate) CLOSE = "close";
-    pub(crate) DISCLOSURE_CLOSED = "disclosure-closed";
-    pub(crate) DISCLOSURE_OPEN = "disclosure-open";
-}
 
 /// Take the root `<svg>`'s `viewBox`, leaving `reader` just past that
 /// start tag.
