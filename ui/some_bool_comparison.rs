@@ -76,6 +76,12 @@ fn dereferenced_option(entry: Entry) {
     if *enabled == Some(true) {}
 }
 
+// Bad: a comparison under an `&&` is replaced whole, so the replacement
+// has to bind at least as tightly as the comparison did.
+fn under_an_and(verbose: Option<bool>, other: bool) {
+    if other && verbose != Some(true) {}
+}
+
 // Bad: a comparison written as a macro argument is the author's own.
 fn as_a_macro_argument(verbose: Option<bool>) {
     assert!(verbose == Some(true));
