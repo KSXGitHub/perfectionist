@@ -117,7 +117,8 @@ fn uses_value() -> u32 {
     as_value(true) + function(false)
 }
 
-// Not flagged: a trait fixes the signature.
+// Not flagged: a trait fixes the signature of its methods, so a method
+// of an impl of one is left alone.
 trait Toggle {
     fn toggle(&mut self, on: bool);
 }
@@ -130,6 +131,20 @@ impl Toggle for Machine {
 
 fn toggles(machine: &mut Machine) {
     machine.toggle(true);
+}
+
+// Not flagged: a trait fixes the signature of the methods it gives a
+// default body.
+trait Describe {
+    fn describe(&self, verbose: bool) -> u32 {
+        if verbose { 2 } else { 1 }
+    }
+}
+
+impl Describe for Machine {}
+
+fn describes(machine: &Machine) -> u32 {
+    machine.describe(true)
 }
 
 // Not flagged: never called, so nothing can be said.
