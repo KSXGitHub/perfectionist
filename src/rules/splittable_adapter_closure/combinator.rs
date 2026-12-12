@@ -72,28 +72,29 @@ impl Split {
     /// adapter answering by the leading run takes the work in a different
     /// one from an adapter answering by the whole set.
     ///
-    /// `every` names the seam for a chain holding more than one of this
-    /// shape, so following the help once leaves no seam behind. A chain
-    /// mixing shapes is told [`Seams::help`]'s kind-agnostic form instead,
-    /// this one naming only its own.
-    fn help(&self, discipline: Discipline, every: bool) -> String {
-        let seam = if every { "each" } else { "the" };
+    /// `determiner` is the word the help puts before the adapter it
+    /// names: `the` where the body holds one seam, `each` where a
+    /// chain's seams all take this shape, so following the help once
+    /// leaves no seam behind. A chain mixing shapes is told
+    /// [`Seams::help`]'s kind-agnostic form instead, this one naming
+    /// only its own.
+    fn help(&self, discipline: Discipline, determiner: &str) -> String {
         let (stage, test) = (discipline.fallible_target(), discipline.lift_target());
         match self {
             Self::Fallible(Yield::Stream) => format!(
-                "give {seam} `and_then` a trailing `{stage}` of its own, so each fallible \
+                "give {determiner} `and_then` a trailing `{stage}` of its own, so each fallible \
                  stage is one adapter",
             ),
             Self::Fallible(Yield::OneValue) => format!(
-                "give the stage before {seam} `and_then` a leading `{stage}` of its own, \
+                "give the stage before {determiner} `and_then` a leading `{stage}` of its own, \
                  so each fallible stage is one adapter",
             ),
             Self::Infallible => format!(
-                "give {seam} `map` its own trailing `map`, so the adapter is left only what \
+                "give {determiner} `map` its own trailing `map`, so the adapter is left only what \
                  can fail",
             ),
             Self::Filtering => format!(
-                "give {seam} `filter` its own trailing `{test}`, so the adapter is left only \
+                "give {determiner} `filter` its own trailing `{test}`, so the adapter is left only \
                  what it makes",
             ),
             Self::Guarded => format!(
@@ -143,8 +144,8 @@ impl Seams {
     /// did not finish.
     pub(super) fn help(&self) -> String {
         match (self.stages, self.alike) {
-            (2, _) => self.outermost.help(self.discipline, false),
-            (_, true) => self.outermost.help(self.discipline, true),
+            (2, _) => self.outermost.help(self.discipline, "the"),
+            (_, true) => self.outermost.help(self.discipline, "each"),
             // A chain of unalike seams has a lift target per seam rather
             // than one for all of them, and naming the outermost one's
             // would leave the rest unaccounted for.
