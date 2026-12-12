@@ -78,15 +78,19 @@ pattern that several rules call out by reference — live in
   (`value.to_str() == Some("true")`, a `match` whose arms are all
   literal patterns, `matches!(str::from_utf8(b), Ok("yes" | "no"))`).
   The validity the conversion establishes reaches no arm, so the
-  comparison belongs on the native form: `== OsStr::new(lit)` for an
-  equality, and the byte view (`as_encoded_bytes()`, `to_bytes()`,
-  the buffer itself) against byte-string literals for a pattern,
-  which cannot hold an `OsStr`. A `Path` reaches either through
+  comparison belongs on the native form. An `OsStr` meets a string
+  literal directly, because `OsStr` compares equal to `str`
+  (`value == "true"`), and a `Path` reaches that impl through
   `as_os_str()`, never through `Path::new`, whose equality compares
-  normalised components. Exempt where the decoded text is used as
-  text, where a `match` gives the non-UTF-8 case an outcome of its
-  own, and where a lossy conversion meets a literal containing
-  U+FFFD. Sorts the same conversions as
+  normalised components. Everything else goes to the byte view
+  (`as_encoded_bytes()`, `to_bytes()`, the buffer itself) against
+  byte-string literals: a byte buffer and a `CStr`, which have no
+  such impl; every pattern, which cannot hold an `OsStr`; and an
+  equality whose `Option` survives the rewrite, since `PartialEq` for
+  `Option` compares two of the same type. Exempt where the decoded
+  text is used as text, where a `match` gives the non-UTF-8 case an
+  outcome of its own, and where a lossy conversion meets a literal
+  containing U+FFFD. Sorts the same conversions as
   [`needless-utf8-conversion.md`](./needless-utf8-conversion.md) on a
   different axis: that rule fires on the ones that lose fidelity,
   this one on the ones whose answer is discarded, so a faithful

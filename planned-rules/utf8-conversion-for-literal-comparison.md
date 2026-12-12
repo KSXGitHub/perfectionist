@@ -18,6 +18,69 @@ under [Why restrict this?](#why-restrict-this) is the one that review
 settled on, and the one it rejected is written down so a later reader
 does not reintroduce it.
 
+## Status
+
+The core is implemented in
+[`src/rules/utf8_conversion_for_literal_comparison.rs`](../src/rules/utf8_conversion_for_literal_comparison.rs),
+with the conversion recognition in
+[`src/utf8_conversion.rs`](../src/utf8_conversion.rs) for the sibling
+rule to reuse. This file stays as the spec for what is left.
+
+Implemented:
+
+- Every conversion in [(a)](#a-the-conversion) but
+  `Path::display()`, each optionally under `unwrap` or `expect`.
+- Every source in [(b)](#b-the-source-type).
+- Every consumer in [(c)](#c-the-consumer): an `==`, a `match`, with
+  `matches!` counted as a `match`, and the one pattern of an `if let`,
+  a `while let` or a let-else, under the arm conditions of
+  [(d)](#d-the-outcomes-the-conversion-distinguishes) and every
+  exemption. A single pattern is held to one condition the arms of a
+  `match` are not: where a `match` keeps an arm naming the
+  conversion's own failure, a lone `if let None = flag.to_str()` is
+  left alone, because asking whether the input is ill-formed is the
+  one question the bytes hold no answer to. A `match` is left alone
+  where the arm reaching everything else is spelled through the
+  conversion's own wrapper, as `Some(_) | _` is: the rewrite leaves
+  that arm as it stands, where it would name an `Option` the scrutinee
+  no longer answers with.
+- The conversion reached through an `Option::map` or
+  `Option::and_then` whose closure converts its own parameter. This
+  goes beyond what [Difficulty](#difficulty) calls the core, which
+  named only the conversion sitting in the operand or the scrutinee.
+  It was added because the adapter is where the shape actually
+  occurs: both sites this rule reported in this repository, fixed in
+  KSXGitHub/perfectionist#585, were written that way, and the closure
+  is local, so none of the dataflow the deferred tier needs is
+  involved.
+- The fix for every consumer, as a multipart suggestion. An equality
+  replaces its two operands, and a consumer reading patterns replaces
+  its scrutinee along with every pattern that named literals, which is
+  why one span replacement could not carry it. It is
+  `MachineApplicable` except where it drops an `unwrap` or `expect`,
+  and so a panic, where it is `MaybeIncorrect`.
+
+Pending:
+
+- Everything [Difficulty](#difficulty) lists as a follow-up:
+  `starts_with` / `ends_with`, `Path::display()` consumed by
+  `to_string()`, the conversion bound to a local first, and a
+  conversion inside a `format!` template.
+
+Retracted, so not to be reintroduced as pending:
+
+- **A `Result` adapter.** `Option::map` and `Option::and_then` are
+  read where `Result::map` and `Result::and_then` are not. The `==`
+  form such a tier would report compares two `Result`s, whose own fix
+  is to stop comparing `Result`s rather than to respell a literal as
+  bytes. The pattern form would need
+  [(d)](#d-the-outcomes-the-conversion-distinguishes) re-derived
+  rather than inherited: under a fallible conversion the receiver
+  nests as `Result<Result<&str, Utf8Error>, E>`, whose `Err(e)` and
+  `Ok(Err(..))` are two failure states carrying different payloads
+  that one byte comparison collapses, where `Option<Option<&str>>`
+  collapses losslessly because neither `None` carries anything.
+
 ## Statement
 
 Some values have a native representation that is not UTF-8: an OS
@@ -338,8 +401,9 @@ Every use of the conversion's result must be one of these:
 
 - An `==` or `!=` whose other operand is a string literal, or a
   `Some` / `Ok` of one. Either operand may be the literal.
-- A `match`, `matches!`, `if let` or let-else whose patterns are
-  string literals, `Some` / `Ok` of string literals, and wildcards,
+- A `match`, `matches!`, `if let`, `while let` or let-else whose
+  patterns are string literals, `Some` / `Ok` of string literals, and
+  wildcards,
   with **no** arm binding the decoded text. An arm that binds it
   (`Some(other) => f(other)`, or a guard reading the binding) is
   using the value as text, which is what the conversion is for.
@@ -514,17 +578,17 @@ OS-string source the choice is real rather than cosmetic.
 ### A pattern consumer forces the byte view
 
 A `match`, `matches!`, `if let` or let-else needs its literal in
-pattern position, and there is no `OsStr` literal to put there:
-`OsStr::new("x")` is a function call, which a pattern cannot be. So
+pattern position, where a string literal matches a `str` and nothing
+else: there is no pattern an `OsStr` meets. So
 the scrutinee becomes the source's byte view from
 [(b)](#b-the-source-type) and every arm becomes a byte-string
 literal. The shape in [Statement](#statement) is this case, which is
 why its fix reads `as_encoded_bytes`.
 
-### An `==` consumer should compare as `OsStr`
+### An `==` consumer compares against the literal itself
 
-`OsStr` implements `PartialEq`, so an equality against a literal can
-keep the literal exactly as written:
+`OsStr` implements `PartialEq<str>`, so an equality against a literal
+can keep the literal exactly as written:
 
 **Avoid:**
 
@@ -535,16 +599,17 @@ if value.to_str() == Some("true") { .. }
 **Prefer:**
 
 ```rust
-if value == OsStr::new("true") { .. }
+if value == "true" { .. }
 ```
 
-Nothing is respelled, so none of the literal constraints below
+Nothing is respelled, so none of the constraints under
+[Emitting a byte-string literal](#emitting-a-byte-string-literal)
 arise, and the reader still sees one comparison against the word
 rather than a comparison of byte views. Prefer this wherever the
 source is an OS string and the consumer is `==` or `!=`. It costs
-nothing: `OsStr::new` returns a borrow whose lifetime is its
-argument's, so it cannot allocate and hand back a reference to the
-allocation.
+nothing: the comparison reads the literal's bytes where they already
+are, so it allocates nothing, and it names no type, so a fix applying
+it needs nothing brought into scope.
 
 A `Path` or `PathBuf` source reaches this spelling through
 `as_os_str()`, and the detour is **not** optional.
@@ -558,19 +623,20 @@ A `Path` or `PathBuf` source reaches this spelling through
 > `p.to_str() == Some(LIT)`, so a rule suggesting it would rewrite a
 > consumer's comparison into one that answers differently.
 
-Checked over paths including `a//b`, `a/./b` and `main.rs/` against
-the literals they normalise onto: `p.as_os_str() == OsStr::new(LIT)`
-disagreed with `p.to_str() == Some(LIT)` on nothing, for `&Path`,
-`PathBuf`, `&OsStr` and `OsString` receivers alike, while
-`p == Path::new(LIT)` disagreed on three.
+Checked over paths including `a//b`, `a/./b`, `a/b/.` and `main.rs/`
+against the literals they normalise onto: over 187 path-literal pairs
+`p.as_os_str() == LIT` disagreed with `p.to_str() == Some(LIT)` on
+nothing, for `&Path`, `PathBuf`, `&OsStr` and `OsString` receivers
+alike, while `p == Path::new(LIT)` disagreed on 19.
 
-A byte buffer needs no counterpart to `OsStr::new`, being already
-its own native form. Its literal is a byte-string literal, and the
-constraints below are what settle its spelling.
+A byte buffer meets no string literal, holding bytes rather than
+text, so its literal is a byte-string literal and the constraints
+under [Emitting a byte-string literal](#emitting-a-byte-string-literal)
+are what settle its spelling.
 
 ### Emitting a byte-string literal
 
-Where the fix does emit one, two constraints apply:
+Where the fix does emit one, these constraints apply:
 
 - **`b"…"`, never `"…".as_bytes()`.** `clippy::string_lit_as_bytes`
   flags `"…".as_bytes()` and suggests `b"…"`, so a fix reaching for
@@ -579,6 +645,29 @@ Where the fix does emit one, two constraints apply:
   ("non-ASCII character in byte string literal … must be ASCII"), so
   a literal outside 7-bit ASCII is emitted as the `\xHH` escapes of
   its UTF-8 bytes, so `é` is emitted as `b"\xc3\xa9"`.
+- **A buffer that is not already a slice needs slicing.** A
+  byte-string literal is a reference to an array, which a `[u8]` and
+  a `Vec<u8>` meet as they stand, which a `Box<[u8]>` meets through
+  no `PartialEq` at all, and which an array meets only at the array's
+  own length. So a boxed or fixed-size buffer is emitted as
+  `&value[..]`, which meets the literal whatever length either has.
+- **A literal inside a `Some` is sliced for the left-hand order
+  only.** Where the conversion was reached through an `Option` adapter
+  the comparison keeps its `Some`, and which operand carries the
+  literal decides how the array behind it is spelled. On the right it
+  needs nothing: the argument of `Some` is read after the other operand
+  has named the type, so `opt == Some(b"…")` compiles. On the left no
+  type has been named yet, so `Some(b"…")` fixes an `Option` of an
+  array, which the adapter's `Option` of a slice does not meet;
+  `Some::<&[u8]>(b"…")` compiles there, which is what shows the naming
+  to be the whole of it. So the fix emits `Some(b"…")` on the right and
+  `Some(b"…".as_slice())` on the left.
+
+  `&b"…"` is not a third option in either order: it is a reference to a
+  reference to the array, and coercion will not chain a dereference
+  with an unsizing. `&b"…"[..]` and `Some::<&[u8]>(b"…")` hold in both
+  orders as `as_slice` does; `b"…" as &[u8]` holds too but draws
+  `clippy::as_conversions`.
 
 Applicability follows the identity table in
 [The rewrite is an identity](#the-rewrite-is-an-identity):
@@ -669,15 +758,23 @@ motivating shape is in this tier.
 ## Interaction with Clippy and rustc
 
 **Neither has a lint for this.** Checked against
-`clippy-driver 0.1.97` by running the shapes in
+`clippy 0.1.98 (14cae68132 2026-07-08)` by running the shapes in
 [Examples](#examples) under `clippy::all`, `clippy::pedantic`,
 `clippy::nursery` and `clippy::restriction` together. Those shapes
 cover the OS-string, byte-buffer, equality, `match`, `matches!`,
-`if let` and `unwrap` forms. Nothing fired on the conversion. The
-only diagnostics were about the probe's own unrelated style
-(`clippy::ptr_arg`, `clippy::unwrap_used`, `clippy::must_use_candidate`
-and others of that kind), and the suggested replacements drew no
-diagnostic at all.
+`if let` and `unwrap` forms. Nothing fired on the conversion, and
+nearly all of what fired was the probe's own unrelated style
+(`clippy::ptr_arg`, `clippy::unwrap_used`,
+`clippy::must_use_candidate` and others of that kind).
+
+Two reached a suggested replacement without touching the conversion.
+`clippy::equatable_if_let` reports spelling a single-literal test as
+a pattern match, so it reports the `if let` form and the rewrite of
+that form alike. `clippy::redundant_closure_for_method_calls`, which
+this crate enables, reports the closure in
+`path.file_name().map(|value| value.as_encoded_bytes())` and suggests
+`.map(OsStr::as_encoded_bytes)`, which a consumer running that lint
+applies after this rule's fix.
 
 The lints that come closest, and why each one leaves the anti-pattern
 standing:
