@@ -112,10 +112,7 @@ fn is_package_source(root: &Path) -> bool {
     // named `src`, a checkout under `~/src` or a `WORKDIR /src`, does
     // not move the anchor off the package's own.
     let components: Vec<_> = root.components().map(Component::as_os_str).collect();
-    let Some(src) = components
-        .iter()
-        .rposition(|name| *name == OsStr::new("src"))
-    else {
+    let Some(src) = components.iter().rposition(|name| *name == "src") else {
         return false;
     };
     matches!(
