@@ -62,8 +62,7 @@ fn through_an_option_adapter_in_a_match_rewritten(path: &Path) -> bool {
 }
 
 // Bad: an `Option` adapter whose other arm names the failure. The
-// adapter's `Option` survives the rewrite, so that arm survives it
-// too.
+// adapter's `Option` survives the rewrite, and so does that arm.
 fn an_adapter_keeps_the_failure_arm(path: &Path) -> u8 {
     match path.file_name().and_then(|name| name.to_str()) {
         Some("main.rs") => 1,

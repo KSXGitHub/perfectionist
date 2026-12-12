@@ -29,9 +29,9 @@
      )
  }
  
-@@ -65,8 +65,8 @@ fn through_an_option_adapter_in_a_match_rewritten(path: &Path) -> bool {
- // adapter's `Option` survives the rewrite, so that arm survives it
- // too.
+@@ -64,8 +64,8 @@ fn through_an_option_adapter_in_a_match_rewritten(path: &Path) -> bool {
+ // Bad: an `Option` adapter whose other arm names the failure. The
+ // adapter's `Option` survives the rewrite, and so does that arm.
  fn an_adapter_keeps_the_failure_arm(path: &Path) -> u8 {
 -    match path.file_name().and_then(|name| name.to_str()) {
 -        Some("main.rs") => 1,
@@ -40,7 +40,7 @@
          Some(_) | None => 0,
      }
  }
-@@ -84,8 +84,8 @@ fn an_adapter_keeps_the_failure_arm_rewritten(path: &Path) -> u8 {
+@@ -83,8 +83,8 @@ fn an_adapter_keeps_the_failure_arm_rewritten(path: &Path) -> u8 {
  // its own, so the pattern names two `Some`s.
  fn through_a_map_adapter(path: &Path) -> bool {
      matches!(
@@ -51,7 +51,7 @@
      )
  }
  
-@@ -101,7 +101,7 @@ fn through_a_map_adapter_rewritten(path: &Path) -> bool {
+@@ -100,7 +100,7 @@ fn through_a_map_adapter_rewritten(path: &Path) -> bool {
  // Bad: an adapter over a byte slice, which holds the bytes the
  // comparison wants, so the rewrite drops the closure outright.
  fn through_an_adapter_over_bytes(chunk: Option<&[u8]>) -> bool {

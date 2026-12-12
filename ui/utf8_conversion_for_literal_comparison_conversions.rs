@@ -36,7 +36,8 @@ fn a_lossy_conversion(path: &Path) -> bool {
 
 // Good: `a_lossy_conversion` as the rule asks for it. The replacement
 // the conversion would make has no pre-image among the inputs that
-// render as this literal, so the two answer alike.
+// render as this literal, so the rewrite answers what the conversion
+// did.
 fn a_lossy_conversion_rewritten(path: &Path) -> bool {
     path.as_os_str() == "main.rs"
 }
