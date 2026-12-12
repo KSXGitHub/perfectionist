@@ -101,6 +101,10 @@ pub fn run_dylint_fix(project_dir: &Path, shared_target_dir: &Path) -> (String, 
     (stderr, output.status.success())
 }
 
+/// Run `cargo dylint --all --fail-on-no-libraries` with `args` after
+/// it. A flag meant for the `cargo check` that dylint drives, rather
+/// than for dylint itself, needs a `--` ahead of it in `args`, the way
+/// [`run_dylint_all_targets`] passes one.
 fn run_dylint_inner(project_dir: &Path, shared_target_dir: &Path, args: &[&str]) -> (String, bool) {
     let output = cargo_command(project_dir, shared_target_dir)
         .with_arg("dylint")

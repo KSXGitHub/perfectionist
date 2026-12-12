@@ -51,8 +51,14 @@ fn find_comment_anchor_hir_ids(tcx: TyCtxt<'_>, target_spans: &[Span]) -> Vec<hi
     walk(tcx, target_spans, AnchorMode::Comment)
 }
 
+/// What a walk counts as containing a target span.
 enum AnchorMode {
+    /// A node's own span alone, which is what
+    /// [`find_enclosing_hir_ids`] resolves against.
     Node,
+    /// A node's own span together with the spans of the `#[doc]`
+    /// attributes its doc comments lower to, which is what
+    /// [`find_comment_anchor_hir_ids`] resolves against.
     Comment,
 }
 

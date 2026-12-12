@@ -249,10 +249,17 @@ fn render_struct_field(field: &StructField, out: &mut String) {
     append_doc(&field.doc_markdown, out);
 }
 
+/// Write one bullet of the metadata list that sits between an item's
+/// heading and its prose: `value` in backticks after an italicised
+/// `label:`.
 fn write_metadata(out: &mut String, label: &str, value: &str) {
     let _ = writeln!(out, "- _{label}:_ `{value}`");
 }
 
+/// Write one bullet of the metadata list [`write_metadata`] writes to,
+/// holding `label` alone. This is the form the standalone words
+/// (`Optional`, `Mandatory`) take, since they qualify the item rather
+/// than naming a property of it.
 fn write_qualifier(out: &mut String, label: &str) {
     let _ = writeln!(out, "- _{label}_");
 }
