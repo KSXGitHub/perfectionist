@@ -757,15 +757,23 @@ motivating shape is in this tier.
 ## Interaction with Clippy and rustc
 
 **Neither has a lint for this.** Checked against
-`clippy-driver 0.1.97` by running the shapes in
+`clippy 0.1.98 (14cae68132 2026-07-08)` by running the shapes in
 [Examples](#examples) under `clippy::all`, `clippy::pedantic`,
 `clippy::nursery` and `clippy::restriction` together. Those shapes
 cover the OS-string, byte-buffer, equality, `match`, `matches!`,
-`if let` and `unwrap` forms. Nothing fired on the conversion. The
-only diagnostics were about the probe's own unrelated style
-(`clippy::ptr_arg`, `clippy::unwrap_used`, `clippy::must_use_candidate`
-and others of that kind), and the suggested replacements drew no
-diagnostic at all.
+`if let` and `unwrap` forms. Nothing fired on the conversion, and
+nearly all of what fired was the probe's own unrelated style
+(`clippy::ptr_arg`, `clippy::unwrap_used`,
+`clippy::must_use_candidate` and others of that kind).
+
+Two reached a suggested replacement without touching the conversion.
+`clippy::equatable_if_let` reports spelling a single-literal test as
+a pattern match, so it reports the `if let` form and the rewrite of
+that form alike. `clippy::redundant_closure_for_method_calls`, which
+this crate enables, reports the closure in
+`path.file_name().map(|value| value.as_encoded_bytes())` and suggests
+`.map(OsStr::as_encoded_bytes)`, which a consumer running that lint
+applies after this rule's fix.
 
 The lints that come closest, and why each one leaves the anti-pattern
 standing:
