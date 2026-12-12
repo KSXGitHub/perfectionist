@@ -1,3 +1,5 @@
+// run-rustfix
+// rustfix-only-machine-applicable
 #![feature(register_tool)]
 #![register_tool(perfectionist)]
 #![allow(
@@ -160,6 +162,50 @@ macro_rules! cherry_pick {
 }
 mod macro_generated {
     cherry_pick!(A, helper);
+}
+
+// A `#[macro_export]` macro answers only to the crate root, not to the
+// module its definition path names. It sits beside an item that does
+// answer to that module, for the brace list to mix the two.
+pub mod exporting {
+    #[macro_export]
+    macro_rules! shout {
+        () => {};
+    }
+    pub struct Exported;
+}
+pub mod exported {
+    pub mod prelude {
+        pub use crate::exporting::Exported;
+        pub use crate::shout;
+    }
+}
+
+// Bad, but not fixed: `shout` answers to `crate::shout`, not to the
+// `crate::exporting` its definition path names.
+mod exported_macro {
+    use crate::exported::prelude::shout;
+}
+
+// Bad, but not fixed: `shout` cannot be re-pointed at
+// `crate::exporting`, so the brace list holding it stays unrewritten,
+// `Exported` included.
+mod exported_macro_braced {
+    use crate::exported::prelude::{Exported, shout};
+}
+
+// Bad, but not fixed: `std`'s prelude re-exports `Vec` from `alloc`,
+// which this crate has not linked, so `Vec`'s definition path does not
+// resolve here.
+mod foreign_crate {
+    use std::prelude::v1::Vec;
+}
+
+// Bad, but not fixed: `std`'s prelude re-exports `String` and `Vec` from
+// `alloc`, which this crate has not linked, so the brace list rebuilt
+// around their definition path would not resolve.
+mod foreign_crate_braced {
+    use std::prelude::v1::{String, Vec};
 }
 
 fn main() {}
