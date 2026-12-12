@@ -360,7 +360,7 @@ impl<'tcx> LateLintPass<'tcx> for LiteralOnlyParameter {
             let Some(calls) = self.calls.remove(&def_id) else {
                 continue;
             };
-            if self.used_as_value.contains(&def_id) || calls.is_empty() {
+            if self.used_as_value.contains(&def_id) {
                 continue;
             }
             for parameter in &candidate.parameters {
@@ -391,7 +391,7 @@ impl LiteralOnlyParameter {
     /// parameters: a method call's receiver is parameter zero.
     fn record_call<'tcx>(
         &mut self,
-        cx: &LateContext<'_>,
+        cx: &LateContext<'tcx>,
         def_id: LocalDefId,
         args: impl Iterator<Item = &'tcx Expr<'tcx>>,
     ) {
@@ -431,32 +431,44 @@ fn is_ctor_of(cx: &LateContext<'_>, qpath: &hir::QPath<'_>, hir_id: HirId, item:
 /// `match` would need one `Computed` arm per shape, and a fixture
 /// reaching every one of them is a fixture written for the rule's
 /// structure rather than for a shape real code takes.
-fn classify(cx: &LateContext<'_>, arg: &Expr<'_>) -> Argument {
+fn classify<'tcx>(cx: &LateContext<'tcx>, arg: &Expr<'tcx>) -> Argument {
+    match literal_shape(cx, arg) {
+        // The text-based check runs only once a shape has claimed the
+        // argument, which is 66 of the 10151 arguments a self-lint of
+        // this workspace classifies. A derive that stamps a user span
+        // on its whole output leaves `literal_shape`'s own span check
+        // nothing to find, and no cheaper check finds it either.
+        Some(literal) if !is_from_proc_macro(cx, arg) => Argument::Literal(literal),
+        _ => Argument::Computed,
+    }
+}
+
+/// Which literal `arg` is written as, by its shape alone.
+fn literal_shape(cx: &LateContext<'_>, arg: &Expr<'_>) -> Option<Literal> {
     if arg.span.from_expansion() {
-        return Argument::Computed;
+        return None;
     }
     if let ExprKind::Lit(lit) = arg.kind
         && let rustc_ast::LitKind::Bool(value) = lit.node
     {
-        let literal = match value {
+        return Some(match value {
             true => Literal::True,
             false => Literal::False,
-        };
-        return Argument::Literal(literal);
+        });
     }
     // `None` names the constructor, where `Some(value)` calls it.
     if let ExprKind::Path(qpath) = arg.kind
         && is_ctor_of(cx, &qpath, arg.hir_id, LangItem::OptionNone)
     {
-        return Argument::Literal(Literal::None);
+        return Some(Literal::None);
     }
     if let ExprKind::Call(callee, [_]) = arg.kind
         && let ExprKind::Path(qpath) = &callee.kind
         && is_ctor_of(cx, qpath, callee.hir_id, LangItem::OptionSome)
     {
-        return Argument::Literal(Literal::Some);
+        return Some(Literal::Some);
     }
-    Argument::Computed
+    None
 }
 
 fn emit(

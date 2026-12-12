@@ -1097,6 +1097,36 @@ pub fn synth_doc_comment(input: TokenStream) -> TokenStream {
     wrap_const_block(body)
 }
 
+/// `#[derive(SynthLiteralOnlyArgument)]` +
+/// `#[synth_literal_only_argument]` → a function calling the fixture's
+/// own `user_target` twice with `true`, every token of it inheriting
+/// the user-span of `synth_literal_only_argument`.
+///
+/// Where `SynthLiteralOnlyParameter` synthesises the callee as well as
+/// the calls, this one synthesises only the calls: `user_target` is
+/// hand-written in the fixture, so `literal_only_parameter`'s
+/// definition side sees nothing from an expansion and every guard it
+/// has passes. What reaches the rule from the expansion is the `true`
+/// arguments alone, each carrying a user span, which is the shape the
+/// argument side's own guard governs.
+#[proc_macro_derive(SynthLiteralOnlyArgument, attributes(synth_literal_only_argument))]
+pub fn synth_literal_only_argument(input: TokenStream) -> TokenStream {
+    let attr_span = find_attr_span(input, "synth_literal_only_argument").expect(
+        "`#[derive(SynthLiteralOnlyArgument)]` requires a `#[synth_literal_only_argument]`",
+    );
+    let source = r"
+        const _: () = {
+            fn _synth_literal_only_argument_use() -> u32 {
+                user_target(true) + user_target(true)
+            }
+        };
+    ";
+    respan(
+        source.parse().expect("the synthesised source is valid Rust"),
+        attr_span,
+    )
+}
+
 /// Every token of `stream`, groups walked into, moved to `span`.
 fn respan(stream: TokenStream, span: Span) -> TokenStream {
     stream
