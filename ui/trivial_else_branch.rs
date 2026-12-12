@@ -86,12 +86,12 @@ fn value_else(input: Option<u32>) -> Option<u32> {
     }
 }
 
-// Good: a one-expression branch reads fine with its `else`.
+// Not flagged: a one-expression branch is below the limit.
 fn short(input: Option<u32>) -> Option<u32> {
     if let Some(value) = input { Some(work(value)) } else { None }
 }
 
-// Good: the `if` is a value fed to a `let`, so no early exit applies.
+// Not flagged: the value of the `if` is used.
 fn used_as_value(ready: bool) -> u32 {
     let result = if ready {
         let first = work(1);
@@ -103,7 +103,7 @@ fn used_as_value(ready: bool) -> u32 {
     result + 1
 }
 
-// Good: the `else` does work of its own.
+// Not flagged: the `else` holds two statements.
 fn busy_else(ready: bool) {
     if ready {
         let first = work(1);
@@ -115,7 +115,8 @@ fn busy_else(ready: bool) {
     }
 }
 
-// Good: a bare value at the end of a nested block is not a return.
+// Not flagged: a bare value at the tail of a block that is not the
+// function body.
 fn value_in_inner_block(ready: bool) -> u32 {
     let inner = {
         if ready {

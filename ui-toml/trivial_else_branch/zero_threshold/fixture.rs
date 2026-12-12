@@ -135,7 +135,8 @@ fn nested_value(ready: bool) -> u32 {
     value
 }
 
-// Bad: a `return` leaves the function from a nested block too.
+// Bad: a `return` leaves the whole function, so its position stays
+// valid at the tail of a nested block.
 fn nested_diverging(ready: bool) -> u32 {
     let value = {
         if ready {
