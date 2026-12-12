@@ -119,6 +119,10 @@ fn string_operand(expr: &Expr<'_>) -> Option<Symbol> {
     let ExprKind::Lit(literal) = inner.kind else {
         return None;
     };
+    // A comparison needs a `PartialEq` impl between its operands, so a
+    // literal sitting opposite the `&str` the conversion produced is a
+    // string literal or a type error. Nothing that compiles reaches the
+    // `_` arm, which is there to make the `match` exhaustive.
     match literal.node {
         LitKind::Str(value, _) => Some(value),
         _ => None,
@@ -289,7 +293,10 @@ fn string_pattern(span: Span, literal: Lit) -> Option<Symbol> {
         return None;
     }
     // Negation is not tested: a string literal cannot carry one, and
-    // the `LitKind::Str` test excludes every literal that can.
+    // the `LitKind::Str` test excludes every literal that can. A
+    // pattern's type is the scrutinee's, so a literal here is a string
+    // literal or a type error, and nothing that compiles reaches the
+    // `_` arm, which is there to make the `match` exhaustive.
     match literal.node {
         LitKind::Str(value, _) => Some(value),
         _ => None,
