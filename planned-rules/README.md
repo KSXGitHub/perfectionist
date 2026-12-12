@@ -111,8 +111,11 @@ pattern that several rules call out by reference — live in
   (`include_path_comparisons` opts in), the wrapper being the only
   thing that tells a reader the answer is componentwise. Takes the
   gap `clippy::cmp_owned` and `clippy::unnecessary_to_owned` leave:
-  both fire on the allocation, and these conversions are free.
-  Active by default.
+  both fire on the allocation, and these conversions are free. The
+  comparison position ships, in
+  [`src/rules/conversion_for_accepting_position.rs`](../src/rules/conversion_for_accepting_position.rs);
+  the argument position is what the file still specifies. Active by
+  default.
 
 ### Derives and error types
 - [`error-type-derives.md`](./error-type-derives.md) — derive

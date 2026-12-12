@@ -31,6 +31,45 @@ it to object to.
 
 That gap is this rule.
 
+## Status
+
+The comparison position ships, so the rest of this file is the spec
+for what does not.
+
+Implemented, in `src/rules/conversion_for_accepting_position.rs`:
+
+- The comparison position over every operator, with the conversion set
+  in [(a)](#a-the-conversion).
+- The conditions in
+  [(c)](#c-the-position-has-to-accept-the-operand-unconverted),
+  [(d)](#d-the-conversion-carries-nothing-else) and
+  [(e)](#e-the-rewrite-must-select-an-impl-that-agrees), and every
+  exemption the [Exemptions](#exemptions) list names.
+- `include_path_comparisons`, with the version gate
+  [Configuration](#configuration) asks for.
+- The suggestion as `Applicability::MaybeIncorrect`, per
+  [The fix can orphan an import](#the-fix-can-orphan-an-import).
+
+Not implemented:
+
+- **The argument position.** [Difficulty](#difficulty) rates it Hard
+  and records that it finds nothing in this repository, so it ships
+  separately rather than holding the comparison position back. The
+  spec for it is [(b)](#b-the-position) and the argument half of
+  [(c)](#c-the-position-has-to-accept-the-operand-unconverted).
+
+One divergence from what this file proposed. The agreement check in
+[(e)](#e-the-rewrite-must-select-an-impl-that-agrees) is described
+here as a set of pairings of a source type with a target type, and
+that shape is not sufficient: a pairing's answer also depends on the
+*other* operand. `path == Path::new(lit)` pairs a `&str` source with a
+`&Path` target and agrees, because the other operand is a path and
+makes both spellings compare components, where the same pairing in
+`os_str == Path::new(lit)` would not. The implementation sorts each
+operand type into the family it compares in, bytewise or
+componentwise, and asks whether the pair of families decides the same
+way before and after the rewrite.
+
 ## Statement
 
 A value is converted so that it will fit the position it is about to
@@ -49,7 +88,7 @@ os_str == OsStr::new("x")
 ```
 
 **Prefer.** `OsStr` has compared equal to `str` since Rust 1.0.0, so
-the wrapper names a type the comparison already knew:
+the wrapper satisfies nothing the comparison had not already:
 
 ```rust
 os_str == "x"
@@ -83,10 +122,9 @@ every input, which
 [The rewrite is an identity](#the-rewrite-is-an-identity) establishes
 family by family. The objection is to what the reader has to carry:
 
-- **A type named for no reason.** `OsStr::new("x")` tells the reader
-  that an `OsStr` is wanted here. The comparison already told them
-  that, by having an `OsStr` as its other operand. The second telling
-  is not a second fact.
+- **A type named for no reason.** `OsStr::new("x")` names an `OsStr`.
+  The comparison names one already, by having an `OsStr` as its other
+  operand. The second naming is not a second fact.
 - **A question the reader has to answer to rule the conversion out.**
   A conversion inside a comparison sometimes cannot be dropped
   without changing what the comparison does, and
@@ -348,25 +386,27 @@ operand of a comparison.
 
 ### A comparison operand
 
-Every example here is a shape this repository contains.
+The examples that name a file are shapes this repository held before
+`conversion_for_accepting_position` reported them; each of those
+files now spells the comparison the preferred way.
 
 **Avoid.** The anchor search in
-[`src/cargo_target.rs`](../src/cargo_target.rs) wraps a literal,
+[`src/cargo_target.rs`](../src/cargo_target.rs) wrapped a literal,
 where `name` is already an `&OsStr`:
 
 ```rust
 components.iter().rposition(|name| *name == OsStr::new("src"))
 ```
 
-**Prefer.** The other operand is what says an `OsStr` is wanted, so
-the literal can stand alone:
+**Prefer.** The other operand is what names the `OsStr`, so the
+literal can stand alone:
 
 ```rust
 components.iter().rposition(|name| *name == "src")
 ```
 
 **Avoid.** The temp-directory check in
-[`utils/src/temp_dir.rs`](../utils/src/temp_dir.rs) wraps a `&str`
+[`utils/src/temp_dir.rs`](../utils/src/temp_dir.rs) wrapped a `&str`
 constant:
 
 ```rust
@@ -380,7 +420,7 @@ temp_dir.file_name().filter(|name| *name == CHOSEN_NAME)
 ```
 
 **Avoid.** A `&String` compared against a `&str`, where
-[`src/macro_path.rs`](../src/macro_path.rs) takes a view of the
+[`src/macro_path.rs`](../src/macro_path.rs) took a view of the
 owned side:
 
 ```rust
@@ -611,7 +651,7 @@ here.
 ### Difficulty
 
 **Medium** for the comparison position, which is the core and the
-tier this repository's own sites are in: a `Binary` whose operand
+tier this repository's own sites were in: a `Binary` whose operand
 is a recognised conversion, two `expr_ty` queries, one
 `implements_trait` per candidate operator, a lookup in the closed
 conversion set, and the exemptions in
