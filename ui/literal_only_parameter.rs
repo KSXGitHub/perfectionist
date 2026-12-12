@@ -119,6 +119,20 @@ fn calls_ffi() -> u32 {
     ffi_callback(true) + ffi_callback(true)
 }
 
+// Not flagged: a `const` of the same value is a path rather than a
+// literal, so the rule reads it as computed. Nothing about the
+// parameter has changed, which is why the rationale argues against
+// taking this route to quieten the rule.
+const VERBOSE: bool = true;
+
+fn const_argument(items: &[u32], verbose: bool) -> u32 {
+    if verbose { items.len() as u32 } else { 0 }
+}
+
+fn passes_const(items: &[u32]) -> u32 {
+    const_argument(items, VERBOSE) + const_argument(items, VERBOSE)
+}
+
 // Not flagged: a caller computes the value.
 fn forwarded(items: &[u32], verbose: bool) -> u32 {
     if verbose { items.len() as u32 } else { 0 }

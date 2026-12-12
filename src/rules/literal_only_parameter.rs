@@ -17,62 +17,44 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 declare_tool_lint! {
     /// ### What it does
     ///
-    /// Flags a `bool` or `Option` parameter of a function that every
-    /// call site in the crate passes as a literal, never as a value it
-    /// computed. The literals are `true`, `false`, `None` and
-    /// `Some(..)`.
+    /// Flags a `bool` or `Option` parameter that every call site in
+    /// the crate passes as a literal, `true`, `false`, `None` or
+    /// `Some(..)`, and never as a value the caller computed.
     ///
-    /// When every call passes `true`, `false` or `None`, the parameter
-    /// is a constant and the diagnostic says to drop it. When every
-    /// call wraps its argument in `Some`, the parameter is never
-    /// absent, and the diagnostic says to take what the `Some` holds
-    /// rather than the `Option`; whether the calls also agree on the
-    /// value inside is not measured. When the calls differ, the
-    /// function is two functions sharing a body, and the diagnostic
-    /// says to split it.
+    /// ### When it stays silent
     ///
-    /// Only a function whose callers are all in the crate can be
-    /// judged, so a function reachable from the crate's public API is
-    /// left alone, as is a trait method, a function that is never
-    /// called, a function that is also used as a value (passed to
-    /// `map`, stored in a struct), and a function produced by a macro.
-    /// An argument a macro's body writes counts as computed. A literal
-    /// written at a macro's call site counts as that literal, even
-    /// where the macro passes it through.
+    /// Only a function whose callers can all be seen is judged, so
+    /// the rule says nothing about:
     ///
-    /// A parameter the signature leaves unnamed, written `_`, is left
-    /// alone, since the diagnostic names the parameter it reports.
+    /// - A function reachable from outside the crate, or one in the
+    ///   export table under `#[unsafe(no_mangle)]` or
+    ///   `#[export_name]`.
+    /// - A trait method, whose signature the trait fixes.
+    /// - A function nothing calls, or one used as a value as well,
+    ///   which passing it to `map` or storing it in a struct does.
+    /// - A function a macro produced, and an argument a macro's body
+    ///   wrote. A literal the author wrote at a macro's call site is
+    ///   still that literal, even where a macro passes it along.
+    /// - A parameter the signature leaves unnamed, written `_`.
+    /// - An argument written as anything but those four forms. A
+    ///   `const` holding the same value, or an expression a compiler
+    ///   folds to it, is a value the caller computed as far as this
+    ///   rule reads it.
+    /// - Test code, unless `exempt_tests` is `false`.
     ///
-    /// The call sites the rule counts are those of the compilation it
-    /// runs in, so a caller a `#[cfg]` configures out is not among
-    /// them. A parameter whose other values are passed only under a
-    /// feature, or only from a `#[cfg(test)]` module, reads as
-    /// literal-only in the build that leaves that caller out. Where
-    /// two builds of one crate see different call sites, as
-    /// `--all-targets` arranges, each reports what it sees: one can
-    /// say a parameter is always passed `true` where the other says it
-    /// is passed `true` and `false`, and the advice differs with the
-    /// reading.
-    ///
-    /// Test code is left alone; set `exempt_tests` to `false` to judge
-    /// it like any other code.
+    /// The callers counted are those of the compilation the lint runs
+    /// in, so one a `#[cfg]` configures out is not among them, and two
+    /// builds of one crate can read the same parameter differently.
     ///
     /// ### Why restrict this?
     ///
     /// This is a stylistic preference, not a correctness issue. A
-    /// parameter that is only ever a literal is not a parameter but a
-    /// mode switch: inside the function an `if` or a `match` on it
-    /// picks one of two control flows that no caller ever wants to
-    /// choose at run time. The two flows share a name and a body while
+    /// parameter that is only ever a literal asks the caller to choose
+    /// something no caller chooses at run time. Where the body
+    /// branches on it, the two flows share a name and a body while
     /// depending on each other's branches, and each caller reads a
     /// `true`, a `false` or a `None` with no idea what it selects.
     /// rust-analyzer's style guide calls the shape "false sharing".
-    ///
-    /// Giving each flow its own function names it and removes the
-    /// branch, so long as the helper they share does not take the
-    /// parameter in turn, which only moves the branch. Letting the
-    /// parameter carry data the body uses, such as a closure or the
-    /// value a `Some` held, leaves the body nothing to branch on.
     ///
     /// ### Interaction with Clippy
     ///
@@ -87,35 +69,32 @@ declare_tool_lint! {
     /// **Avoid:**
     ///
     /// ```rust,ignore
-    /// fn render(entries: &[Entry], with_sizes: bool) -> String {
-    ///     let mut out = String::new();
-    ///     for entry in entries {
-    ///         out.push_str(&entry.name);
-    ///         if with_sizes {
-    ///             out.push_str(&format!(" ({})", entry.size));
-    ///         }
-    ///         out.push('\n');
-    ///     }
-    ///     out
-    /// }
-    ///
     /// fn list(entries: &[Entry]) -> String { render(entries, false) }
     /// fn list_verbose(entries: &[Entry]) -> String { render(entries, true) }
+    ///
+    /// fn render(entries: &[Entry], with_sizes: bool) -> String {
+    ///     entries
+    ///         .iter()
+    ///         .map(|entry| match with_sizes {
+    ///             true => format!("{} ({})\n", entry.name, entry.size),
+    ///             false => format!("{}\n", entry.name),
+    ///         })
+    ///         .collect()
+    /// }
     /// ```
     ///
     /// **Prefer:**
     ///
     /// ```rust,ignore
     /// fn list(entries: &[Entry]) -> String {
-    ///     render(entries, |entry| entry.name.clone())
+    ///     entries.iter().map(|entry| format!("{}\n", entry.name)).collect()
     /// }
     ///
     /// fn list_verbose(entries: &[Entry]) -> String {
-    ///     render(entries, |entry| format!("{} ({})", entry.name, entry.size))
-    /// }
-    ///
-    /// fn render(entries: &[Entry], line: impl Fn(&Entry) -> String) -> String {
-    ///     entries.iter().map(|entry| line(entry) + "\n").collect()
+    ///     entries
+    ///         .iter()
+    ///         .map(|entry| format!("{} ({})\n", entry.name, entry.size))
+    ///         .collect()
     /// }
     /// ```
     pub perfectionist::LITERAL_ONLY_PARAMETER,
