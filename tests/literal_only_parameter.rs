@@ -55,6 +55,20 @@ fn private_functions_are_judged_and_exported_ones_are_not() {
     assert_not_flagged(&stderr, "cfg_test_helper");
 }
 
+/// `--all-targets` compiles the library twice, and the build with
+/// `cfg(test)` on sees one call site the other does not. Both report
+/// `private`, and the message names the literals rather than how many
+/// call sites passed each, so the two renderings are identical and
+/// cargo collapses them. A count would differ between the builds and
+/// reach the reader as two warnings on one parameter, each stating a
+/// tally the other contradicts.
+#[test]
+fn a_parameter_is_reported_once_across_both_targets() {
+    let stderr = run("fixture_lop_once", "");
+    let reports = stderr.matches("of `private` is").count();
+    assert_eq!(reports, 1, "expected one report; stderr was:\n{stderr}");
+}
+
 #[test]
 fn exempt_tests_false_judges_test_code() {
     let stderr = run(

@@ -11,12 +11,12 @@
 // nothing to find; and because each `true` argument carries a user span
 // as well, the check that counts a macro-produced argument as computed
 // does not spare the parameter either. The text-based
-// `is_from_proc_macro` is what holds here. The `SynthLiteralOnlyParam`
-// derive imported below builds that span shape on a minimal
-// `#[synth_literal_only_parameter]` attribute. Its method takes a
-// `bool` every synthesised call passes as `true`, which is the shape
-// the rule reports when hand-written, so without the guard the fixture
-// would report rather than pass.
+// `is_from_proc_macro` is what holds here. The
+// `SynthLiteralOnlyParameter` derive imported below builds that span
+// shape on a minimal `#[synth_literal_only_parameter]` attribute. Its
+// method takes a `bool` every synthesised call passes as `true`, which
+// is the shape the rule reports when hand-written, so without the guard
+// the fixture would report rather than pass.
 
 #![allow(dead_code, unused, reason = "ui fixture")]
 

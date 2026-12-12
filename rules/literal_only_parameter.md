@@ -17,10 +17,11 @@ computed. The literals are `true`, `false`, `None` and
 When every call passes `true`, `false` or `None`, the parameter
 is a constant and the diagnostic says to drop it. When every
 call wraps its argument in `Some`, the parameter is never
-absent, and since two `Some` arguments can hold different
-values the diagnostic says to take what the `Some` holds. When
-the calls differ, the function is two functions sharing a body,
-and the diagnostic says to split it.
+absent, and the diagnostic says to take what the `Some` holds
+rather than the `Option`; whether the calls also agree on the
+value inside is not measured. When the calls differ, the
+function is two functions sharing a body, and the diagnostic
+says to split it.
 
 Only a function whose callers are all in the crate can be
 judged, so a function reachable from the crate's public API is

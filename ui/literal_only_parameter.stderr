@@ -1,4 +1,4 @@
-warning: parameter `verbose` of `render` is only ever passed a literal: `true` at 1 call site, `false` at 1 call site
+warning: parameter `verbose` of `render` is only ever passed a literal: `true`, `false`
   --> $DIR/literal_only_parameter.rs:LL:CC
    |
 LL | fn render(items: &[u32], verbose: bool) -> u32 {
@@ -16,7 +16,7 @@ LL | fn emit(value: u32, trailing_newline: bool) -> u32 {
    |
    = help: drop the parameter and inline the value it always has
 
-warning: parameter `fallback` of `lookup` is only ever passed a literal: `None` at 1 call site, `Some(..)` at 1 call site
+warning: parameter `fallback` of `lookup` is only ever passed a literal: `None`, `Some(..)`
   --> $DIR/literal_only_parameter.rs:LL:CC
    |
 LL | fn lookup(key: u32, fallback: Option<u32>) -> u32 {
@@ -33,7 +33,7 @@ LL | fn scaled(value: u32, factor: Option<u32>) -> u32 {
    |
    = help: take what the `Some` holds rather than the `Option`, since no call site leaves it out
 
-warning: parameter `reset` of `step` is only ever passed a literal: `true` at 1 call site, `false` at 2 call sites
+warning: parameter `reset` of `step` is only ever passed a literal: `true`, `false`
   --> $DIR/literal_only_parameter.rs:LL:CC
    |
 LL |     fn step(&mut self, reset: bool) {
@@ -42,7 +42,7 @@ LL |     fn step(&mut self, reset: bool) {
    = help: either give each case its own function, sharing only code that does not read the parameter
    = help: or let the parameter carry data the body uses rather than a branch it picks
 
-warning: parameter `flag` of `through_macro` is only ever passed a literal: `true` at 1 call site, `false` at 1 call site
+warning: parameter `flag` of `through_macro` is only ever passed a literal: `true`, `false`
   --> $DIR/literal_only_parameter.rs:LL:CC
    |
 LL | fn through_macro(flag: bool) -> u32 {

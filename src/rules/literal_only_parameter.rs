@@ -12,7 +12,7 @@ use rustc_lint::{LateContext, LateLintPass, LintStore};
 use rustc_middle::ty::{self, AssocContainer};
 use rustc_session::{declare_tool_lint, impl_lint_pass};
 use rustc_span::{Span, Symbol, kw};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 declare_tool_lint! {
     /// ### What it does
@@ -25,10 +25,11 @@ declare_tool_lint! {
     /// When every call passes `true`, `false` or `None`, the parameter
     /// is a constant and the diagnostic says to drop it. When every
     /// call wraps its argument in `Some`, the parameter is never
-    /// absent, and since two `Some` arguments can hold different
-    /// values the diagnostic says to take what the `Some` holds. When
-    /// the calls differ, the function is two functions sharing a body,
-    /// and the diagnostic says to split it.
+    /// absent, and the diagnostic says to take what the `Some` holds
+    /// rather than the `Option`; whether the calls also agree on the
+    /// value inside is not measured. When the calls differ, the
+    /// function is two functions sharing a body, and the diagnostic
+    /// says to split it.
     ///
     /// Only a function whose callers are all in the crate can be
     /// judged, so a function reachable from the crate's public API is
@@ -145,8 +146,8 @@ enum Argument {
 }
 
 /// A literal a call site passed. The variants are declared in the order
-/// the breakdown lists them, since a `BTreeMap` keyed by this type
-/// yields them in that order.
+/// the breakdown lists them, since a `BTreeSet` of this type yields
+/// them in that order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Literal {
     True,
@@ -171,9 +172,10 @@ impl Literal {
             Literal::True | Literal::False | Literal::None => {
                 "drop the parameter and inline the value it always has"
             }
-            // Two `Some(..)` arguments can hold different values, so
-            // there is no one value to inline. What every call agrees
-            // on is that the parameter is never absent.
+            // What every call agrees on is that the parameter is
+            // never absent. Whether they also agree on the value the
+            // `Some` holds is not measured, so the help names the
+            // `Option` as what to drop and stops there.
             Literal::Some => {
                 "take what the `Some` holds rather than the `Option`, since no call site leaves \
                  it out"
@@ -362,11 +364,11 @@ impl<'tcx> LateLintPass<'tcx> for LiteralOnlyParameter {
                 continue;
             }
             for parameter in &candidate.parameters {
-                let mut tally: BTreeMap<Literal, usize> = BTreeMap::new();
+                let mut tally: BTreeSet<Literal> = BTreeSet::new();
                 let literal_only = calls.iter().all(|call| {
                     match call.get(parameter.index) {
                         Some(Argument::Literal(literal)) => {
-                            *tally.entry(*literal).or_default() += 1;
+                            tally.insert(*literal);
                             true
                         }
                         // A call recording fewer arguments than the body
@@ -461,42 +463,36 @@ fn emit(
     cx: &LateContext<'_>,
     candidate: &Candidate,
     parameter: &Parameter,
-    tally: &BTreeMap<Literal, usize>,
+    tally: &BTreeSet<Literal>,
 ) {
     let function = candidate.name;
     let name = parameter.name;
-    let (message, helps): (String, Vec<&str>) =
-        if let [(only, _)] = tally.iter().collect::<Vec<_>>()[..] {
-            let literal = only.text();
-            (
-                format!("parameter `{name}` of `{function}` is always passed {literal}"),
-                vec![only.sole_help()],
-            )
-        } else {
-            let breakdown: Vec<String> = tally
-                .iter()
-                .map(|(literal, count)| {
-                    let literal = literal.text();
-                    let noun = if *count == 1 {
-                        "call site"
-                    } else {
-                        "call sites"
-                    };
-                    format!("{literal} at {count} {noun}")
-                })
-                .collect();
-            let breakdown = breakdown.join(", ");
-            (
-                format!(
-                    "parameter `{name}` of `{function}` is only ever passed a literal: {breakdown}",
-                ),
-                vec![
-                    "either give each case its own function, sharing only code that does not read \
+    let (message, helps): (String, Vec<&str>) = if let [only] = tally.iter().collect::<Vec<_>>()[..]
+    {
+        let literal = only.text();
+        (
+            format!("parameter `{name}` of `{function}` is always passed {literal}"),
+            vec![only.sole_help()],
+        )
+    } else {
+        // The literals, and not how many call sites passed each:
+        // a count is a fact about the compilation rather than about
+        // the code, since a `#[cfg]` configures callers in and out,
+        // and two counts of one parameter would reach the reader as
+        // two warnings cargo cannot tell are the same.
+        let breakdown: Vec<&str> = tally.iter().map(|literal| literal.text()).collect();
+        let breakdown = breakdown.join(", ");
+        (
+            format!(
+                "parameter `{name}` of `{function}` is only ever passed a literal: {breakdown}",
+            ),
+            vec![
+                "either give each case its own function, sharing only code that does not read \
                  the parameter",
-                    "or let the parameter carry data the body uses rather than a branch it picks",
-                ],
-            )
-        };
+                "or let the parameter carry data the body uses rather than a branch it picks",
+            ],
+        )
+    };
     span_lint_hir_and_then(
         cx,
         LITERAL_ONLY_PARAMETER,
