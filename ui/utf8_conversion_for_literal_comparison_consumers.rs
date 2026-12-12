@@ -134,6 +134,17 @@ fn the_non_utf8_case_is_distinguished(path: &Path) -> u8 {
     }
 }
 
+// Not flagged: the conversion's failure has an outcome of its own
+// beside a wildcard for the text the literals do not name, which two
+// arms keep apart and one byte comparison cannot.
+fn the_failure_arm_stands_beside_a_wildcard(value: &OsStr) -> u8 {
+    match value.to_str() {
+        Some("yes") => 0,
+        None => 1,
+        _ => 2,
+    }
+}
+
 // Not flagged: the error arm binds what the conversion reported, so the
 // `match` uses the conversion's answer rather than discarding it.
 fn an_error_arm_binds_the_error(value: &CStr) -> usize {
@@ -151,6 +162,17 @@ fn an_alternation_mixes_a_literal_and_a_wildcard(path: &Path) -> u8 {
     match path.file_name().and_then(|name| name.to_str()) {
         Some("lib.rs") => 1,
         Some("main.rs" | _) | None => 2,
+    }
+}
+
+// Not flagged: the arm reaching everything else is spelled through the
+// conversion's own wrapper. The rewrite leaves that arm as it stands,
+// where it would name an `Option` the scrutinee no longer answers with,
+// so nothing the rewrite could do to the literal arm compiles.
+fn a_wildcard_arm_names_the_wrapper(value: &OsStr) -> u8 {
+    match value.to_str() {
+        Some("yes") => 0,
+        Some(_) | _ => 1,
     }
 }
 

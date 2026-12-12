@@ -139,14 +139,21 @@ fn is_some_or_ok(callee: &Expr<'_>) -> bool {
 /// only literals and wildcards and the arms the rewrite cannot keep
 /// apart already agree.
 ///
-/// Answers `None` where any arm binds the decoded text, carries a
-/// guard, or gives the non-UTF-8 case an outcome of its own. A byte
-/// comparison separates a listed literal from everything else and
-/// cannot separate ill-formed input from valid input that is none of
-/// the literals, so those two have to reach one wildcard arm.
+/// Answers `None` where any arm binds the decoded text or gives the
+/// non-UTF-8 case an outcome of its own. A byte comparison separates a
+/// listed literal from everything else and cannot separate ill-formed
+/// input from valid input that is none of the literals, so those two
+/// have to reach one wildcard arm.
+///
+/// The arm reaching everything else has to be spelled `_`, which the
+/// rewrite leaves as it stands. An arm spelled `Some(_) | _` reaches
+/// every input and names an `Option` the rewritten scrutinee no longer
+/// answers with, so the rewrite would leave a pattern that does not
+/// compile.
 pub(super) fn literal_patterns(arms: &[Arm<'_>]) -> Option<Consumer> {
     let mut patterns = Vec::new();
     let mut wildcards = 0_usize;
+    let mut wrapped_wildcard = false;
     let mut failure = None;
     for arm in arms {
         let mut literals = Vec::new();
@@ -155,7 +162,10 @@ pub(super) fn literal_patterns(arms: &[Arm<'_>]) -> Option<Consumer> {
                 span: arm.pat.span,
                 literals,
             }),
-            Reach::Wildcard => wildcards += 1,
+            Reach::Wildcard => {
+                wildcards += 1;
+                wrapped_wildcard |= !matches!(arm.pat.kind, PatKind::Wild);
+            }
             Reach::Failure => {
                 wildcards += 1;
                 failure = Some(arm.pat.span);
@@ -165,7 +175,8 @@ pub(super) fn literal_patterns(arms: &[Arm<'_>]) -> Option<Consumer> {
     // The non-literal cases reach one arm, so ill-formed input and
     // unlisted text already share an outcome. Two wildcard-shaped arms
     // mean the `match` told them apart, which the rewrite cannot.
-    (wildcards == 1 && !patterns.is_empty()).then_some(Consumer::Patterns { patterns, failure })
+    (wildcards == 1 && !patterns.is_empty() && !wrapped_wildcard)
+        .then_some(Consumer::Patterns { patterns, failure })
 }
 
 /// `pat` read as the one pattern a rewrite replaces, where it names

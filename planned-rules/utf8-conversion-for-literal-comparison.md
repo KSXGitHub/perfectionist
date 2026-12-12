@@ -39,7 +39,11 @@ Implemented:
   `match` are not: where a `match` keeps an arm naming the
   conversion's own failure, a lone `if let None = flag.to_str()` is
   left alone, because asking whether the input is ill-formed is the
-  one question the bytes hold no answer to.
+  one question the bytes hold no answer to. A `match` is left alone
+  where the arm reaching everything else is spelled through the
+  conversion's own wrapper, as `Some(_) | _` is: the rewrite leaves
+  that arm as it stands, where it would name an `Option` the scrutinee
+  no longer answers with.
 - The conversion reached through an `Option::map` or
   `Option::and_then` whose closure converts its own parameter. This
   goes beyond what [Difficulty](#difficulty) calls the core, which
