@@ -197,9 +197,8 @@ const INDEX_FILTER_LABEL: &str = "Filter the index by lint name";
 /// Accessible name of the navigation filter. See [`INDEX_FILTER_LABEL`].
 const NAV_FILTER_LABEL: &str = "Filter the navigation by lint name";
 
-/// The `color-scheme` radio that starts out chosen. `theme_option`
-/// marks the radio whose value is this one, so the default is stated
-/// here rather than at each call.
+/// The `color-scheme` radio that starts out chosen: [`theme_option`]
+/// marks the radio whose value is this one.
 const DEFAULT_THEME: &str = "system";
 
 /// One `<use>` of the sprite symbol `id`.
@@ -409,16 +408,7 @@ fn search_templates() -> Markup {
         template id=(SEARCH_OVERLAY_TEMPLATE_ID) {
             div.search-overlay id=(SEARCH_OVERLAY_ID) hidden {
                 div.search-dialog role="dialog" aria-modal="true" aria-label="Search lints" {
-                    div.search-box {
-                        ({
-                            search_text_input(
-                                "search-input",
-                                "Search lints…",
-                                "Search lints",
-                                Some(SEARCH_RESULTS_ID),
-                            )
-                        })
-                    }
+                    div.search-box { (search_box_input()) }
                     // Hidden until there is something to list: an
                     // empty `<ul>` still claims the dialog's whole
                     // remaining height, which would push either message
@@ -470,29 +460,44 @@ fn search_templates() -> Markup {
     }
 }
 
-/// One query input, as both the search overlay and the filter boxes want
-/// it.
+/// The search overlay's query input, a combobox over the results list
+/// named by its `aria-controls`.
 ///
-/// `listbox` is the `id` of the list this input selects within, which
-/// makes it a combobox over that list rather than a plain search box. A
-/// box that only narrows a list selects nothing in it, and passes
-/// `None`.
-///
-/// The attributes after `type="search"` keep a phone or tablet keyboard
-/// from capitalising the first letter and autocorrecting a half-typed
-/// lint name into a dictionary word, neither of which can match a
-/// snake_case identifier.
-fn search_text_input(class: &str, placeholder: &str, label: &str, listbox: Option<&str>) -> Markup {
-    let combobox = listbox.is_some();
+/// The attributes from `autocapitalize` on keep a phone or tablet
+/// keyboard from capitalising the first letter and autocorrecting a
+/// half-typed lint name into a dictionary word, neither of which can
+/// match a snake_case identifier. [`filter_box_input`] carries them for
+/// the same reason.
+fn search_box_input() -> Markup {
     html! {
         input
-            class=(class)
+            .search-input
             type="search"
-            role=[combobox.then_some("combobox")]
-            aria-controls=[listbox]
-            aria-expanded=[combobox.then_some("false")]
-            aria-autocomplete=[combobox.then_some("list")]
-            placeholder=(placeholder)
+            role="combobox"
+            aria-controls=(SEARCH_RESULTS_ID)
+            aria-expanded="false"
+            aria-autocomplete="list"
+            placeholder="Search lints…"
+            aria-label="Search lints"
+            autocapitalize="none"
+            autocorrect="off"
+            autocomplete="off"
+            enterkeyhint="search"
+            spellcheck="false";
+    }
+}
+
+/// One filter box's query input, which narrows the list it sits above
+/// and selects nothing within it, so it carries no combobox attributes.
+///
+/// The attributes from `autocapitalize` on are [`search_box_input`]'s,
+/// for the reason given there.
+fn filter_box_input(label: &str) -> Markup {
+    html! {
+        input
+            .filter-input
+            type="search"
+            placeholder="Filter by name…"
             aria-label=(label)
             autocapitalize="none"
             autocorrect="off"
@@ -546,16 +551,7 @@ fn filter_container(kind: &str, label: &str) -> Markup {
     html! {
         div class=(class) id=(id) {
             template {
-                div.filter-box hidden {
-                    ({
-                        search_text_input(
-                            "filter-input",
-                            "Filter by name…",
-                            label,
-                            None,
-                        )
-                    })
-                }
+                div.filter-box hidden { (filter_box_input(label)) }
             }
         }
     }
