@@ -279,8 +279,8 @@ impl<'tcx> LateLintPass<'tcx> for LiteralOnlyParameter {
             .filter(|(_, (_, input))| is_bool_or_option(cx, **input))
             .filter_map(|(index, (param, _))| {
                 // An `async fn` lowers a `_` parameter to a binding of
-                // the name `_`, so the name is what tells the two
-                // spellings apart rather than the pattern.
+                // the name `_`, so the name rather than the pattern is
+                // what tells it from the `_` of a plain `fn`.
                 let hir::PatKind::Binding(_, _, ident, None) = param.pat.kind else {
                     return None;
                 };
@@ -297,10 +297,10 @@ impl<'tcx> LateLintPass<'tcx> for LiteralOnlyParameter {
         if parameters.is_empty() {
             return;
         }
-        // Text-based, and slower than the span checks above, so it runs
-        // only once a parameter has been found to report. A derive that
-        // stamps a user span on its whole output leaves every span check
-        // nothing to find.
+        // Text-based, and slower than this function's span checks,
+        // so it runs only once a parameter has been found to report. A
+        // derive that stamps a user span on its whole output leaves
+        // every one of those checks nothing to find.
         if is_from_proc_macro(
             cx,
             &(&kind, body, cx.tcx.local_def_id_to_hir_id(def_id), span),
