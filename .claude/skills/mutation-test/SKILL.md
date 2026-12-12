@@ -34,7 +34,7 @@ kinds:
   it;
 - a crate under `tests/fixtures/`, and the expectations stored with it;
 - a `#[test]` function anywhere in the workspace;
-- a JavaScript test under `tools/gen-docs/tests/`.
+- a JavaScript test under `pages/tests/`.
 
 A fixture holding several cases is several tests: a `// Bad:` case, a
 `// Good:` case and a `// Not flagged:` case each claim something different.
