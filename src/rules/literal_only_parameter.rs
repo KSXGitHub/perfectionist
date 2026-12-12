@@ -438,6 +438,13 @@ fn classify<'tcx>(cx: &LateContext<'tcx>, arg: &Expr<'tcx>) -> Argument {
         // this workspace classifies. A derive that stamps a user span
         // on its whole output leaves `literal_shape`'s own span check
         // nothing to find, and no cheaper check finds it either.
+        //
+        // It reads the source text under the span, so what it costs is
+        // a report lost where that text is not what the pattern
+        // expects: a comment inside a `Some(..)` argument, or an
+        // `r#Some` or `r#None` spelling, spares the parameter. Losing
+        // those is cheaper than the report the guard prevents, which
+        // lands on a parameter the author cannot change.
         Some(literal) if !is_from_proc_macro(cx, arg) => Argument::Literal(literal),
         _ => Argument::Computed,
     }
