@@ -113,14 +113,6 @@ Run it as a command of its own, outside the block in step 1. Under the block's
 variables, cargo would build the tool with coverage, and every later run of it
 would write a `.profraw` file into the repository.
 
-A branch that predates the tool has no such recipe. Run the tool from a
-checkout that has it, in the branch's own directory, since the tool diffs the
-repository it runs in:
-
-```bash
-cargo --config 'target."cfg(all())".linker="cc"' run --locked --manifest-path <checkout>/tools/coverage-holes/Cargo.toml --target-dir <checkout>/target/dev-tools-cc -- target/coverage/coverage.lcov
-```
-
 The tool diffs the working tree against where the branch left `master`, and
 counts a Rust file git does not track as added in full. A second argument
 names another base, such as the start of a revision range this skill was given.
