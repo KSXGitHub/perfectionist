@@ -1,3 +1,4 @@
+use crate::binding_uses::names;
 use crate::common::DefaultState;
 use crate::rule_index::{Register, rule};
 use crate::test_code::item_in_test_code;
@@ -6,9 +7,10 @@ use clippy_utils::{is_from_proc_macro, is_lang_item_or_ctor};
 use rustc_hir as hir;
 use rustc_hir::def::{DefKind, Res};
 use rustc_hir::def_id::{DefId, LocalDefId};
-use rustc_hir::intravisit::FnKind;
+use rustc_hir::intravisit::{FnKind, Visitor, walk_expr, walk_local};
 use rustc_hir::{Expr, ExprKind, HirId, LangItem};
 use rustc_lint::{LateContext, LateLintPass, LintStore};
+use rustc_middle::hir::nested_filter;
 use rustc_middle::ty::{self, AssocContainer};
 use rustc_session::{declare_tool_lint, impl_lint_pass};
 use rustc_span::{Span, Symbol, kw};
@@ -17,19 +19,20 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 declare_tool_lint! {
     /// ### What it does
     ///
-    /// Flags a `bool` or `Option` parameter that every call site in
-    /// the crate passes as a literal, `true`, `false`, `None` or
-    /// `Some(..)`, and never as a value the caller computed.
+    /// Flags a `bool` or `Option` parameter that the body branches on
+    /// while no call site decides it: every call in the crate passes
+    /// `true`, `false`, `None`, `Some(..)`, or a `const` holding one
+    /// of those.
     ///
     /// ### Why restrict this?
     ///
-    /// This is a stylistic preference, not a correctness issue. A
-    /// parameter that is only ever a literal asks the caller to choose
-    /// something no caller chooses at run time. Where the body
-    /// branches on it, the two flows share a name and a body while
-    /// depending on each other's branches, and each caller reads a
-    /// `true`, a `false` or a `None` with no idea what it selects.
-    /// rust-analyzer's style guide calls the shape "false sharing".
+    /// This is a stylistic preference, not a correctness issue. The
+    /// parameter asks each caller for a choice none of them makes at
+    /// run time, and the body answers it with a branch, so one name
+    /// covers two flows whose code is interleaved. Each caller writes
+    /// a `true`, a `false` or a `None` that says nothing about which
+    /// flow it selects. rust-analyzer's style guide calls the shape
+    /// "false sharing".
     ///
     /// ### When it stays silent
     ///
@@ -46,10 +49,17 @@ declare_tool_lint! {
     ///   wrote. A literal the author wrote at a macro's call site is
     ///   still that literal, even where a macro passes it along.
     /// - A parameter the signature leaves unnamed, written `_`.
-    /// - An argument written as anything but those four forms. A
-    ///   `const` holding the same value, or an expression a compiler
-    ///   folds to it, is a value the caller computed as far as this
-    ///   rule reads it.
+    /// - A parameter no branch in the body reads: one the body only
+    ///   passes on, or stores, or hands to a method that branches on
+    ///   it. An `if` condition, a `match` scrutinee or guard, and a
+    ///   `let ... else` initialiser each count as a branch, and a
+    ///   closure the body writes or a macro it invokes counts as the
+    ///   body. A binding the body copies the parameter into stands in
+    ///   for it; a binding it computes from the parameter does not.
+    /// - An argument that is none of those forms and names no `const`
+    ///   holding one. A `const` is read from the expression it is
+    ///   written as, so one another crate declares does not count, and
+    ///   nor does an expression computed from a `const`.
     /// - Test code, unless `exempt_tests` is `false`.
     ///
     /// The callers counted are those of the compilation the lint runs
@@ -59,10 +69,11 @@ declare_tool_lint! {
     /// ### Interaction with Clippy
     ///
     /// `clippy::fn_params_excessive_bools` (`pedantic`) counts the
-    /// `bool` parameters of a signature regardless of how they are
-    /// called. This rule looks at the calls, so a single `bool` that
-    /// every caller hard-codes is caught while a `bool` a caller really
-    /// computes is not.
+    /// `bool` parameters of a signature regardless of what the body
+    /// does with them or how they are called. This rule reads both, so
+    /// a single `bool` that every caller hard-codes and the body
+    /// branches on is caught, while a `bool` a caller really computes
+    /// is not.
     ///
     /// ### Example
     ///
@@ -99,7 +110,7 @@ declare_tool_lint! {
     /// ```
     pub perfectionist::LITERAL_ONLY_PARAMETER,
     Warn,
-    "`bool` or `Option` parameter that every call site passes as a literal",
+    "`bool` or `Option` parameter the body branches on and no call site computes",
     report_in_external_macro: false
 }
 
@@ -129,9 +140,10 @@ enum Argument {
     Computed,
 }
 
-/// A literal a call site passed. The variants are declared in the order
-/// the breakdown lists them, since a `BTreeSet` of this type yields
-/// them in that order.
+/// A literal a call site fixed a parameter to, written at the call or
+/// held by a `const` named there. The variants are declared in the
+/// order the breakdown lists them, since a `BTreeSet` of this type
+/// yields them in that order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Literal {
     True,
@@ -267,10 +279,16 @@ impl<'tcx> LateLintPass<'tcx> for LiteralOnlyParameter {
                 // An `async fn` lowers a `_` parameter to a binding of
                 // the name `_`, so the name rather than the pattern is
                 // what tells it from the `_` of a plain `fn`.
-                let hir::PatKind::Binding(_, _, ident, None) = param.pat.kind else {
+                let hir::PatKind::Binding(_, binding, ident, None) = param.pat.kind else {
                     return None;
                 };
                 if ident.name == kw::Underscore {
+                    return None;
+                }
+                // A body that only passes the parameter on has no two
+                // flows to separate, so what the call sites pass is not
+                // on its own a reason to report.
+                if !branches_on(cx, body, binding) {
                     return None;
                 }
                 Some(Parameter {
@@ -400,6 +418,85 @@ fn is_bool_or_option(cx: &LateContext<'_>, ty: ty::Ty<'_>) -> bool {
     }
 }
 
+/// Whether `body` picks between two flows on the parameter bound at
+/// `binding`: the condition of an `if`, the scrutinee or a guard of a
+/// `match`, or the initialiser of a `let ... else`.
+///
+/// Closure bodies are walked as well, since a branch written inside one
+/// is still this body choosing on its own parameter. A body that only
+/// passes the parameter on, or stores it, chooses nothing on it, and
+/// splitting it would leave the two halves identical.
+///
+/// A binding the body initialises from the parameter, written
+/// `let other = parameter;`, is followed too. Lowering an `async fn`
+/// writes exactly that statement at the head of the coroutine body, so
+/// without following it no `async fn` would ever be read as branching.
+/// An initialiser that computes anything, `!parameter` among them, is
+/// not followed.
+fn branches_on<'tcx>(cx: &LateContext<'tcx>, body: &'tcx hir::Body<'tcx>, binding: HirId) -> bool {
+    struct Find<'a, 'tcx> {
+        cx: &'a LateContext<'tcx>,
+        bindings: Vec<HirId>,
+        found: bool,
+    }
+    impl<'tcx> Find<'_, 'tcx> {
+        fn decide(&mut self, decider: &'tcx Expr<'tcx>) {
+            self.found |= names(self.cx, decider, &self.bindings);
+        }
+    }
+    impl<'tcx> Visitor<'tcx> for Find<'_, 'tcx> {
+        type NestedFilter = nested_filter::OnlyBodies;
+
+        fn maybe_tcx(&mut self) -> Self::MaybeTyCtxt {
+            self.cx.tcx
+        }
+
+        fn visit_expr(&mut self, expr: &'tcx Expr<'tcx>) {
+            if self.found {
+                return;
+            }
+            match expr.kind {
+                ExprKind::If(condition, ..) => self.decide(condition),
+                ExprKind::Match(scrutinee, arms, _) => {
+                    self.decide(scrutinee);
+                    for guard in arms.iter().filter_map(|arm| arm.guard) {
+                        self.decide(guard);
+                    }
+                }
+                _ => {}
+            }
+            walk_expr(self, expr);
+        }
+
+        fn visit_local(&mut self, local: &'tcx hir::LetStmt<'tcx>) {
+            if let Some(initialiser) = local.init {
+                // A `let ... else` chooses between the statements below
+                // it and the diverging block, which is what an `if let`
+                // chooses written as a statement.
+                if local.els.is_some() {
+                    self.decide(initialiser);
+                }
+                // The statements are walked in source order, so a
+                // binding is followed from the one that names it.
+                if let ExprKind::Path(_) = initialiser.kind
+                    && let hir::PatKind::Binding(_, alias, _, None) = local.pat.kind
+                    && names(self.cx, initialiser, &self.bindings)
+                {
+                    self.bindings.push(alias);
+                }
+            }
+            walk_local(self, local);
+        }
+    }
+    let mut find = Find {
+        cx,
+        bindings: vec![binding],
+        found: false,
+    };
+    find.visit_body(body);
+    find.found
+}
+
 /// Whether `qpath`, resolved at `hir_id`, names `item`'s constructor.
 fn is_ctor_of(cx: &LateContext<'_>, qpath: &hir::QPath<'_>, hir_id: HirId, item: LangItem) -> bool {
     matches!(
@@ -416,11 +513,11 @@ fn is_ctor_of(cx: &LateContext<'_>, qpath: &hir::QPath<'_>, hir_id: HirId, item:
 /// reaching every one of them is a fixture written for the rule's
 /// structure rather than for a shape real code takes.
 fn classify<'tcx>(cx: &LateContext<'tcx>, arg: &Expr<'tcx>) -> Argument {
-    match literal_shape(cx, arg) {
-        // The text-based check runs only once a shape has claimed the
-        // argument, which is 66 of the 10151 arguments a self-lint of
+    match literal_value(cx, arg) {
+        // The text-based check runs only once a literal has claimed the
+        // argument, which is 64 of the 8580 arguments a self-lint of
         // this workspace classifies. A derive that stamps a user span
-        // on its whole output leaves `literal_shape`'s own span check
+        // on its whole output leaves `literal_value`'s own span check
         // nothing to find, and no cheaper check finds it either.
         //
         // It reads the source text under the span, so what it costs is
@@ -434,11 +531,35 @@ fn classify<'tcx>(cx: &LateContext<'tcx>, arg: &Expr<'tcx>) -> Argument {
     }
 }
 
-/// Which literal `arg` is written as, by its shape alone.
-fn literal_shape(cx: &LateContext<'_>, arg: &Expr<'_>) -> Option<Literal> {
+/// Which literal `arg` fixes its parameter to, if any: the one it is
+/// written as, or the one a `const` it names holds.
+fn literal_value<'tcx>(cx: &LateContext<'tcx>, arg: &Expr<'tcx>) -> Option<Literal> {
+    // Everything below reads what the author wrote at the call, so an
+    // argument a macro's body wrote is nobody's to change.
     if arg.span.from_expansion() {
         return None;
     }
+    if let Some(literal) = literal_shape(cx, arg) {
+        return Some(literal);
+    }
+    // A `const` settles the value where it is written rather than at
+    // the call, which leaves the parameter as fixed as a literal does.
+    // The value is read from the expression the `const` is written as,
+    // so only a `const` this crate declares has one to read, and an
+    // expression computed from a `const` holds none.
+    if let ExprKind::Path(qpath) = arg.kind
+        && let Res::Def(DefKind::Const { .. } | DefKind::AssocConst { .. }, def_id) =
+            cx.qpath_res(&qpath, arg.hir_id)
+        && let Some(local) = def_id.as_local()
+        && let Some(declaration) = cx.tcx.hir_maybe_body_owned_by(local)
+    {
+        return literal_shape(cx, declaration.value);
+    }
+    None
+}
+
+/// Which literal `arg` is written as, by its shape alone.
+fn literal_shape(cx: &LateContext<'_>, arg: &Expr<'_>) -> Option<Literal> {
     if let ExprKind::Lit(lit) = arg.kind
         && let rustc_ast::LitKind::Bool(value) = lit.node
     {

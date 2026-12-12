@@ -5,23 +5,24 @@
 - _Default state:_ `active`
 - _Source:_ [`src/rules/literal_only_parameter.rs`](../src/rules/literal_only_parameter.rs)
 
-> `bool` or `Option` parameter that every call site passes as a literal
+> `bool` or `Option` parameter the body branches on and no call site computes
 
 ## What it does
 
-Flags a `bool` or `Option` parameter that every call site in
-the crate passes as a literal, `true`, `false`, `None` or
-`Some(..)`, and never as a value the caller computed.
+Flags a `bool` or `Option` parameter that the body branches on
+while no call site decides it: every call in the crate passes
+`true`, `false`, `None`, `Some(..)`, or a `const` holding one
+of those.
 
 ## Why restrict this?
 
-This is a stylistic preference, not a correctness issue. A
-parameter that is only ever a literal asks the caller to choose
-something no caller chooses at run time. Where the body
-branches on it, the two flows share a name and a body while
-depending on each other's branches, and each caller reads a
-`true`, a `false` or a `None` with no idea what it selects.
-rust-analyzer's style guide calls the shape "false sharing".
+This is a stylistic preference, not a correctness issue. The
+parameter asks each caller for a choice none of them makes at
+run time, and the body answers it with a branch, so one name
+covers two flows whose code is interleaved. Each caller writes
+a `true`, a `false` or a `None` that says nothing about which
+flow it selects. rust-analyzer's style guide calls the shape
+"false sharing".
 
 ## When it stays silent
 
@@ -38,10 +39,17 @@ the rule says nothing about:
   wrote. A literal the author wrote at a macro's call site is
   still that literal, even where a macro passes it along.
 - A parameter the signature leaves unnamed, written `_`.
-- An argument written as anything but those four forms. A
-  `const` holding the same value, or an expression a compiler
-  folds to it, is a value the caller computed as far as this
-  rule reads it.
+- A parameter no branch in the body reads: one the body only
+  passes on, or stores, or hands to a method that branches on
+  it. An `if` condition, a `match` scrutinee or guard, and a
+  `let ... else` initialiser each count as a branch, and a
+  closure the body writes or a macro it invokes counts as the
+  body. A binding the body copies the parameter into stands in
+  for it; a binding it computes from the parameter does not.
+- An argument that is none of those forms and names no `const`
+  holding one. A `const` is read from the expression it is
+  written as, so one another crate declares does not count, and
+  nor does an expression computed from a `const`.
 - Test code, unless `exempt_tests` is `false`.
 
 The callers counted are those of the compilation the lint runs
@@ -51,10 +59,11 @@ builds of one crate can read the same parameter differently.
 ## Interaction with Clippy
 
 `clippy::fn_params_excessive_bools` (`pedantic`) counts the
-`bool` parameters of a signature regardless of how they are
-called. This rule looks at the calls, so a single `bool` that
-every caller hard-codes is caught while a `bool` a caller really
-computes is not.
+`bool` parameters of a signature regardless of what the body
+does with them or how they are called. This rule reads both, so
+a single `bool` that every caller hard-codes and the body
+branches on is caught, while a `bool` a caller really computes
+is not.
 
 ## Example
 

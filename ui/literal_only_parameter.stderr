@@ -42,6 +42,57 @@ LL |     fn step(&mut self, reset: bool) {
    = help: either give each case its own function, sharing only code that does not read the parameter
    = help: or let the parameter carry data the body uses rather than a branch it picks
 
+warning: parameter `doubled` of `tally` is only ever passed a literal: `true`, `false`
+  --> $DIR/literal_only_parameter.rs:LL:CC
+   |
+LL | fn tally(items: &[u32], doubled: bool) -> u32 {
+   |                         ^^^^^^^^^^^^^
+   |
+   = help: either give each case its own function, sharing only code that does not read the parameter
+   = help: or let the parameter carry data the body uses rather than a branch it picks
+
+warning: parameter `strict` of `guarded` is only ever passed a literal: `true`, `false`
+  --> $DIR/literal_only_parameter.rs:LL:CC
+   |
+LL | fn guarded(value: u32, strict: bool) -> u32 {
+   |                        ^^^^^^^^^^^^
+   |
+   = help: either give each case its own function, sharing only code that does not read the parameter
+   = help: or let the parameter carry data the body uses rather than a branch it picks
+
+warning: parameter `bound` of `unpacked` is only ever passed a literal: `None`, `Some(..)`
+  --> $DIR/literal_only_parameter.rs:LL:CC
+   |
+LL | fn unpacked(key: u32, bound: Option<u32>) -> u32 {
+   |                       ^^^^^^^^^^^^^^^^^^
+   |
+   = help: either give each case its own function, sharing only code that does not read the parameter
+   = help: or let the parameter carry data the body uses rather than a branch it picks
+
+warning: parameter `verbose` of `rendered` is always passed `true`
+  --> $DIR/literal_only_parameter.rs:LL:CC
+   |
+LL | async fn rendered(items: &[u32], verbose: bool) -> u32 {
+   |                                  ^^^^^^^^^^^^^
+   |
+   = help: drop the parameter and inline the value it always has
+
+warning: parameter `verbose` of `const_argument` is always passed `true`
+  --> $DIR/literal_only_parameter.rs:LL:CC
+   |
+LL | fn const_argument(items: &[u32], verbose: bool) -> u32 {
+   |                                  ^^^^^^^^^^^^^
+   |
+   = help: drop the parameter and inline the value it always has
+
+warning: parameter `limit` of `const_option_argument` is always passed `None`
+  --> $DIR/literal_only_parameter.rs:LL:CC
+   |
+LL | fn const_option_argument(key: u32, limit: Option<u32>) -> u32 {
+   |                                    ^^^^^^^^^^^^^^^^^^
+   |
+   = help: drop the parameter and inline the value it always has
+
 warning: parameter `flag` of `through_macro` is only ever passed a literal: `true`, `false`
   --> $DIR/literal_only_parameter.rs:LL:CC
    |
@@ -50,5 +101,13 @@ LL | fn through_macro(flag: bool) -> u32 {
    |
    = help: either give each case its own function, sharing only code that does not read the parameter
    = help: or let the parameter carry data the body uses rather than a branch it picks
+
+warning: parameter `flag` of `asserted` is always passed `true`
+  --> $DIR/literal_only_parameter.rs:LL:CC
+   |
+LL | fn asserted(flag: bool) -> u32 {
+   |             ^^^^^^^^^^
+   |
+   = help: drop the parameter and inline the value it always has
 
 warning: N warnings emitted

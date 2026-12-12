@@ -96,7 +96,7 @@ Lint-control attributes use the `perfectionist::` namespace.
 
 - [`literal_only_parameter`](./literal_only_parameter.md) (default: `active`).
 
-  `bool` or `Option` parameter that every call site passes as a literal
+  `bool` or `Option` parameter the body branches on and no call site computes
 
 - [`macro_trailing_comma`](./macro_trailing_comma.md) (default: `active`).
 
