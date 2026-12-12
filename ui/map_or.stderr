@@ -35,6 +35,36 @@ LL +     width.map_or_default(|width| width + 1)
 warning: `map_or` names its default before the mapper it stands in for
   --> $DIR/map_or.rs:LL:CC
    |
+LL |     name.map_or(usize::default(), str::len)
+   |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: the default is the mapped type's own, so one call says it
+   |
+LL -     name.map_or(usize::default(), str::len)
+LL +     name.map_or_default(str::len)
+   |
+
+warning: `map_or` names its default before the mapper it stands in for
+  --> $DIR/map_or.rs:LL:CC
+   |
+LL |       name.map_or(String::new(), |name| {
+   |  __________^
+LL | |         let trimmed = name.trim();
+LL | |         trimmed.to_uppercase()
+LL | |     })
+   | |______^
+   |
+help: the default is the mapped type's own, so one call says it
+   |
+LL ~     name.map_or_default(|name| {
+LL +         let trimmed = name.trim();
+LL +         trimmed.to_uppercase()
+LL +     })
+   |
+
+warning: `map_or` names its default before the mapper it stands in for
+  --> $DIR/map_or.rs:LL:CC
+   |
 LL |     width.map_or(Port::new(), Port)
    |           ^^^^^^^^^^^^^^^^^^^^^^^^^
    |
@@ -155,6 +185,18 @@ LL |     width.map_or(spare(), |width| width + 1)
    |
    = help: put the default last: `map(...).unwrap_or(...)`
    = help: or a `match`, which also leaves the default unevaluated where there is a value
+
+warning: `map_or` names its default before the mapper it stands in for
+  --> $DIR/map_or.rs:LL:CC
+   |
+LL |     width.map_or(Default::default(), |width| width + 1)
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: the default is the mapped type's own, so one call says it
+   |
+LL -     width.map_or(Default::default(), |width| width + 1)
+LL +     width.map_or_default(|width| width + 1)
+   |
 
 warning: `map_or` names its default before the mapper it stands in for
   --> $DIR/map_or.rs:LL:CC
