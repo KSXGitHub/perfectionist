@@ -1,12 +1,13 @@
 //! Cantarell webfont provisioning for the HTML catalogue.
 //!
 //! The page renders its prose in Cantarell, falling back to a downloaded
-//! font file when the reader's system lacks it (see `style/base.css`).
-//! That file, and the SIL OFL 1.1 license text it must ship under, are
-//! deliberately *not* committed to this repository; they live in the
-//! sibling KSXGitHub/perfectionist-binary-assets repo. This module:
+//! font file when the reader's system lacks it (see
+//! `pages/src/style/base.css`). That file, and the SIL OFL 1.1 license
+//! text it must ship under, are deliberately *not* committed to this
+//! repository; [`_pages::fonts::DOWNLOADS`] names them and where they
+//! live. This module:
 //!
-//! 1. downloads each file in [`DOWNLOADS`] into a local cache directory
+//! 1. downloads each of those files into a local cache directory
 //!    ([`cache_dir`], never `gh-pages/`), but only if it isn't cached
 //!    already, so the build hits the network just once and then works
 //!    offline, and
@@ -20,25 +21,6 @@ use pipe_trait::Pipe;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-
-/// The files the page downloads and ships beside `index.html`, as
-/// `(filename, url)` pairs. `filename` is the name the file is written
-/// under in the cache and the output (for the font it must match the name
-/// `base.css` references in `url(...)`); `url` is where it is fetched from
-/// on a cache miss. Both the variable Cantarell font and the OFL license
-/// text it ships under are listed. OFL requires the license to
-/// accompany every redistributed copy, and the rendered site is one
-/// such copy.
-pub(crate) const DOWNLOADS: &[(&str, &str)] = &[
-    (
-        "cantarell.otf",
-        "https://raw.githubusercontent.com/KSXGitHub/perfectionist-binary-assets/0b60937fbb/Cantarell/0.303/Cantarell-VF.otf",
-    ),
-    (
-        "Cantarell-OFL.txt",
-        "https://raw.githubusercontent.com/KSXGitHub/perfectionist-binary-assets/0b60937fbb/Cantarell/0.303/COPYING",
-    ),
-];
 
 /// Environment variable that overrides the default font cache location.
 /// Set by callers that want the cache somewhere other than

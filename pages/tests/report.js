@@ -11,7 +11,7 @@
 // rather than waiting in a checkout: an old device can be pointed at a URL.
 //
 // It is the only file here that touches the DOM. The page around it is
-// rendered by tools/gen-docs/src/test_page.rs, where the rest of the site's
+// rendered by pages/src/test_page.rs, where the rest of the site's
 // markup lives.
 // ============================================================================
 

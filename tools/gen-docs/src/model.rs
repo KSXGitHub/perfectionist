@@ -93,16 +93,6 @@ impl DefaultState {
             DefaultState::Inactive => "inactive",
         }
     }
-
-    /// CSS class for the HTML state badge. Two distinct classes
-    /// rather than reusing a parametric one so future colour /
-    /// border tweaks per state are a one-rule CSS change.
-    pub(crate) fn css_class(self) -> &'static str {
-        match self {
-            DefaultState::Active => "state state-active",
-            DefaultState::Inactive => "state state-inactive",
-        }
-    }
 }
 
 /// The configuration surface of a single rule, as extracted from the
@@ -151,10 +141,10 @@ pub(crate) struct ConfigField {
 }
 
 /// Whether a [`ConfigField`] is optional or mandatory in TOML. Its
-/// lower-case string form (`"optional"` / `"mandatory"`) doubles as
-/// the HTML badge label and, prefixed with `badge-`, the badge's CSS
-/// class, so the HTML renderer reads it off the `strum`-derived
-/// `AsRef<str>` rather than hand-writing the two words. The markdown
+/// lower-case string form (`"optional"` / `"mandatory"`) is the HTML
+/// badge's label, so the HTML renderer reads it off the
+/// `strum`-derived `AsRef<str>` rather than hand-writing the two
+/// words. The markdown
 /// catalogue, where the word opens a sentence-like bullet instead of
 /// filling a badge, uses [`Optionality::label`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, AsRefStr)]

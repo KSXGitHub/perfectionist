@@ -30,6 +30,7 @@ dependencies = [
 name = "_gen_docs"
 version = "0.0.0"
 dependencies = [
+ "_pages",
  "cargo_toml",
  "clap",
  "command-extra",
@@ -44,6 +45,13 @@ dependencies = [
  "syntect",
  "text-block-macros",
  "two-face",
+]
+
+[[package]]
+name = "_pages"
+version = "0.0.0"
+dependencies = [
+ "maud",
 ]
 
 [[package]]

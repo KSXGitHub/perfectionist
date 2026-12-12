@@ -25,6 +25,10 @@
 //!   anything drifts (missing files, orphan files, content
 //!   mismatch). Wired into CI so the in-repo markdown stays in
 //!   lockstep with the rule sources.
+//!
+//! The HTML page's templates and assets are the `_pages` crate under
+//! `pages/`. This binary decides what fills them and writes what they
+//! return to disk.
 
 mod check_md;
 mod extract;
@@ -33,17 +37,16 @@ mod icons;
 mod model;
 mod render;
 mod render_md;
-mod test_page;
 
 use crate::check_md::{CheckOutcome, check_rules_dir, write_rules_dir};
 use crate::extract::collect_rules;
 use crate::model::{RenderContext, Rule};
 use crate::render::markdown::HIGHLIGHT_CSS;
-use crate::render::{
+use crate::render::render_page;
+use _pages::catalogue::{
     HIGHLIGHT_CSS_DARK_FILENAME, HIGHLIGHT_CSS_LIGHT_FILENAME, PAGE_SCRIPT_FILES, STYLESHEETS,
-    render_page,
 };
-use crate::test_page::{TEST_PAGE_FILENAME, render_test_page, test_page_assets};
+use _pages::test_page::{TEST_PAGE_ASSETS, TEST_PAGE_FILENAME, render_test_page};
 use cargo_toml::Manifest;
 use clap::{Parser, Subcommand};
 use command_extra::CommandExtra;
@@ -211,15 +214,15 @@ fn run_html(root: &Path, out_dir: &Path, git_ref: &str) -> ExitCode {
     // The JavaScript test page and the files only it loads.
     fs::write(out_dir.join(TEST_PAGE_FILENAME), render_test_page())
         .unwrap_or_else(|error| panic!("failed to write {TEST_PAGE_FILENAME}: {error}"));
-    for (name, content) in test_page_assets() {
+    for (name, content) in TEST_PAGE_ASSETS.concat() {
         let path = out_dir.join(name);
         fs::write(&path, content).unwrap_or_else(|error| panic!("failed to write {name}: {error}"));
     }
 
     let font_cache = fonts::cache_dir(root);
-    fonts::ensure_cached(&font_cache, fonts::DOWNLOADS)
+    fonts::ensure_cached(&font_cache, _pages::fonts::DOWNLOADS)
         .unwrap_or_else(|error| panic!("failed to provision fonts: {error}"));
-    fonts::install_into(out_dir, &font_cache, fonts::DOWNLOADS)
+    fonts::install_into(out_dir, &font_cache, _pages::fonts::DOWNLOADS)
         .unwrap_or_else(|error| panic!("failed to install fonts: {error}"));
 
     eprintln!("wrote {} rule(s) to {}", rules.len(), index_path.display());
