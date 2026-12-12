@@ -35,16 +35,16 @@ pub(crate) fn render_page(rules: &[Rule], context: &RenderContext<'_>) -> String
         .iter()
         .map(|rule| rule_article(rule, context))
         .collect::<Vec<_>>();
-    catalogue::page(
+    catalogue::page(catalogue::PageInput {
         git_ref,
         commit_sha,
         repo_url,
-        NAMESPACE,
-        &nav_items,
-        &index_rows,
-        &articles,
-        PreEscaped(icons::sprite()),
-    )
+        namespace: NAMESPACE,
+        nav_items: &nav_items,
+        index_rows: &index_rows,
+        articles: &articles,
+        icon_sprite: PreEscaped(icons::sprite()),
+    })
 }
 
 fn index_row(rule: &Rule) -> Markup {

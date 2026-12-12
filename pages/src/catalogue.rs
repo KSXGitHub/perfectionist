@@ -214,30 +214,39 @@ fn icon(id: &str, class: &str) -> Markup {
     }
 }
 
+/// What [`page`] fills the catalogue page with.
+pub struct PageInput<'a> {
+    /// What the page documents, named in its title and banner.
+    pub git_ref: &'a str,
+    /// The commit `git_ref` resolved to, named in the footer.
+    pub commit_sha: &'a str,
+    /// Where the banner's README link points.
+    pub repo_url: &'a str,
+    /// The tool namespace the banner says lint-control attributes use.
+    pub namespace: &'a str,
+    /// One [`nav_item`] per rule, in the order the page lists the rules.
+    pub nav_items: &'a [Markup],
+    /// One [`index_row`] per rule, in the order the page lists the rules.
+    pub index_rows: &'a [Markup],
+    /// One [`rule_article`] per rule, in the order the page lists the
+    /// rules.
+    pub articles: &'a [Markup],
+    /// The symbol every icon on the page draws.
+    pub icon_sprite: Markup,
+}
+
 /// The whole catalogue page.
-///
-/// `git_ref` is what the page documents, named in its title and banner,
-/// and `commit_sha` the commit that resolved to, named in its footer.
-/// `repo_url` is where the banner's README link points, and `namespace`
-/// the tool namespace the banner says lint-control attributes use.
-/// `nav_items`, `index_rows` and `articles` hold one [`nav_item`],
-/// [`index_row`] and [`rule_article`] per rule, in the order the page
-/// lists the rules. `icon_sprite` holds the symbol every icon on the
-/// page draws.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "each is a part of the page `gen-docs` fills in, and a struct bundling them would be a data model in a crate that holds none"
-)]
-pub fn page(
-    git_ref: &str,
-    commit_sha: &str,
-    repo_url: &str,
-    namespace: &str,
-    nav_items: &[Markup],
-    index_rows: &[Markup],
-    articles: &[Markup],
-    icon_sprite: Markup,
-) -> String {
+pub fn page(input: PageInput<'_>) -> String {
+    let PageInput {
+        git_ref,
+        commit_sha,
+        repo_url,
+        namespace,
+        nav_items,
+        index_rows,
+        articles,
+        icon_sprite,
+    } = input;
     let markup: Markup = html! {
         (DOCTYPE)
         html lang="en" {
