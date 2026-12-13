@@ -515,7 +515,7 @@ fn is_ctor_of(cx: &LateContext<'_>, qpath: &hir::QPath<'_>, hir_id: HirId, item:
 fn classify<'tcx>(cx: &LateContext<'tcx>, arg: &Expr<'tcx>) -> Argument {
     match literal_value(cx, arg) {
         // The text-based check runs only once a literal has claimed the
-        // argument, which is 64 of the 8580 arguments a self-lint of
+        // argument, which is 66 of the 10442 arguments a self-lint of
         // this workspace classifies. A derive that stamps a user span
         // on its whole output leaves `literal_value`'s own span check
         // nothing to find, and no cheaper check finds it either.
