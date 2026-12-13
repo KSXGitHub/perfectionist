@@ -122,10 +122,10 @@ fn run() {
     // so `q` fires.
     let _applied = apply(|q| q * 2 + 1);
 
-    // Good: trivial wrapper closure (single method call on the
-    // parameter) whose body is a block holding only that call. `apply`
-    // is not on the trivial-callback list, so the wrapper shape is what
-    // keeps `q` quiet.
+    // Not flagged: a closure body that is a block holding only its tail
+    // is measured as that tail, here a trivial wrapper (single method
+    // call on the parameter). `apply` is not on the trivial-callback
+    // list, so the wrapper shape is what keeps `q` quiet.
     let _wrapped = apply(|q| { q.abs() });
 
     // Good: a closure argument to a plain function call whose callee
