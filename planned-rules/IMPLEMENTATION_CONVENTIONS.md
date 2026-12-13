@@ -1021,18 +1021,14 @@ out of scope for the catalogue.
 
 ## Shipped docs describe behaviour, not pass machinery
 
-A doc is *shipped* when a consumer, someone who runs this plugin on
-their own code, reads it without cloning this repository. Everything
-`tools/gen-docs/` renders for a rule into the in-tree catalogue
-(`rules/<rule>.md`) and the docs site is shipped, its
-`declare_tool_lint!` rustdoc and its `Config` field docs among them.
-[`CLAUDE.md`](../CLAUDE.md#shipped-docs-address-the-consumer-not-the-contributor)
-lists every shipped doc, and what else a shipped doc may not name.
-
-A shipped doc must describe *what* a rule and its knobs do and
-*why*, and never *how* the pass is implemented. "Late pass",
-"pre-expansion", "lowering", "name resolution", "HIR node", the
-queue/anchor mechanism, and the like mean nothing to a consumer.
+`tools/gen-docs/` renders a rule's
+[shipped](../CLAUDE.md#shipped-docs-address-the-consumer-not-the-contributor)
+docs verbatim into the in-tree catalogue (`rules/<rule>.md`) and the
+docs site, where a consumer, someone who runs this plugin on their
+own code, reads them. So they must describe *what* a rule and its
+knobs do and *why*, and never *how* the pass is implemented. "Late
+pass", "pre-expansion", "lowering", "name resolution", "HIR node",
+the queue/anchor mechanism, and the like mean nothing to a consumer.
 When a limitation the consumer observes *stems* from the
 implementation, state the limitation behaviourally (e.g. "resolved
 crate-wide rather than per-module") and drop the mechanism that
@@ -1045,6 +1041,9 @@ those describe implementation freely. And a doc may name a *rustc*
 mechanism the consumer observes directly
 (`unfulfilled_lint_expectations` notes, `unknown_lints`), since that
 is behaviour rather than this plugin's pass machinery.
+
+What else a shipped doc may not name is settled in
+[`CLAUDE.md`](../CLAUDE.md#shipped-docs-address-the-consumer-not-the-contributor).
 
 ## GitHub-specific markdown in rule docs
 
