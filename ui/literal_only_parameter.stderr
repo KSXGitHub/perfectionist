@@ -8,6 +8,41 @@ LL | fn render(items: &[u32], verbose: bool) -> u32 {
    = help: or let the parameter carry data the body uses rather than a branch it picks
    = note: `#[warn(perfectionist::literal_only_parameter)]` on by default
 
+warning: parameter `verbose` of `formatted` is only ever passed a literal: `true`, `false`
+  --> $DIR/literal_only_parameter.rs:LL:CC
+   |
+LL | fn formatted(items: &[u32], verbose: bool, numbered: bool) -> u32 {
+   |                             ^^^^^^^^^^^^^
+   |
+   = help: either name the case with one parameter the body matches on, rather than a flag per decision
+   = help: or split the function along the concern each flag guards, where the flags do not interact
+
+warning: parameter `numbered` of `formatted` is only ever passed a literal: `true`, `false`
+  --> $DIR/literal_only_parameter.rs:LL:CC
+   |
+LL | fn formatted(items: &[u32], verbose: bool, numbered: bool) -> u32 {
+   |                                            ^^^^^^^^^^^^^^
+   |
+   = help: either name the case with one parameter the body matches on, rather than a flag per decision
+   = help: or split the function along the concern each flag guards, where the flags do not interact
+
+warning: parameter `always` of `trimmed` is always passed `true`
+  --> $DIR/literal_only_parameter.rs:LL:CC
+   |
+LL | fn trimmed(items: &[u32], always: bool, numbered: bool) -> u32 {
+   |                           ^^^^^^^^^^^^
+   |
+   = help: drop the parameter and inline the value it always has
+
+warning: parameter `numbered` of `trimmed` is only ever passed a literal: `true`, `false`
+  --> $DIR/literal_only_parameter.rs:LL:CC
+   |
+LL | fn trimmed(items: &[u32], always: bool, numbered: bool) -> u32 {
+   |                                         ^^^^^^^^^^^^^^
+   |
+   = help: either give each case its own function, sharing only code that does not read the parameter
+   = help: or let the parameter carry data the body uses rather than a branch it picks
+
 warning: parameter `trailing_newline` of `emit` is always passed `true`
   --> $DIR/literal_only_parameter.rs:LL:CC
    |

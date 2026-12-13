@@ -180,6 +180,53 @@ impl Literal {
     }
 }
 
+/// Which pair of routes out a parameter whose cases differ is offered.
+///
+/// No count reaches the reader: how many parameters qualify depends on
+/// which callers a `#[cfg]` configures in, so a number in the help
+/// would differ between two builds of one crate.
+#[derive(Debug, Clone, Copy)]
+enum Advice {
+    /// The function holds one such parameter, so a function per case
+    /// is two functions.
+    SplitTheFunction,
+    /// It holds several, where a function per case would be one per
+    /// combination.
+    NameTheCase,
+}
+
+impl Advice {
+    /// Which routes to offer the parameters of one function.
+    ///
+    /// Only a parameter whose cases differ is told to split, so those
+    /// are the ones that would multiply. A parameter every call passes
+    /// the same literal is told to drop it instead, and dropping
+    /// several of those multiplies nothing.
+    fn for_function(found: &[(&Parameter, BTreeSet<Literal>)]) -> Self {
+        let differing = found.iter().filter(|(_, tally)| tally.len() > 1).count();
+        match differing > 1 {
+            true => Advice::NameTheCase,
+            false => Advice::SplitTheFunction,
+        }
+    }
+
+    fn helps(self) -> Vec<&'static str> {
+        match self {
+            Advice::SplitTheFunction => vec![
+                "either give each case its own function, sharing only code that does not read \
+                 the parameter",
+                "or let the parameter carry data the body uses rather than a branch it picks",
+            ],
+            Advice::NameTheCase => vec![
+                "either name the case with one parameter the body matches on, rather than a flag \
+                 per decision",
+                "or split the function along the concern each flag guards, where the flags do \
+                 not interact",
+            ],
+        }
+    }
+}
+
 /// A `bool` or `Option` parameter of a function under judgement.
 struct Parameter {
     /// Position among the body's parameters, `self` included.
@@ -365,24 +412,36 @@ impl<'tcx> LateLintPass<'tcx> for LiteralOnlyParameter {
             if self.used_as_value.contains(&def_id) {
                 continue;
             }
-            for parameter in &candidate.parameters {
-                let mut tally: BTreeSet<Literal> = BTreeSet::new();
-                let literal_only = calls.iter().all(|call| {
-                    match call.get(parameter.index) {
-                        Some(Argument::Literal(literal)) => {
-                            tally.insert(*literal);
-                            true
+            // Every parameter is judged before any is reported, since
+            // what to advise one of them turns on how many of the rest
+            // qualify.
+            let found: Vec<(&Parameter, BTreeSet<Literal>)> = candidate
+                .parameters
+                .iter()
+                .filter_map(|parameter| {
+                    let mut tally: BTreeSet<Literal> = BTreeSet::new();
+                    let literal_only = calls.iter().all(|call| {
+                        match call.get(parameter.index) {
+                            Some(Argument::Literal(literal)) => {
+                                tally.insert(*literal);
+                                true
+                            }
+                            // A call recording fewer arguments than the
+                            // body has parameters cannot be read for
+                            // this one, so it is taken the way a
+                            // computed argument is.
+                            Some(Argument::Computed) | None => false,
                         }
-                        // A call recording fewer arguments than the body
-                        // has parameters cannot be read for this one, so
-                        // it is taken the way a computed argument is.
-                        Some(Argument::Computed) | None => false,
+                    });
+                    if !literal_only {
+                        return None;
                     }
-                });
-                if !literal_only {
-                    continue;
-                }
-                emit(cx, &candidate, parameter, &tally);
+                    Some((parameter, tally))
+                })
+                .collect();
+            let advice = Advice::for_function(&found);
+            for (parameter, tally) in &found {
+                emit(cx, &candidate, parameter, tally, advice);
             }
         }
     }
@@ -589,6 +648,7 @@ fn emit(
     candidate: &Candidate,
     parameter: &Parameter,
     tally: &BTreeSet<Literal>,
+    advice: Advice,
 ) {
     let function = candidate.name;
     let name = parameter.name;
@@ -611,11 +671,7 @@ fn emit(
             format!(
                 "parameter `{name}` of `{function}` is only ever passed a literal: {breakdown}",
             ),
-            vec![
-                "either give each case its own function, sharing only code that does not read \
-                 the parameter",
-                "or let the parameter carry data the body uses rather than a branch it picks",
-            ],
+            advice.helps(),
         )
     };
     span_lint_hir_and_then(

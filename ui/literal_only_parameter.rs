@@ -22,6 +22,38 @@ fn list_verbose(items: &[u32]) -> u32 {
     render(items, true)
 }
 
+// Bad: two parameters whose cases differ, so a function per case would
+// be one per combination. The help names a parameter carrying the case
+// rather than the split a single such parameter is told to make.
+fn formatted(items: &[u32], verbose: bool, numbered: bool) -> u32 {
+    let width = if verbose { 2 } else { 1 };
+    if numbered { width + items.len() as u32 } else { width }
+}
+
+fn formatted_plain(items: &[u32]) -> u32 {
+    formatted(items, false, false)
+}
+
+fn formatted_full(items: &[u32]) -> u32 {
+    formatted(items, true, true)
+}
+
+// Bad: one parameter is always `true` and the other takes both values.
+// Dropping a constant multiplies nothing, so only the one whose cases
+// differ counts, and it is told to split rather than to name a case.
+fn trimmed(items: &[u32], always: bool, numbered: bool) -> u32 {
+    let base = if always { items.len() as u32 } else { 0 };
+    if numbered { base + 1 } else { base }
+}
+
+fn trimmed_plain(items: &[u32]) -> u32 {
+    trimmed(items, true, false)
+}
+
+fn trimmed_numbered(items: &[u32]) -> u32 {
+    trimmed(items, true, true)
+}
+
 // Bad: every caller passes the same literal, so the parameter is a
 // constant.
 fn emit(value: u32, trailing_newline: bool) -> u32 {
