@@ -100,31 +100,39 @@ visibility, and never flag a path for the import it goes through.
 **Avoid:**
 
 ```rust,ignore
-// index.rs
+// File: index.rs
 pub mod bar;
 pub mod foo;
 
 use bar::Bar; // read by nothing in `index`
 use foo::Foo; // read by nothing in `index`
+```
 
-// index/foo.rs
+```rust,ignore
+// File: index/foo.rs
 use super::Bar;
+```
 
-// index/bar.rs
+```rust,ignore
+// File: index/bar.rs
 use super::Foo;
 ```
 
 **Prefer:**
 
 ```rust,ignore
-// index.rs
+// File: index.rs
 pub mod bar;
 pub mod foo;
+```
 
-// index/foo.rs
+```rust,ignore
+// File: index/foo.rs
 use super::bar::Bar;
+```
 
-// index/bar.rs
+```rust,ignore
+// File: index/bar.rs
 use super::foo::Foo;
 ```
 
