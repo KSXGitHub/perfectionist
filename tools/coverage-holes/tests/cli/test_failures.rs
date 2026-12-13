@@ -2,7 +2,7 @@
 //! change: an input that cannot be read or parsed, git failing or printing
 //! a line that is not UTF-8, and a wrong command line.
 
-use super::test_fixtures::{REPORT, Repository, assert_failed, binary, run, stderr};
+use super::test_fixtures::{EMPTY_REPORT, REPORT, Repository, assert_failed, binary, run, stderr};
 use command_extra::CommandExtra;
 use std::fs;
 
@@ -15,7 +15,7 @@ fn unreadable_untracked_file_fails() {
     let repository = Repository::new(&[("src/lib.rs", "one\n")]);
     std::os::unix::fs::symlink("missing.rs", repository.path().join("src/link.rs"))
         .expect("create the link");
-    repository.write(REPORT, "");
+    repository.report(&[]);
     assert_failed(
         &repository.run(&[]),
         "failed to read the untracked file src/link.rs:",
@@ -27,24 +27,25 @@ fn missing_report_fails() {
     let repository = Repository::new(&[("src/lib.rs", "one\n")]);
     assert_failed(
         &repository.run(&[]),
-        "failed to read the LCOV report coverage.lcov",
+        "failed to read the report coverage.json",
     );
 }
 
+/// A report in another format, here LCOV, fails.
 #[test]
-fn malformed_report_fails() {
+fn report_in_another_format_fails() {
     let repository = Repository::new(&[("src/lib.rs", "one\n")]);
     repository.write(REPORT, "SF:/src/lib.rs\nDA:1\n");
     assert_failed(
         &repository.run(&[]),
-        "coverage-holes: line 2 of the LCOV report: a `DA:` record that is not",
+        "coverage-holes: failed to parse the report coverage.json: expected value at line 1 column 1",
     );
 }
 
 #[test]
 fn unknown_base_fails() {
     let repository = Repository::new(&[("src/lib.rs", "one\n")]);
-    repository.write(REPORT, "");
+    repository.report(&[]);
     assert_failed(
         &repository.run(&["no-such-revision"]),
         "git exited with status Some(128)",
@@ -56,7 +57,7 @@ fn unknown_base_fails() {
 #[test]
 fn base_that_names_a_blob_fails() {
     let repository = Repository::new(&[("src/lib.rs", "one\n")]);
-    repository.write(REPORT, "");
+    repository.report(&[]);
     assert_failed(
         &repository.run(&["HEAD:src/lib.rs"]),
         "git exited with status Some(128)",
@@ -68,7 +69,7 @@ fn base_that_names_a_blob_fails() {
 #[test]
 fn base_that_looks_like_an_option_fails() {
     let repository = Repository::new(&[("src/lib.rs", "one\n")]);
-    repository.write(REPORT, "");
+    repository.report(&[]);
     let written = repository.path().join("written");
     let option = format!("--output={}", written.display());
     assert_failed(
@@ -82,14 +83,14 @@ fn base_that_looks_like_an_option_fails() {
 fn missing_origin_master_fails_without_a_base() {
     let repository = Repository::new(&[("src/lib.rs", "one\n")]);
     repository.git(&["update-ref", "-d", "refs/remotes/origin/master"]);
-    repository.write(REPORT, "");
+    repository.report(&[]);
     assert_failed(&repository.run(&[]), "git exited with status Some(128)");
 }
 
 #[test]
 fn outside_a_repository_fails() {
     let dir = tempfile::tempdir().expect("create a temporary directory");
-    fs::write(dir.path().join(REPORT), "").expect("write the report");
+    fs::write(dir.path().join(REPORT), EMPTY_REPORT).expect("write the report");
     assert_failed(
         &run(dir.path(), &[REPORT]),
         "git exited with status Some(128)",
@@ -99,7 +100,7 @@ fn outside_a_repository_fails() {
 #[test]
 fn missing_git_fails() {
     let repository = Repository::new(&[("src/lib.rs", "one\n")]);
-    repository.write(REPORT, "");
+    repository.report(&[]);
     let empty = tempfile::tempdir().expect("create a temporary directory");
     let output = binary(repository.path())
         .with_env("PATH", empty.path())
@@ -130,7 +131,7 @@ fn toplevel_outside_utf8_fails() {
         .output()
         .expect("spawn git");
     assert!(init.status.success(), "{init:?}");
-    fs::write(toplevel.join(REPORT), "").expect("write the report");
+    fs::write(toplevel.join(REPORT), EMPTY_REPORT).expect("write the report");
     assert_failed(
         &run(&toplevel, &[REPORT]),
         "git printed a line that is not UTF-8",

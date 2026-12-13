@@ -63,9 +63,33 @@ you expect, run the test, and compare. Kinds of mutation:
   compares against that file: a fixture no test collects, a `ui-toml/`
   directory no `#[test]` names, or an assertion behind a `cfg` that is off.
 
+Break the input of a fixture on a copy of it, not on the fixture itself.
+Before compiletest starts, the UI harness applies each `.diff` stored beside a
+fixture, and one that no longer applies stops the whole run before any fixture
+is checked. A mutation does that when it changes a line the `.diff`
+rewrites, as rewriting a flagged case of a `// run-rustfix` fixture does, or
+when it adds or removes a line above one of its hunks. To make a copy of
+`<stem>.rs`:
+
+1. Copy it beside itself as `<stem>_mut_<n>.rs`, with a number of your own for
+   `<n>`. Blank its `// run-rustfix` and `// rustfix-only-machine-applicable`
+   lines rather than deleting them, so that its line numbers stay put.
+2. Copy `<stem>.stderr` to `<stem>_mut_<n>.stderr`, with each `$DIR/<stem>.rs`
+   in it renamed to `$DIR/<stem>_mut_<n>.rs`. Copy no `.diff`.
+3. Mutate the copy, and delete both files once the run is read.
+
 The expected failure is the predicted test failing for the predicted reason.
 For a fixture, the diff compiletest prints for it shows the diagnostics the
-mutation changed, not a compile error in the fixture or another test failing.
+mutation changed, not a compile error in the fixture. Two more changes belong
+to the prediction:
+
+- A diagnostic quotes its source line, so a case that shares its line with
+  the one mutated changes too, in the quoted line and in any suggestion.
+- A mutation to code fails every fixture that holds the shape it breaks,
+  fixtures of other rules included, since a fixture shows every rule that
+  fires on it. Each of those diffs shows the predicted change, on that
+  fixture's own case of the shape.
+
 A failure for any other reason means either the mutation missed its target or
 the test pins something other than its claim. Find out which before going on.
 
@@ -92,9 +116,9 @@ under `--bins` where a binary does, as in a package with no library.
 
 `--test ui` runs the whole `ui/` sweep, since compiletest takes no filter
 here. It reports each fixture's diff on its own, so mutations to several
-fixtures can share one run. Mutations to code cannot share a run: each one
-changes the code that every fixture runs through, so a failure does not show
-which mutation caused it.
+fixtures can share one run, and so can mutations to several copies of one.
+Mutations to code cannot share a run: each one changes the code that every
+fixture runs through, so a failure does not show which mutation caused it.
 
 Never bless while a mutation is in place. `just bless` and
 `PERFECTIONIST_BLESS=true` record whatever the mutant printed, so the test

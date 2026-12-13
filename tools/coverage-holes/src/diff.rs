@@ -75,6 +75,14 @@ impl AddedLines {
     pub(crate) fn lines(&self) -> impl Iterator<Item = u32> + '_ {
         self.runs.iter().cloned().flatten()
     }
+
+    /// Whether the change adds any of `lines`.
+    pub(crate) fn adds_any(&self, lines: RangeInclusive<u32>) -> bool {
+        self.runs
+            .iter()
+            .filter(|run| run.start() <= lines.end())
+            .any(|run| lines.start() <= run.end())
+    }
 }
 
 /// The file the latest file header names.

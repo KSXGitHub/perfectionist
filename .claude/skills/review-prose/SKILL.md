@@ -62,6 +62,12 @@ and judge each hit by reading it whole rather than counting hits.
 Rewrite each violation where it is written, then read the rewrite against the
 conventions again, since a rewrite can break a convention the original kept.
 
+Before rewriting a passage, search the repository for a phrase of it. A copy
+elsewhere can mean that a tool holds the passage to a fixed text, as
+`tools/gen-docs/` holds the doc on a rule's empty `Config`, and the gate then
+fails on a rewrite of one copy. Either rewrite every copy and the fixed text
+together, or leave the passage and name it in the report.
+
 A fix can change a file the repository generates or records:
 
 - A fix to a rule's `declare_tool_lint!` rustdoc or `Config` docs changes

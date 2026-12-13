@@ -1,6 +1,6 @@
 //! The check that the report measured the change.
 
-use super::test_fixtures::{REPORT, Repository, assert_failed, assert_holes, stderr, stdout};
+use super::test_fixtures::{Repository, assert_failed, assert_holes, stderr, stdout};
 use std::fs;
 
 #[test]
@@ -14,7 +14,7 @@ fn file_the_report_does_not_list_named_on_stderr() {
     ]);
     let output = repository.run(&[]);
     assert_eq!(output.status.code(), Some(0), "{output:?}");
-    assert_eq!(stdout(&output), "src/lib.rs:2\n");
+    assert_eq!(stdout(&output), "src/lib.rs:2: a line that never ran\n");
     assert_eq!(
         stderr(&output),
         "coverage-holes: the report does not list these files, so no hole is printed for them:\n\
@@ -28,7 +28,7 @@ fn file_the_report_does_not_list_named_on_stderr() {
 fn empty_report_fails_the_check() {
     let repository = Repository::new(&[("src/lib.rs", "one\n")]);
     repository.write("src/lib.rs", "one\ntwo\n");
-    repository.write(REPORT, "");
+    repository.report(&[]);
     let output = repository.run(&[]);
     assert_failed(
         &output,
@@ -79,7 +79,7 @@ fn change_to_tests_and_fixtures_alone_passes() {
     repository.write("tests/cli.rs", "one\ntwo\n");
     repository.write("ui/fixture.rs", "one\ntwo\n");
     repository.write("src/x/tests.rs", "one\ntwo\n");
-    repository.write(REPORT, "");
+    repository.report(&[]);
     assert_holes(&repository.run(&[]), "");
 }
 
@@ -88,6 +88,6 @@ fn change_that_only_removes_lines_passes() {
     let repository = Repository::new(&[("src/lib.rs", "one\ntwo\n"), ("src/gone.rs", "one\n")]);
     repository.write("src/lib.rs", "one\n");
     fs::remove_file(repository.path().join("src/gone.rs")).expect("delete the file");
-    repository.write(REPORT, "");
+    repository.report(&[]);
     assert_holes(&repository.run(&[]), "");
 }

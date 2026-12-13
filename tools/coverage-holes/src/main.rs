@@ -2,10 +2,11 @@
 //! `.claude/skills/coverage-holes/SKILL.md` describes. The `description`
 //! in `Cargo.toml` says what it prints.
 //!
-//! Each hole goes to stdout as `<path>:<line>`, or as
-//! `<path>:<first>-<last>` for a run of consecutive lines. Before it
-//! prints any, the tool checks that the report measured the change, and
-//! fails without printing a hole when it did not.
+//! Each hole goes to stdout on a line of its own: where it is, as
+//! `<path>:<line>` or `<path>:<first>-<last>` for lines and as
+//! `<path>:<line>:<column>` for a region or a condition, then what never
+//! happened there. Before it prints any, the tool checks that the report
+//! measured the change, and fails without printing a hole when it did not.
 
 use clap::Parser;
 use pipe_trait::Pipe;
@@ -18,19 +19,19 @@ mod diff;
 mod error;
 mod git;
 mod holes;
-mod lcov;
+mod report;
 mod take;
 
 use change::{added_lines, resolve_base};
 use error::{PathList, RuntimeError};
 use git::git_line;
 use holes::{Outcome, find_holes};
-use lcov::Coverage;
+use report::Coverage;
 
 #[derive(Parser)]
 #[clap(about)]
 struct Cli {
-    #[clap(help = "The LCOV report of the coverage run")]
+    #[clap(help = "The report of the coverage run, as `cargo llvm-cov report --json` writes it")]
     report: PathBuf,
     #[clap(
         help = "The revision to diff the working tree against (default: where HEAD left origin/master)"
@@ -49,10 +50,11 @@ fn main() -> ExitCode {
 }
 
 fn run(Cli { report, base }: Cli) -> Result<(), RuntimeError> {
-    let report_text =
-        fs::read_to_string(&report).map_err(|error| RuntimeError::ReadReport(report, error))?;
+    let report_text = fs::read_to_string(&report)
+        .map_err(|error| RuntimeError::ReadReport(report.clone(), error))?;
     let toplevel = git_line(Path::new("."), ["rev-parse", "--show-toplevel"])?.pipe(PathBuf::from);
-    let coverage = Coverage::parse(&report_text, &toplevel).map_err(RuntimeError::ParseReport)?;
+    let coverage = Coverage::parse(&report_text, &toplevel)
+        .map_err(|error| RuntimeError::ParseReport(report, error))?;
     let base = resolve_base(&toplevel, base.as_deref())?;
     let changes = added_lines(&toplevel, &base)?;
     match find_holes(&changes, &coverage) {

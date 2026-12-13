@@ -1,4 +1,4 @@
-//! The `take_*` parsers that the LCOV parser and the diff parser share.
+//! The `take_*` parser that the diff parser reads its numbers with.
 
 use core::str::FromStr;
 

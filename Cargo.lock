@@ -10,6 +10,8 @@ dependencies = [
  "command-extra",
  "derive_more",
  "pipe-trait",
+ "serde",
+ "serde_json",
  "tempfile",
  "text-block-macros",
 ]

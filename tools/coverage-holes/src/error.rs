@@ -1,7 +1,7 @@
 //! The crate's error type. Each variant carries what its message needs to
 //! say what went wrong and what to do about it.
 
-use super::{diff, lcov};
+use super::{diff, report};
 use derive_more::Display;
 use std::path::PathBuf;
 use std::{fmt, io};
@@ -21,11 +21,12 @@ pub(crate) enum RuntimeError {
     },
     #[display("git printed a line that is not UTF-8")]
     GitNonUtf8,
-    #[display("failed to read the LCOV report {}: {_1}", _0.display())]
+    #[display("failed to read the report {}: {_1}", _0.display())]
     ReadReport(PathBuf, io::Error),
     #[display("failed to read the untracked file {_0}: {_1}")]
     ReadUntracked(String, io::Error),
-    ParseReport(lcov::ParseError),
+    #[display("failed to parse the report {}: {_1}", _0.display())]
+    ParseReport(PathBuf, report::ParseError),
     ParseDiff(diff::ParseError),
     #[display(
         "the report did not measure the change, so no hole is printed.\n\

@@ -4,6 +4,7 @@
 
 use super::test_fixtures::{REPORT, Repository, assert_holes, binary, run, stdout};
 use command_extra::CommandExtra;
+use text_block_macros::text_block_fnl;
 
 /// A line the change adds whose text looks like a diff header is still
 /// counted as an added line.
@@ -15,7 +16,10 @@ fn added_line_that_looks_like_a_header() {
         "const TEXT: &str = \"\n++ b/fake.rs\n@@ -1 +1 @@\n\";\n",
     );
     repository.report(&[("src/lib.rs", &[(1, 1), (2, 0), (3, 0)])]);
-    assert_holes(&repository.run(&[]), "src/lib.rs:2-3\n");
+    assert_holes(
+        &repository.run(&[]),
+        "src/lib.rs:2-3: lines that never ran\n",
+    );
 }
 
 /// Paths git quotes, and a path it follows with a tab.
@@ -47,11 +51,11 @@ fn paths_git_quotes() {
     assert_eq!(
         holes,
         [
-            "src/new ü.rs:2",
-            r#"src/q"uote.rs:2"#,
-            "src/tab\tname.rs:2",
-            "src/with space.rs:2",
-            "src/ünï.rs:2",
+            "src/new ü.rs:2: a line that never ran",
+            r#"src/q"uote.rs:2: a line that never ran"#,
+            "src/tab\tname.rs:2: a line that never ran",
+            "src/with space.rs:2: a line that never ran",
+            "src/ünï.rs:2: a line that never ran",
         ],
     );
 }
@@ -85,7 +89,11 @@ fn diff_format_configuration_ignored() {
         ("tools/x.rs", &[(1, 1), (2, 0)]),
         ("src/ünï.rs", &[(1, 1), (2, 0)]),
     ]);
-    let expected = "src/lib.rs:2\nsrc/ünï.rs:2\ntools/x.rs:2\n";
+    let expected = text_block_fnl! {
+        "src/lib.rs:2: a line that never ran"
+        "src/ünï.rs:2: a line that never ran"
+        "tools/x.rs:2: a line that never ran"
+    };
     assert_holes(&repository.run(&[]), expected);
     let report = repository.path().join(REPORT);
     let report = report.to_str().expect("a UTF-8 path");
@@ -101,11 +109,23 @@ fn diff_context_switched_off() {
     repository.git(&["config", "diff.interHunkContext", "10"]);
     repository.write("src/lib.rs", "x\na\nb\nc\ny\n");
     repository.report(&[("src/lib.rs", &[(1, 0), (2, 1), (3, 0), (4, 0), (5, 0)])]);
-    assert_holes(&repository.run(&[]), "src/lib.rs:1\nsrc/lib.rs:5\n");
+    assert_holes(
+        &repository.run(&[]),
+        text_block_fnl! {
+            "src/lib.rs:1: a line that never ran"
+            "src/lib.rs:5: a line that never ran"
+        },
+    );
     let output = binary(repository.path())
         .with_env("GIT_DIFF_OPTS", "--unified=3")
         .with_arg(REPORT)
         .output()
         .expect("spawn coverage-holes");
-    assert_holes(&output, "src/lib.rs:1\nsrc/lib.rs:5\n");
+    assert_holes(
+        &output,
+        text_block_fnl! {
+            "src/lib.rs:1: a line that never ran"
+            "src/lib.rs:5: a line that never ran"
+        },
+    );
 }

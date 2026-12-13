@@ -3,6 +3,7 @@
 
 use command_extra::CommandExtra;
 use pipe_trait::Pipe;
+use serde_json::{Value, json};
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -28,7 +29,10 @@ const COMMITTER: [&str; 6] = [
 
 /// The report's name inside the repository. It is no Rust file, so the
 /// change never includes it.
-pub(super) const REPORT: &str = "coverage.lcov";
+pub(super) const REPORT: &str = "coverage.json";
+
+/// A report that lists no source file.
+pub(super) const EMPTY_REPORT: &str = r#"{"data": []}"#;
 
 pub(super) struct Repository {
     dir: TempDir,
@@ -82,23 +86,45 @@ impl Repository {
     }
 
     /// Writes a report that lists, for each path, the given lines with the
-    /// given counts. A relative path is written under the absolute path
-    /// llvm-cov would write, from the top level as git prints it.
+    /// given counts. Each line's region ends on that line, so no count
+    /// reaches another line.
     pub(super) fn report(&self, files: &[(&str, &[(u32, u64)])]) {
+        let files = files
+            .iter()
+            .map(|&(path, lines)| {
+                let segments: Value = lines
+                    .iter()
+                    .flat_map(|&(line, count)| {
+                        [
+                            json!([line, 1, count, true, true, false]),
+                            json!([line, 2, 0, false, false, false]),
+                        ]
+                    })
+                    .collect();
+                (path, segments, json!([]))
+            })
+            .collect();
+        self.export(files);
+    }
+
+    /// Writes a report that lists, for each path, the given segments and
+    /// branches, as llvm-cov's JSON export writes them. A relative path is
+    /// written under the absolute path llvm-cov would write, from the top
+    /// level as git prints it.
+    pub(super) fn export(&self, files: Vec<(&str, Value, Value)>) {
         let toplevel = self.git(&["rev-parse", "--show-toplevel"]);
-        let mut text = String::from("TN:\n");
-        for (path, lines) in files {
-            if path.starts_with('/') {
-                text.push_str(&format!("SF:{path}\n"));
-            } else {
-                text.push_str(&format!("SF:{toplevel}/{path}\n"));
-            }
-            for (line, count) in lines.iter() {
-                text.push_str(&format!("DA:{line},{count}\n"));
-            }
-            text.push_str("end_of_record\n");
-        }
-        self.write(REPORT, &text);
+        let files: Vec<Value> = files
+            .into_iter()
+            .map(|(path, segments, branches)| {
+                let filename = if path.starts_with('/') {
+                    path.to_owned()
+                } else {
+                    format!("{toplevel}/{path}")
+                };
+                json!({ "filename": filename, "segments": segments, "branches": branches })
+            })
+            .collect();
+        self.write(REPORT, &json!({ "data": [{ "files": files }] }).to_string());
     }
 
     /// Runs the binary at the top level on the report, with `args` after
