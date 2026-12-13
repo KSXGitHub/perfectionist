@@ -76,10 +76,6 @@ declare_tool_lint! {
     ///   buffers. A third-party type's equality could compare
     ///   anything, so no rewrite of it preserves a known answer.
     ///
-    /// The suggestion is `MaybeIncorrect`. It drops the conversion
-    /// and nothing else, so an import the conversion named can be
-    /// left with no other use in the file.
-    ///
     /// ### Why restrict this?
     ///
     /// This is a stylistic preference, not a correctness issue. Every
