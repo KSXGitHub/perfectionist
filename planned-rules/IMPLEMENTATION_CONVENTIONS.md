@@ -1021,24 +1021,22 @@ out of scope for the catalogue.
 
 ## Shipped docs describe behaviour, not pass machinery
 
-`tools/gen-docs/` renders a rule's shipped docs verbatim into the
-in-tree catalogue (`rules/<rule>.md`) and the docs site, so they must
-describe *what* the rule flags and *why*, and never *how* the pass
-is implemented. "Late pass", "pre-expansion", "lowering", "name
-resolution", "HIR node", the queue/anchor mechanism, and the like
-mean nothing to a catalogue reader. When a
-user-observable limitation *stems* from the implementation, state the
-limitation behaviourally (e.g. "resolved crate-wide rather than
-per-module") and drop the mechanism that causes it ("the pass runs
-pre-expansion and does not consult name resolution").
+A shipped doc must describe *what* the rule and its knobs do and
+*why*, and never *how* the pass is implemented. "Late pass",
+"pre-expansion", "lowering", "name resolution", "HIR node", the
+queue/anchor mechanism, and the like mean nothing to a consumer.
+When a limitation the consumer observes *stems* from the
+implementation, state the limitation behaviourally (e.g. "resolved
+crate-wide rather than per-module") and drop the mechanism that
+causes it ("the pass runs pre-expansion and does not consult name
+resolution").
 
-The convention covers shipped docs, the `declare_tool_lint!` block
-among them. Docs on *internal* items (queue structs,
-`register_pass`/`register_lint`, `emit` helpers, source walkers)
-never reach users, so they describe implementation freely. And a doc
-may name a *rustc* mechanism the user observes directly
-(`unfulfilled_lint_expectations` notes, `unknown_lints`): that is
-behaviour the consumer sees, not this plugin's pass internals.
+A consumer never reads the docs on *internal* items (queue structs,
+`register_pass`/`register_lint`, `emit` helpers, source walkers), so
+those describe implementation freely. And a doc may name a *rustc*
+mechanism the consumer observes directly
+(`unfulfilled_lint_expectations` notes, `unknown_lints`), since that
+is behaviour rather than this plugin's pass machinery.
 
 Which docs count as shipped, and what else a shipped doc may not name,
 are settled in
