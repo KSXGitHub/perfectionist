@@ -93,8 +93,8 @@ file under `external_when_long`; always active. Defaults to `50`.
 - _Type:_ `float`
 - _Optional_
 
-Optional relative cap: the share `inline_test_lines / file_lines`
-a file's inline tests may occupy under `external_when_long`.
+Optional relative cap: the share of a file's lines that its
+inline tests may occupy under `external_when_long`.
 Accepted values are `0.0 <= x < 1.0`; omit the key to disable the
 relative cap (the default).
 

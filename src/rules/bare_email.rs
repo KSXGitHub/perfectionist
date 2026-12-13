@@ -63,8 +63,8 @@ enum Style {
     /// Combine both, as `<mailto:user@example.com>`.
     Both,
     /// Accept any of the three wrapped forms (`<email>`,
-    /// `mailto:email`, or `<mailto:email>`); the autofix emits two
-    /// `MaybeIncorrect` suggestions for the author to pick from.
+    /// `mailto:email`, or `<mailto:email>`); the autofix shows two
+    /// suggestions for the author to pick from, and applies neither.
     Either,
     /// Forbid email addresses outright, with no autofix, just a help
     /// note recommending the address be moved to an external file
