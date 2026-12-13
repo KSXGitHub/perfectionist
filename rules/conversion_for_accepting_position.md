@@ -52,9 +52,10 @@ Left alone:
 - An allocating conversion, `to_owned` and `PathBuf::from`
   among them. A comparison that creates an owned value is
   `clippy::cmp_owned`'s.
-- A conversion whose source or target type this rule cannot
-  name. A third-party type's equality could compare anything,
-  so no rewrite of it preserves a known answer.
+- A comparison that involves a type outside the standard
+  library's strings, OS strings, paths, C strings and byte
+  buffers. A third-party type's equality could compare
+  anything, so no rewrite of it preserves a known answer.
 
 The suggestion is `MaybeIncorrect`. It drops the conversion
 and nothing else, so an import the conversion named can be
@@ -86,8 +87,8 @@ this rule reads, which allocate nothing.
 
 `clippy::useless_conversion` and `clippy::useless_asref` report
 a conversion whose type before and after are the **same**. This
-rule reports only where they differ, so it is a widening of
-those rather than a refinement of either.
+rule reports only where they differ, so it covers ground they
+leave rather than refining either.
 
 ## Example
 
