@@ -108,13 +108,13 @@ declare_tool_lint! {
     ///         .collect()
     /// }
     /// ```
-    pub perfectionist::LITERAL_ONLY_PARAMETER,
+    pub perfectionist::CONSTANT_BRANCH_PARAMETER,
     Warn,
     "`bool` or `Option` parameter the body branches on and no call site computes",
     report_in_external_macro: false
 }
 
-const CONFIG_KEY: &str = "perfectionist::literal_only_parameter";
+const CONFIG_KEY: &str = "perfectionist::constant_branch_parameter";
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "snake_case")]
@@ -241,7 +241,7 @@ struct Candidate {
     parameters: Vec<Parameter>,
 }
 
-pub struct LiteralOnlyParameter {
+pub struct ConstantBranchParameter {
     config: Config,
     candidates: HashMap<LocalDefId, Candidate>,
     calls: HashMap<LocalDefId, Vec<Vec<Argument>>>,
@@ -252,18 +252,18 @@ pub struct LiteralOnlyParameter {
     callees: HashSet<HirId>,
 }
 
-impl_lint_pass!(LiteralOnlyParameter => [LITERAL_ONLY_PARAMETER]);
+impl_lint_pass!(ConstantBranchParameter => [CONSTANT_BRANCH_PARAMETER]);
 
-impl Register for rule::LiteralOnlyParameter {
+impl Register for rule::ConstantBranchParameter {
     const DEFAULT_STATE: DefaultState = DefaultState::Active;
 
     fn register_lint(lint_store: &mut LintStore) {
-        lint_store.register_lints(&[LITERAL_ONLY_PARAMETER]);
+        lint_store.register_lints(&[CONSTANT_BRANCH_PARAMETER]);
     }
 
     fn register_pass(lint_store: &mut LintStore) {
         lint_store.register_late_lint_pass(Box::new(|_| {
-            Box::new(LiteralOnlyParameter {
+            Box::new(ConstantBranchParameter {
                 config: dylint_linting::config_or_default(CONFIG_KEY),
                 candidates: HashMap::new(),
                 calls: HashMap::new(),
@@ -274,7 +274,7 @@ impl Register for rule::LiteralOnlyParameter {
     }
 }
 
-impl<'tcx> LateLintPass<'tcx> for LiteralOnlyParameter {
+impl<'tcx> LateLintPass<'tcx> for ConstantBranchParameter {
     fn check_fn(
         &mut self,
         cx: &LateContext<'tcx>,
@@ -447,7 +447,7 @@ impl<'tcx> LateLintPass<'tcx> for LiteralOnlyParameter {
     }
 }
 
-impl LiteralOnlyParameter {
+impl ConstantBranchParameter {
     /// Record one call of `def_id`, aligning `args` to the body's
     /// parameters: a method call's receiver is parameter zero.
     fn record_call<'tcx>(
@@ -669,14 +669,14 @@ fn emit(
         let breakdown = breakdown.join(", ");
         (
             format!(
-                "parameter `{name}` of `{function}` is only ever passed a literal: {breakdown}",
+                "parameter `{name}` of `{function}` is only ever passed a constant: {breakdown}",
             ),
             advice.helps(),
         )
     };
     span_lint_hir_and_then(
         cx,
-        LITERAL_ONLY_PARAMETER,
+        CONSTANT_BRANCH_PARAMETER,
         candidate.hir_id,
         parameter.span,
         message,

@@ -1,9 +1,9 @@
-//! Integration tests for `literal_only_parameter`. Whether a function
+//! Integration tests for `constant_branch_parameter`. Whether a function
 //! is reachable from the crate's public API, and whether it is test
 //! code, both need a real crate layout, so these run a minimal Cargo
 //! project through `cargo dylint --all -- --all-targets`, the way
 //! `tests/needless_borrowed_parameters.rs` does it. The default-config
-//! sweep lives in `ui/literal_only_parameter.rs`.
+//! sweep lives in `ui/constant_branch_parameter.rs`.
 
 pub mod _utils;
 
@@ -13,7 +13,7 @@ use text_block_macros::text_block_fnl;
 /// A library with an exported function, a private one, and a
 /// `#[cfg(test)]` helper, each with a `verbose: bool` that every call
 /// site passes as a literal.
-const LIB: &str = include_str!("fixtures/literal_only_parameter/lib.rs");
+const LIB: &str = include_str!("fixtures/constant_branch_parameter/lib.rs");
 
 fn run(package_name: &str, config: &str) -> String {
     let (_temp, stderr, success) = run_project_with_config(
@@ -48,7 +48,7 @@ fn assert_not_flagged(stderr: &str, function: &str) {
 /// `#[cfg(test)]` module.
 #[test]
 fn private_functions_are_judged_and_exported_ones_are_not() {
-    let stderr = run("fixture_lop_default", "");
+    let stderr = run("fixture_cbp_default", "");
     assert_flagged(&stderr, "private");
     assert_not_flagged(&stderr, "exported");
     assert_not_flagged(&stderr, "probe");
@@ -65,7 +65,7 @@ fn private_functions_are_judged_and_exported_ones_are_not() {
 /// differently and both readings are reported, as the rustdoc says.
 #[test]
 fn a_parameter_is_reported_once_across_both_targets() {
-    let stderr = run("fixture_lop_once", "");
+    let stderr = run("fixture_cbp_once", "");
     let reports = stderr.matches("of `private` is").count();
     assert_eq!(reports, 1, "expected one report; stderr was:\n{stderr}");
 }
@@ -73,9 +73,9 @@ fn a_parameter_is_reported_once_across_both_targets() {
 #[test]
 fn exempt_tests_false_judges_test_code() {
     let stderr = run(
-        "fixture_lop_test_judged",
+        "fixture_cbp_test_judged",
         text_block_fnl! {
-            r#"["perfectionist::literal_only_parameter"]"#
+            r#"["perfectionist::constant_branch_parameter"]"#
             "exempt_tests = false"
         },
     );
@@ -86,12 +86,12 @@ fn exempt_tests_false_judges_test_code() {
 #[test]
 fn calls_before_declarations_are_counted() {
     let (_temp, stderr, success) = run_project_with_config(
-        "fixture_lop_forward_calls",
+        "fixture_cbp_forward_calls",
         cargo_manifest_dir(),
         &shared_target_dir(),
         &[(
             "src/lib.rs",
-            include_str!("fixtures/literal_only_parameter/forward_calls.rs"),
+            include_str!("fixtures/constant_branch_parameter/forward_calls.rs"),
         )],
         "",
     );

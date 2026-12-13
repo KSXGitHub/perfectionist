@@ -517,12 +517,12 @@ pub fn synth_unconsumed_into_conversion(input: TokenStream) -> TokenStream {
     synth_field_borrow(attr_span, "into_s")
 }
 
-/// `#[derive(SynthLiteralOnlyParameter)]` +
-/// `#[synth_literal_only_parameter]` → a free
+/// `#[derive(SynthConstantBranchParameter)]` +
+/// `#[synth_constant_branch_parameter]` → a free
 /// `fn synth_render(verbose: bool) -> u32` whose every token inherits
-/// the user-span of `synth_literal_only_parameter`.
+/// the user-span of `synth_constant_branch_parameter`.
 ///
-/// The calls are the fixture's own, so `literal_only_parameter` reads
+/// The calls are the fixture's own, so `constant_branch_parameter` reads
 /// two literals the author really wrote and the argument side's guard
 /// passes. What comes from the expansion is the declaration, whose
 /// `def_span` and whose parameter span both read as user-written, so
@@ -530,11 +530,11 @@ pub fn synth_unconsumed_into_conversion(input: TokenStream) -> TokenStream {
 /// to find and `check_fn`'s `is_from_proc_macro` is the only thing
 /// left stopping the diagnostic. A derive synthesising the calls as
 /// well would be spared by either guard and so pin neither;
-/// `SynthLiteralOnlyArgument` is the mirror of this one.
-#[proc_macro_derive(SynthLiteralOnlyParameter, attributes(synth_literal_only_parameter))]
-pub fn synth_literal_only_parameter(input: TokenStream) -> TokenStream {
-    let attr_span = find_attr_span(input, "synth_literal_only_parameter").expect(
-        "`#[derive(SynthLiteralOnlyParameter)]` requires a `#[synth_literal_only_parameter]`",
+/// `SynthConstantBranchArgument` is the mirror of this one.
+#[proc_macro_derive(SynthConstantBranchParameter, attributes(synth_constant_branch_parameter))]
+pub fn synth_constant_branch_parameter(input: TokenStream) -> TokenStream {
+    let attr_span = find_attr_span(input, "synth_constant_branch_parameter").expect(
+        "`#[derive(SynthConstantBranchParameter)]` requires a `#[synth_constant_branch_parameter]`",
     );
     let source = r"
         fn synth_render(verbose: bool) -> u32 {
@@ -1036,26 +1036,26 @@ pub fn synth_doc_comment(input: TokenStream) -> TokenStream {
     wrap_const_block(body)
 }
 
-/// `#[derive(SynthLiteralOnlyArgument)]` +
-/// `#[synth_literal_only_argument]` → a function calling the fixture's
+/// `#[derive(SynthConstantBranchArgument)]` +
+/// `#[synth_constant_branch_argument]` → a function calling the fixture's
 /// own `user_target` twice with `true`, every token of it inheriting
-/// the user-span of `synth_literal_only_argument`.
+/// the user-span of `synth_constant_branch_argument`.
 ///
-/// Where `SynthLiteralOnlyParameter` synthesises the callee as well as
+/// Where `SynthConstantBranchParameter` synthesises the callee as well as
 /// the calls, this one synthesises only the calls: `user_target` is
-/// hand-written in the fixture, so `literal_only_parameter`'s
+/// hand-written in the fixture, so `constant_branch_parameter`'s
 /// definition side sees nothing from an expansion and every guard it
 /// has passes. What reaches the rule from the expansion is the `true`
 /// arguments alone, each carrying a user span, which is the shape the
 /// argument side's own guard governs.
-#[proc_macro_derive(SynthLiteralOnlyArgument, attributes(synth_literal_only_argument))]
-pub fn synth_literal_only_argument(input: TokenStream) -> TokenStream {
-    let attr_span = find_attr_span(input, "synth_literal_only_argument").expect(
-        "`#[derive(SynthLiteralOnlyArgument)]` requires a `#[synth_literal_only_argument]`",
+#[proc_macro_derive(SynthConstantBranchArgument, attributes(synth_constant_branch_argument))]
+pub fn synth_constant_branch_argument(input: TokenStream) -> TokenStream {
+    let attr_span = find_attr_span(input, "synth_constant_branch_argument").expect(
+        "`#[derive(SynthConstantBranchArgument)]` requires a `#[synth_constant_branch_argument]`",
     );
     let source = r"
         const _: () = {
-            fn _synth_literal_only_argument_use() -> u32 {
+            fn _synth_constant_branch_argument_use() -> u32 {
                 user_target(true) + user_target(true)
             }
         };

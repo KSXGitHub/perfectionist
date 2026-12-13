@@ -1,6 +1,6 @@
 // aux-build:proc_macro_synth_binding.rs
 
-// Regression test: `literal_only_parameter` must not read an argument a
+// Regression test: `constant_branch_parameter` must not read an argument a
 // proc-macro derive synthesised as the literal it is written as, where
 // the expansion stamps the user's span on it. The rustdoc says an
 // argument a macro's body writes counts as computed, and a span check
@@ -12,7 +12,7 @@
 //
 // `user_target` below is hand-written, so every guard on the rule's
 // definition side passes and the argument side's guard is the only
-// thing stopping the diagnostic. The `SynthLiteralOnlyArgument` derive
+// thing stopping the diagnostic. The `SynthConstantBranchArgument` derive
 // imported below synthesises its two calls, each passing `true`, which
 // is the shape the rule reports when hand-written: without the guard it
 // reports `user_target`'s own parameter, which the author cannot change
@@ -22,14 +22,14 @@
 
 extern crate proc_macro_synth_binding;
 
-use proc_macro_synth_binding::SynthLiteralOnlyArgument;
+use proc_macro_synth_binding::SynthConstantBranchArgument;
 
 fn user_target(flag: bool) -> u32 {
     if flag { 1 } else { 0 }
 }
 
-#[derive(SynthLiteralOnlyArgument)]
-#[synth_literal_only_argument]
-struct UsesSynthLiteralOnlyArgument;
+#[derive(SynthConstantBranchArgument)]
+#[synth_constant_branch_argument]
+struct UsesSynthConstantBranchArgument;
 
 fn main() {}

@@ -1,6 +1,6 @@
 // aux-build:proc_macro_synth_binding.rs
 
-// Regression test: `literal_only_parameter` must not report a parameter
+// Regression test: `constant_branch_parameter` must not report a parameter
 // a proc-macro derive declared, where the expansion stamps the user's
 // span on it. The rule reports at the parameter's own span, so a
 // user-spanned parameter slips past `report_in_external_macro: false`;
@@ -13,18 +13,18 @@
 // author's own span and the rule's argument-side guard passes on it.
 // That leaves `check_fn`'s guard as the only thing stopping the
 // diagnostic, which is what makes this fixture fail when that guard is
-// removed. `ui/literal_only_argument_proc_macro.rs` is the mirror,
+// removed. `ui/constant_branch_argument_proc_macro.rs` is the mirror,
 // synthesising the calls against a hand-written callee.
 
 #![allow(dead_code, unused, reason = "ui fixture")]
 
 extern crate proc_macro_synth_binding;
 
-use proc_macro_synth_binding::SynthLiteralOnlyParameter;
+use proc_macro_synth_binding::SynthConstantBranchParameter;
 
-#[derive(SynthLiteralOnlyParameter)]
-#[synth_literal_only_parameter]
-struct UsesSynthLiteralOnlyParameter;
+#[derive(SynthConstantBranchParameter)]
+#[synth_constant_branch_parameter]
+struct UsesSynthConstantBranchParameter;
 
 fn calls_synth_render() -> u32 {
     synth_render(true) + synth_render(true)

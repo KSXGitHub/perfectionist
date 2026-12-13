@@ -46,6 +46,10 @@ Lint-control attributes use the `perfectionist::` namespace.
 
   getter returns an owned copy of a field where a borrow would serve
 
+- [`constant_branch_parameter`](./constant_branch_parameter.md) (default: `active`).
+
+  `bool` or `Option` parameter the body branches on and no call site computes
+
 - [`core_instead_of_std`](./core_instead_of_std.md) (default: `inactive`).
 
   item named through `core` or `alloc` instead of `std`
@@ -93,10 +97,6 @@ Lint-control attributes use the `perfectionist::` namespace.
 - [`lint_attribute_trailing_comment`](./lint_attribute_trailing_comment.md) (default: `active`).
 
   trailing comment on a lint-level attribute should be lifted into a `reason = "..."` field
-
-- [`literal_only_parameter`](./literal_only_parameter.md) (default: `active`).
-
-  `bool` or `Option` parameter the body branches on and no call site computes
 
 - [`macro_trailing_comma`](./macro_trailing_comma.md) (default: `active`).
 
