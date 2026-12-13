@@ -76,13 +76,12 @@ impl Consumer {
 /// is measured against.
 ///
 /// The caller tries both operand orders, since either side may carry
-/// the literal. Which order it passed is read back off the spans: the
-/// two operands of one comparison stand in source order, so the
-/// literal leads exactly where `other` starts before `operand`.
+/// the literal.
 pub(super) fn literal_operand<'tcx>(
     cx: &LateContext<'tcx>,
     operand: &'tcx Expr<'tcx>,
     other: &'tcx Expr<'tcx>,
+    literal_leads: bool,
 ) -> Option<(&'tcx Expr<'tcx>, Converted<'tcx>, Consumer)> {
     let consumed = peel_unwrap(operand);
     let found = converted(cx, consumed)?;
@@ -95,7 +94,7 @@ pub(super) fn literal_operand<'tcx>(
             comparand: other.span,
             literal,
             drops_panic: consumed.hir_id != operand.hir_id,
-            literal_leads: other.span.lo() < operand.span.lo(),
+            literal_leads,
         },
     ))
 }
