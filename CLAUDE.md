@@ -401,6 +401,21 @@ crate. The recurring violations:
   link, so no `cargo doc` run flags it. But `gen-docs` has no
   resolver, and the catalogue and the site render the brackets
   literally, where it reads as a typo. State the behaviour instead.
+- **Implementation vocabulary.** rustc and Clippy reach the consumer
+  as a command, a lint and a diagnostic, and this plugin reaches the
+  consumer as what it flags. The consumer never reads their source,
+  so a name that exists only there means nothing to the consumer.
+  Among such names are a `rustc_errors::Applicability` variant, a HIR
+  type such as `GenericParamKind`, a `clippy_utils` function, the code
+  path by which another lint skips a case, this plugin's
+  [pass machinery](planned-rules/IMPLEMENTATION_CONVENTIONS.md#shipped-docs-describe-behaviour-not-pass-machinery),
+  a word its own code uses for a shape (an "atom", a "node"), and the
+  Rust spelling of a config value that `dylint.toml` spells
+  otherwise. Say what the consumer observes instead: an autofix is
+  applied by `cargo dylint --fix`, or shown but not applied, and a
+  Clippy lint is described by what it flags and what it never flags.
+  A search of `rules/` for `MachineApplicable`, `MaybeIncorrect` or
+  `HasPlaceholders` should come back empty.
 - **A project the rule was distilled from.** A consumer has never
   heard of it, so `matches <project>'s policy` says nothing about what
   a knob does, and "both source projects" has no antecedent at all.
