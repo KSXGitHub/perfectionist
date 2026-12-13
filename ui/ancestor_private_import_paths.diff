@@ -16,7 +16,7 @@
  
          pub struct Foo(pub Option<Box<Bar>>);
      }
-@@ -97,35 +97,35 @@ mod outer {
+@@ -97,39 +97,39 @@ mod outer {
  
      mod inner {
          // Bad: a `use` of the parent's private import.
@@ -52,6 +52,11 @@
 +            crate::origin::LIMIT
          }
  
+         // Bad: the grandparent's import, through `super::super`. The
+         // second `super` is not taken for a name the parent binds.
+-        use super::super::LIMIT;
++        use super::super::origin::LIMIT;
+ 
          // Bad: a derive copies the field's type into its impl, which
          // is still reported once.
          #[derive(Clone)]
@@ -60,7 +65,7 @@
  
          // Not flagged: re-exports written with a visibility, at
          // `outer` and at the crate root.
-@@ -197,7 +197,7 @@ mod globbed {
+@@ -211,7 +211,7 @@ mod globbed {
  
      mod inner {
          // Bad: a name the parent binds through a private glob.

@@ -186,6 +186,22 @@ LL |             crate::origin::LIMIT
 warning: path names an item through a private import in an ancestor module
   --> $DIR/ancestor_private_import_paths.rs:LL:CC
    |
+LL |         use super::super::LIMIT;
+   |                           ^^^^^
+   |
+note: the ancestor module imports the item privately here
+  --> $DIR/ancestor_private_import_paths.rs:LL:CC
+   |
+LL | use origin::LIMIT;
+   |     ^^^^^^^^^^^^^
+help: name the item by the path the private import writes
+   |
+LL |         use super::super::origin::LIMIT;
+   |                           ++++++++
+
+warning: path names an item through a private import in an ancestor module
+  --> $DIR/ancestor_private_import_paths.rs:LL:CC
+   |
 LL |         struct Wrapper(super::Thing);
    |                               ^^^^^
    |

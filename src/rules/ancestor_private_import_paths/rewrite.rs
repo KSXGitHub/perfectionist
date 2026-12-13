@@ -26,15 +26,15 @@
 //! and a first segment that is one of the ancestor's own imports, which
 //! the rewritten path would go through in turn.
 //!
-//! Neither splice holds in the 2015 edition, where a `use` path starts
-//! at the crate root and any other path at the module it is written in,
-//! so the same text names different things in the two positions. Code
-//! from that edition gets no rewrite either.
+//! No splice holds in the 2015 edition, where a `use` path starts at the
+//! crate root and any other path at the module it is written in, so the
+//! same text names different things in the two positions. Code from that
+//! edition gets no rewrite.
 
 use super::trigger::Reached;
 use rustc_errors::Applicability;
+use rustc_hir::PathSegment;
 use rustc_hir::def::{DefKind, Res};
-use rustc_hir::{ItemKind, PathSegment};
 use rustc_lint::{LateContext, LintContext};
 use rustc_middle::ty::TyCtxt;
 use rustc_span::def_id::{LocalDefId, LocalModDefId};
@@ -74,12 +74,10 @@ pub(super) fn build(
     cx: &LateContext<'_>,
     module: LocalModDefId,
     segments: &[PathSegment<'_>],
-    reached: &Reached,
+    reached: &Reached<'_>,
     binding: Option<Ident>,
 ) -> Offer {
-    let Some(flagged) = segments.get(reached.index) else {
-        return Offer::Nothing;
-    };
+    let flagged = reached.segment;
     // A `use` with no `as` binds its last segment's name, which a
     // rewrite of that segment changes when the ancestor imported the
     // item under a rename. An `as` written on the path stays where it
@@ -90,7 +88,7 @@ pub(super) fn build(
                 .last()
                 .is_some_and(|last| last.ident.span == binding.span)
     });
-    match splice(cx.tcx, module, reached, flagged) {
+    match splice(cx.tcx, module, reached) {
         Some(Splice::Relative(target)) => Offer::Fix(Fix {
             span: flagged.ident.span,
             replacement: with_as(&target, unwritten),
@@ -119,15 +117,10 @@ pub(super) fn build(
 
 /// How the ancestor's import path splices into the flagged path, or
 /// `None` where it does not (see the module docs).
-fn splice(
-    tcx: TyCtxt<'_>,
-    module: LocalModDefId,
-    reached: &Reached,
-    flagged: &PathSegment<'_>,
-) -> Option<Splice> {
-    let ItemKind::Use(import_path, _) = tcx.hir_expect_item(reached.import).kind else {
-        return None;
-    };
+fn splice(tcx: TyCtxt<'_>, module: LocalModDefId, reached: &Reached<'_>) -> Option<Splice> {
+    let flagged = reached.segment;
+    // A `Single` or `Glob` link is a `use` item.
+    let (import_path, _) = tcx.hir_expect_item(reached.import).expect_use();
     let head = import_path.segments.first()?;
     if !(head.ident.span.at_least_rust_2018() && flagged.ident.span.at_least_rust_2018()) {
         return None;
@@ -183,15 +176,15 @@ fn with_as(path: &[Ident], binding: Option<Ident>) -> String {
 /// The span from the path's first segment through the flagged one,
 /// when it is one run of source. A brace-list leaf's prefix sits before
 /// the brace its siblings share, so its run includes the `{`.
+///
+/// The segments share one syntax context, since the rule skips every
+/// path in which a macro wrote a segment.
 fn contiguous_prefix(
     cx: &LateContext<'_>,
     segments: &[PathSegment<'_>],
     flagged: &PathSegment<'_>,
 ) -> Option<Span> {
     let first = segments.first()?.ident.span;
-    if first.is_dummy() || !first.eq_ctxt(flagged.ident.span) {
-        return None;
-    }
     let span = first.to(flagged.ident.span);
     let source = cx.sess().source_map().span_to_snippet(span).ok()?;
     (!source.contains('{')).then_some(span)

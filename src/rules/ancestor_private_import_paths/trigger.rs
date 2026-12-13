@@ -7,8 +7,8 @@
 //! `reexport_chain` is empty is a definition; otherwise the first link
 //! of the chain is the module's own import.
 //!
-//! Whether that import is private is read from the `use` item as
-//! written rather than from the binding's visibility. At the crate
+//! Whether the module's import is private is read from the `use` item
+//! as written rather than from the binding's visibility. At the crate
 //! root, `pub(crate) use` and a plain `use` bind with the same
 //! visibility, restricted to the root, though only the first was
 //! written to be named crate-wide; and inside a module `pub(in ...)`
@@ -25,9 +25,11 @@ use rustc_span::def_id::{CRATE_DEF_ID, DefId, LocalDefId, LocalModDefId};
 use rustc_span::{Symbol, kw};
 
 /// A segment reached through an ancestor's private import.
-pub(super) struct Reached {
+pub(super) struct Reached<'path> {
     /// The segment's position in the path.
     pub(super) index: usize,
+    /// The segment itself.
+    pub(super) segment: &'path PathSegment<'path>,
     /// The ancestor module holding the private import.
     pub(super) ancestor: LocalDefId,
     /// The `use` item the segment resolves through.
@@ -42,12 +44,12 @@ pub(super) struct Reached {
 /// `leaf` holds every resolution of the last segment: a `use` binds
 /// each namespace its name resolves in, and the segment is reported
 /// only when all of them go through the same import.
-pub(super) fn find(
+pub(super) fn find<'path>(
     tcx: TyCtxt<'_>,
     module: LocalModDefId,
-    segments: &[PathSegment<'_>],
+    segments: &'path [PathSegment<'path>],
     leaf: &[Res],
-) -> Option<Reached> {
+) -> Option<Reached<'path>> {
     let last = segments.len().checked_sub(1)?;
     let mut owner = None;
     for (index, segment) in segments.iter().enumerate() {
@@ -62,6 +64,7 @@ pub(super) fn find(
             {
                 return Some(Reached {
                     index,
+                    segment,
                     ancestor,
                     import,
                     glob,

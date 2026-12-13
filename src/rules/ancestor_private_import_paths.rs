@@ -1,5 +1,5 @@
 //! `perfectionist::ancestor_private_import_paths`: flag a path that
-//! names its item through a private `use` in an ancestor module,
+//! names its item through a private import in an ancestor module,
 //! which the path's module can see only because it is a descendant of
 //! that ancestor.
 //!
@@ -32,7 +32,7 @@ use rewrite::Offer;
 declare_tool_lint! {
     /// ### What it does
     ///
-    /// Flags a path that names an item through a private `use` in an
+    /// Flags a path that names an item through a private import in an
     /// ancestor module. A module can see its ancestors' private
     /// bindings, imports included, so `super::Thing` compiles when the
     /// parent only holds `Thing` because it wrote `use crate::origin::Thing;`
@@ -68,12 +68,12 @@ declare_tool_lint! {
     ///   `Thing` through it, so a one-line deletion becomes an edit to
     ///   files that never mentioned the ancestor's import.
     /// - **The import was not written as an interface.** A `pub use` is
-    ///   a decision to offer a name at a second place. A private `use`
-    ///   is a module's own convenience, and nothing marks that
+    ///   a decision to offer a name at a second place. A private
+    ///   import is a module's own convenience, and nothing marks that
     ///   descendants have come to depend on it.
     ///
     /// Naming the item where the ancestor's import found it leaves the
-    /// ancestor's `use` used only by the ancestor, so `unused_imports`
+    /// ancestor's import used only by the ancestor, so `unused_imports`
     /// reports it as soon as the ancestor stops reading it.
     ///
     /// The rewrite names the item by the path the ancestor's import
@@ -148,7 +148,7 @@ struct Config {}
 /// The message of every diagnostic the rule emits.
 const MESSAGE: &str = "path names an item through a private import in an ancestor module";
 
-/// Points at the ancestor's `use` the path resolves through.
+/// Points at the ancestor's import the path resolves through.
 const NOTE: &str = "the ancestor module imports the item privately here";
 
 /// Labels the rewrite, whichever way it is spliced in.
@@ -162,10 +162,11 @@ pub struct AncestorPrivateImportPaths;
 impl_lint_pass!(AncestorPrivateImportPaths => [ANCESTOR_PRIVATE_IMPORT_PATHS]);
 
 impl Register for rule::AncestorPrivateImportPaths {
-    /// Active by default. A path the ancestor's import can be inlined
-    /// into always has a rewrite naming the same item, and the
-    /// deliberate case, a module keeping a private import for its
-    /// descendants to share, is one `#[expect]` at that module.
+    /// Active by default. A descendant can always name the item where
+    /// the ancestor's import found it, so no code needs the path the
+    /// rule reports, and the deliberate case, a module keeping a
+    /// private import for its descendants to share, is one `#[expect]`
+    /// at that module.
     const DEFAULT_STATE: DefaultState = DefaultState::Active;
 
     fn register_lint(lint_store: &mut LintStore) {
@@ -220,14 +221,21 @@ fn check(
     leaf: &[Res],
     binding: Option<Ident>,
 ) {
-    if span.from_expansion() || hir_in_external_macro(cx, hir_id, span) {
+    // A macro that wrote any segment of the path wrote the path, even
+    // where the path's own span is the caller's, as it is for a `use`
+    // list entry the macro was handed as a token.
+    if segments
+        .iter()
+        .any(|segment| segment.ident.span.from_expansion())
+        || hir_in_external_macro(cx, hir_id, span)
+    {
         return;
     }
     let module = cx.tcx.parent_module(hir_id);
     let Some(reached) = trigger::find(cx.tcx, module, segments, leaf) else {
         return;
     };
-    let segment_span = segments[reached.index].ident.span;
+    let segment_span = reached.segment.ident.span;
     let offer = rewrite::build(cx, module, segments, &reached, binding);
     span_lint_hir_and_then(
         cx,

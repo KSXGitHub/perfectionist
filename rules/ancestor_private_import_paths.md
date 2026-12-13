@@ -9,7 +9,7 @@
 
 ## What it does
 
-Flags a path that names an item through a private `use` in an
+Flags a path that names an item through a private import in an
 ancestor module. A module can see its ancestors' private
 bindings, imports included, so `super::Thing` compiles when the
 parent only holds `Thing` because it wrote `use crate::origin::Thing;`
@@ -45,12 +45,12 @@ objection is to what it does to the ancestor's import:
   `Thing` through it, so a one-line deletion becomes an edit to
   files that never mentioned the ancestor's import.
 - **The import was not written as an interface.** A `pub use` is
-  a decision to offer a name at a second place. A private `use`
-  is a module's own convenience, and nothing marks that
+  a decision to offer a name at a second place. A private
+  import is a module's own convenience, and nothing marks that
   descendants have come to depend on it.
 
 Naming the item where the ancestor's import found it leaves the
-ancestor's `use` used only by the ancestor, so `unused_imports`
+ancestor's import used only by the ancestor, so `unused_imports`
 reports it as soon as the ancestor stops reading it.
 
 The rewrite names the item by the path the ancestor's import

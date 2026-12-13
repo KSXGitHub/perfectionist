@@ -15,8 +15,8 @@
 
 extern crate alloc;
 
-// Items for the ancestors below to import, each defined and made `pub`
-// here so every rewrite names something nameable.
+// Items for the fixture's ancestor modules to import, each defined and
+// made `pub` here so every rewrite names something nameable.
 pub mod origin {
     #[derive(Clone)]
     pub struct Thing;
@@ -122,6 +122,10 @@ mod outer {
             crate::LIMIT
         }
 
+        // Bad: the grandparent's import, through `super::super`. The
+        // second `super` is not taken for a name the parent binds.
+        use super::super::LIMIT;
+
         // Bad: a derive copies the field's type into its impl, which
         // is still reported once.
         #[derive(Clone)]
@@ -162,6 +166,16 @@ mod outer {
         fn named() {
             let _ = from_parent!(Thing);
         }
+
+        // Not flagged: a macro writes a `use` and its `super`, and the
+        // caller writes the name the `use` imports.
+        macro_rules! use_from_parent {
+            ($($entry:tt)*) => {
+                use super::{$($entry)*};
+            };
+        }
+
+        use_from_parent!(Pair);
 
         mod glob {
             // Not flagged: a glob writes no name for the rule to
