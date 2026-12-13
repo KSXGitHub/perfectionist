@@ -20,9 +20,10 @@ declare_tool_lint! {
     /// ### What it does
     ///
     /// Flags a `bool` or `Option` parameter that the body branches on
-    /// while no call site decides it: every call in the crate passes
-    /// `true`, `false`, `None`, `Some(..)`, or a `const` holding one
-    /// of those.
+    /// and that no call site chooses at run time: every call in the
+    /// crate passes `true`, `false`, `None`, `Some(..)`, or a `const`
+    /// holding one of those, so the choice is fixed before the program
+    /// runs.
     ///
     /// ### Why restrict this?
     ///
@@ -57,9 +58,8 @@ declare_tool_lint! {
     ///   body. A binding the body copies the parameter into stands in
     ///   for it; a binding it computes from the parameter does not.
     /// - An argument that is none of those forms and names no `const`
-    ///   holding one. A `const` is read from the expression it is
-    ///   written as, so one another crate declares does not count, and
-    ///   nor does an expression computed from a `const`.
+    ///   holding one. A `const` another crate declares does not count,
+    ///   and nor does an expression computed from a `const`.
     /// - Test code, unless `exempt_tests` is `false`.
     ///
     /// The callers counted are those of the compilation the lint runs
