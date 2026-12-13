@@ -1,0 +1,71 @@
+--- a/ancestor_private_import_paths.rs
++++ b/ancestor_private_import_paths.rs
+@@ -60,13 +60,13 @@ pub(crate) use origin::Pair as RootPair;
+ // import, so neither import in `index` is ever reported unused.
+ mod index {
+     mod bar {
+-        use super::Foo;
++        use super::foo::Foo;
+ 
+         pub struct Bar(pub Option<Box<Foo>>);
+     }
+ 
+     mod foo {
+-        use super::Bar;
++        use super::bar::Bar;
+ 
+         pub struct Foo(pub Option<Box<Bar>>);
+     }
+@@ -97,35 +97,35 @@ mod outer {
+ 
+     mod inner {
+         // Bad: a `use` of the parent's private import.
+-        use super::Thing;
++        use crate::origin::Thing;
+ 
+         // Bad: a trait imported for its methods.
+-        use super::Greet;
++        use crate::origin::Greet;
+ 
+         // Bad: the import is reached in the middle of the path, and
+         // both leaves share that segment, so it is reported once.
+-        use super::Kind::{First, Second};
++        use crate::origin::Kind::{First, Second};
+ 
+         // Bad: a type, an expression, a pattern and a trait reference,
+         // each naming the parent's private import outside a `use`.
+-        fn take(thing: super::Thing) -> u8 {
+-            let super::Pair(value) = super::Pair(1);
++        fn take(thing: crate::origin::Thing) -> u8 {
++            let crate::origin::Pair(value) = crate::origin::Pair(1);
+             value
+         }
+ 
+         struct Local;
+ 
+-        impl super::Greet for Local {}
++        impl crate::origin::Greet for Local {}
+ 
+         // Bad: the grandparent's import, through `crate::`.
+         fn limit() -> u8 {
+-            crate::LIMIT
++            crate::origin::LIMIT
+         }
+ 
+         // Bad: a derive copies the field's type into its impl, which
+         // is still reported once.
+         #[derive(Clone)]
+-        struct Wrapper(super::Thing);
++        struct Wrapper(crate::origin::Thing);
+ 
+         // Not flagged: re-exports written with a visibility, at
+         // `outer` and at the crate root.
+@@ -197,7 +197,7 @@ mod globbed {
+ 
+     mod inner {
+         // Bad: a name the parent binds through a private glob.
+-        use super::Pair;
++        use crate::origin::Pair;
+     }
+ }
+ 
