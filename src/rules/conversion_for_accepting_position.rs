@@ -29,7 +29,8 @@ declare_tool_lint! {
     /// ### What it does
     ///
     /// Flags a free conversion on one side of a comparison where the
-    /// other side already compares against the unconverted value:
+    /// other side already compares against the unconverted value, for
+    /// every comparison operator and not only `==`:
     ///
     /// | Avoid                         | Prefer              |
     /// |-------------------------------|---------------------|
@@ -38,19 +39,17 @@ declare_tool_lint! {
     /// | `buffer.as_slice() == b"xy"`  | `buffer == b"xy"`   |
     ///
     /// where `owned` is a `String` and `buffer` a `Vec<u8>`. `OsStr`
-    /// has compared equal to `str` since Rust 1.0.0, so the wrapper
-    /// satisfies nothing the comparison had not already.
+    /// compares equal to `str`, so the wrapper satisfies nothing the
+    /// comparison had not already.
     ///
     /// A conversion is *free* when it hands back a borrow of storage
     /// that already exists, which is what these do: `OsStr::new`,
     /// `Path::new`, and the `&self` views `as_str`, `as_slice`,
     /// `as_os_str`, `as_path`, `as_bytes`, `as_encoded_bytes`,
-    /// `as_ref` and `deref`. Every comparison operator is read, not
-    /// only `==`.
+    /// `as_ref` and `deref`.
     ///
     /// Where both operands carry a conversion, one of them is
-    /// reported. Dropping both need not compile even where dropping
-    /// either one does.
+    /// reported.
     ///
     /// Left alone:
     ///
@@ -76,9 +75,9 @@ declare_tool_lint! {
     ///   name. A third-party type's equality could compare anything,
     ///   so no rewrite of it preserves a known answer.
     ///
-    /// The fix is offered rather than applied, because dropping the
-    /// conversion can leave the path it named with no other use in the
-    /// file, and the suggestion does not remove the import.
+    /// The suggestion is `MaybeIncorrect`. It drops the conversion
+    /// and nothing else, so an import the conversion named can be
+    /// left with no other use in the file.
     ///
     /// ### Why restrict this?
     ///
