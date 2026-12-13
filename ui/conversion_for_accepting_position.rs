@@ -11,7 +11,7 @@
 
 use std::borrow::Cow;
 use std::ffi::{OsStr, OsString};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 // Bad: a string literal wrapped in the type of the other operand,
 // where `OsStr` has compared equal to `str` since Rust 1.0.0.
@@ -86,15 +86,41 @@ fn allocating_conversion(name: &str) -> bool {
 }
 
 // Not flagged: an allocating constructor is not one of the two this
-// rule reads, which both hand back a borrow.
-fn allocating_constructor(path: &Path) -> bool {
-    path == PathBuf::from("a/b")
+// rule reads, which both hand back a borrow. Both operands are in the
+// byte family, so the conversion set is the only thing declining it.
+fn allocating_constructor(name: &OsStr) -> bool {
+    name == OsString::from("src")
 }
 
 // Not flagged: `OsStr::new` and `Path::new` are the constructors this
-// rule reads, and a `new` on any other type is left where it is.
-fn unrecognised_constructor(value: Box<u32>) -> bool {
-    value == Box::new(7)
+// rule reads, and a `new` on any other type is left where it is, even
+// where it hands back a borrow the comparison would accept.
+struct Wrapper;
+
+impl Wrapper {
+    fn new(text: &str) -> &OsStr {
+        OsStr::new(text)
+    }
+}
+
+fn unrecognised_constructor(name: &OsStr) -> bool {
+    name == Wrapper::new("src")
+}
+
+// Not flagged: a `new` declared in a trait names no type to construct,
+// and asking rustc for one raises an internal compiler error.
+trait Make {
+    fn new(text: &str) -> Self;
+}
+
+impl Make for String {
+    fn new(text: &str) -> Self {
+        text.to_owned()
+    }
+}
+
+fn new_declared_in_a_trait(name: &str) -> bool {
+    name == <String as Make>::new("src")
 }
 
 // Not flagged: the conversion leaves the type unchanged, which is

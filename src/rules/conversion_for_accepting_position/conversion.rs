@@ -86,6 +86,12 @@ fn borrowing_constructor<'tcx>(
 /// same conversion, and what keeps any other `new` out.
 fn constructed_type_name(cx: &LateContext<'_>, did: rustc_span::def_id::DefId) -> Option<Symbol> {
     let owner = cx.tcx.parent(did);
+    // A `new` declared in a trait parents to the trait, and `type_of`
+    // raises an internal compiler error for one. Only an impl block
+    // answers, which is also the only parent that names a type.
+    if !matches!(cx.tcx.def_kind(owner), DefKind::Impl { .. }) {
+        return None;
+    }
     let self_ty = cx.tcx.type_of(owner).skip_binder();
     let rustc_middle::ty::Adt(adt, _) = self_ty.peel_refs().kind() else {
         return None;
