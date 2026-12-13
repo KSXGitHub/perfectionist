@@ -34,7 +34,7 @@ declare_tool_lint! {
     ///
     /// Flags a path that names an item through a private import in an
     /// ancestor module. A module can see its ancestors' private
-    /// bindings, imports included, so `super::Thing` compiles when the
+    /// items, imports included, so `super::Thing` compiles when the
     /// parent only holds `Thing` because it wrote `use crate::origin::Thing;`
     /// for itself. The path then depends on that import rather than on
     /// where `Thing` is defined or publicly re-exported.
@@ -49,8 +49,8 @@ declare_tool_lint! {
     ///   import a re-export, which is there for other modules to name.
     /// - An item the ancestor defines, and an `extern crate` it holds.
     /// - A name the path's own module brought into scope, including
-    ///   through `use super::*;`. A single-segment path is resolved in
-    ///   the module's own scope, so no ancestor's binding is named.
+    ///   through `use super::*;`. A path of one segment is looked up in
+    ///   its own module, so it never goes through an ancestor's import.
     ///
     /// ### Why restrict this?
     ///
@@ -76,18 +76,38 @@ declare_tool_lint! {
     /// ancestor's import used only by the ancestor, so `unused_imports`
     /// reports it as soon as the ancestor stops reading it.
     ///
-    /// The rewrite names the item by the path the ancestor's import
-    /// writes. A relative one is spelled from the ancestor, keeping the
-    /// path's own prefix, so `super::Thing` becomes
-    /// `super::origin::Thing` for an ancestor that wrote
-    /// `use origin::Thing;`. An absolute one, `crate::...`, `::...` or
-    /// a path rooted in an extern crate, replaces the prefix with it.
-    /// A `use` gains an `as` where the rewrite would otherwise change
-    /// the name it binds. In a brace list, an absolute path cannot
-    /// replace the prefix one name shares with the others, so the
-    /// `help` spells the `use` that imports that name on its own. Where
-    /// no path applies, such as an import written with `super::`, the
-    /// `help` says only where to name the item.
+    /// ### Autofix
+    ///
+    /// The autofix names the item by the path the ancestor's import
+    /// writes, and `cargo dylint --fix` applies it in these cases:
+    ///
+    /// - An import path relative to the ancestor is spelled from the
+    ///   ancestor, so the flagged path keeps its own prefix:
+    ///   `super::Thing` becomes `super::origin::Thing` for an ancestor
+    ///   that wrote `use origin::Thing;`.
+    /// - An absolute import path, `crate::...`, `::...` or a path
+    ///   rooted in an extern crate, replaces the flagged path's prefix.
+    /// - A `use` gains an `as` where the autofix would otherwise change
+    ///   the name it imports.
+    ///
+    /// An autofix to a path rooted in an extern crate is shown but not
+    /// applied in a module that defines or imports something under the
+    /// crate's name, where that name is ambiguous.
+    ///
+    /// These get a `help` and no autofix:
+    ///
+    /// - A name in a brace list whose ancestor's import path is
+    ///   absolute. The absolute path cannot replace the prefix that name
+    ///   shares with the others, so the `help` spells the `use` that
+    ///   imports the name on its own.
+    /// - A path through an ancestor's import written with `super::` or
+    ///   `$crate::`, or whose first segment is another of the ancestor's
+    ///   imports, as in `use fmt::Write;` beside `use std::fmt;`. The
+    ///   `help` says only where to name the item.
+    /// - Any path in code written in the 2015 edition, where a `use` path
+    ///   starts at the crate root and any other path at the module it is
+    ///   written in, so the import's path names something else once
+    ///   moved. The `help` says only where to name the item.
     ///
     /// ### Interaction with Clippy
     ///
@@ -95,8 +115,8 @@ declare_tool_lint! {
     /// `unused_imports` is the one a reader expects to, and it cannot:
     /// a descendant's path through the import counts as a use of it.
     /// Clippy's import lints, `clippy::wildcard_imports` and
-    /// `clippy::pub_use` among them, read an import's own form or
-    /// visibility rather than the binding a path resolves through.
+    /// `clippy::pub_use` among them, flag an import for its own form or
+    /// visibility, and never flag a path for the import it goes through.
     ///
     /// ### Example
     ///
