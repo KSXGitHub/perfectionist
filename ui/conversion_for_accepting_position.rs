@@ -123,6 +123,20 @@ fn new_declared_in_a_trait(name: &str) -> bool {
     name == <String as Make>::new("src")
 }
 
+// Not flagged: a `new` in an inherent impl on a trait object has a self
+// type that names no struct, so it is left where it is.
+trait Tagged {}
+
+impl dyn Tagged {
+    fn new(text: &str) -> &OsStr {
+        OsStr::new(text)
+    }
+}
+
+fn new_on_a_trait_object(name: &OsStr) -> bool {
+    name == <dyn Tagged>::new("src")
+}
+
 // Not flagged: the conversion leaves the type unchanged, which is
 // `clippy::useless_asref`'s report rather than this rule's.
 fn conversion_to_the_type_it_started_in(left: &Path, right: &Path) -> bool {
@@ -133,6 +147,13 @@ fn conversion_to_the_type_it_started_in(left: &Path, right: &Path) -> bool {
 // this rule can name, so it declines rather than assume how the
 // elements compare.
 fn non_byte_sequence(counts: &Vec<i32>, other: &[i32]) -> bool {
+    counts.as_slice() == other
+}
+
+// Not flagged: an array whose elements are not bytes is not a sequence
+// this rule can name, so it declines rather than assume how the
+// elements compare.
+fn non_byte_array(counts: &[i32; 3], other: &[i32]) -> bool {
     counts.as_slice() == other
 }
 
@@ -155,6 +176,39 @@ impl PartialEq<&String> for Name {
 // no rewrite of it preserves a known answer.
 fn unnameable_other_operand(key: Name, owned: &String) -> bool {
     key == owned.as_str()
+}
+
+struct Token;
+
+trait Tokenise {
+    fn as_str(&self) -> &Token;
+}
+
+impl Tokenise for OsStr {
+    fn as_str(&self) -> &Token {
+        &Token
+    }
+}
+
+struct Key;
+
+impl PartialEq<&Token> for Key {
+    fn eq(&self, _: &&Token) -> bool {
+        false
+    }
+}
+
+impl PartialEq<&OsStr> for Key {
+    fn eq(&self, _: &&OsStr) -> bool {
+        false
+    }
+}
+
+// Not flagged: the conversion hands back a type this rule cannot name,
+// because a crate's own `as_str` can hand back anything, so no rewrite
+// of the comparison preserves a known answer.
+fn unnameable_conversion_target(key: Key, name: &OsStr) -> bool {
+    key == name.as_str()
 }
 
 struct Label(String);
