@@ -98,7 +98,7 @@ enum RequireFor {
     /// because it cannot be matched on by any downstream crate.
     #[default]
     Pub,
-    /// In addition to the `Pub` case, require `#[non_exhaustive]`
+    /// In addition to the `"pub"` case, require `#[non_exhaustive]`
     /// on items literally declared `pub(crate)` (i.e., restricted
     /// to the crate root). Items declared `pub(in some::module)`
     /// are not promoted by this mode even if their effective reach
@@ -126,14 +126,14 @@ struct Config {
     /// vocabulary here (`Failure`, `Fault`, ...) without having to
     /// re-state the standard suffix.
     extra_suffixes: Vec<String>,
-    /// Identifier suffixes to drop from the by-name match set,
-    /// even if they appear in the built-in defaults or in
+    /// Identifier suffixes that do not mark a type as an error
+    /// by name, even if they appear in the built-in defaults or in
     /// `extra_suffixes`.
     /// Empty by default; checked after the merge with the
     /// built-ins, so this knob always wins. Use it when a project
-    /// deliberately does not want the `Error` suffix to trigger
-    /// the by-name branch. Types that implement
-    /// `std::error::Error` are still flagged via the trait branch.
+    /// deliberately does not want the `Error` suffix alone to flag
+    /// a type. Types that implement `std::error::Error` are still
+    /// flagged.
     ignore_suffixes: Vec<String>,
 }
 

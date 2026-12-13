@@ -118,9 +118,10 @@ pub(super) struct Config {
     /// that reaches `--help` without such an override, regardless of
     /// whether it contains markdown. The doc comment stays for
     /// `cargo doc`, but `--help` must come from a plain-string override.
-    /// A node with no doc comment is left alone: the requirement is only
-    /// that a *present* doc comment never feeds `--help` unoverridden, so
-    /// a bare `#[arg(help = "...")]` with no `///` is fine. This
+    /// A struct, enum, field or variant with no doc comment is left
+    /// alone: the requirement is only that a *present* doc comment never
+    /// feeds `--help` unoverridden, so a bare `#[arg(help = "...")]` with
+    /// no `///` is fine. This
     /// supersedes the markdown scan, an override silencing the markdown
     /// concern anyway, so an unoverridden doc comment is reported once as
     /// a missing override rather than per markdown construct. Defaults to
