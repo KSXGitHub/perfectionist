@@ -31,7 +31,7 @@ declare_tool_lint! {
     /// Flags a free conversion on one side of a comparison where the
     /// other side already compares against the unconverted value:
     ///
-    /// | Written                       | Prefer              |
+    /// | Avoid                         | Prefer              |
     /// |-------------------------------|---------------------|
     /// | `os_str == OsStr::new("x")`   | `os_str == "x"`     |
     /// | `text == owned.as_str()`      | `text == owned`     |
