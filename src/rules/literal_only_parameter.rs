@@ -514,18 +514,19 @@ fn is_ctor_of(cx: &LateContext<'_>, qpath: &hir::QPath<'_>, hir_id: HirId, item:
 /// structure rather than for a shape real code takes.
 fn classify<'tcx>(cx: &LateContext<'tcx>, arg: &Expr<'tcx>) -> Argument {
     match literal_value(cx, arg) {
-        // The text-based check runs only once a literal has claimed the
-        // argument, which is 66 of the 10442 arguments a self-lint of
-        // this workspace classifies. A derive that stamps a user span
-        // on its whole output leaves `literal_value`'s own span check
-        // nothing to find, and no cheaper check finds it either.
+        // The shapes `literal_value` reads come off the HIR; this check
+        // reads the source text under the span, which is why it runs
+        // last and only on an argument a literal has already claimed. A
+        // derive that stamps a user span on its whole output leaves
+        // `literal_value`'s own span check nothing to find, and no
+        // cheaper check finds it either.
         //
-        // It reads the source text under the span, so what it costs is
-        // a report lost where that text is not what the pattern
-        // expects: a comment inside a `Some(..)` argument, or an
-        // `r#Some` or `r#None` spelling, spares the parameter. Losing
-        // those is cheaper than the report the guard prevents, which
-        // lands on a parameter the author cannot change.
+        // Reading the text is also what it costs: a report is lost
+        // wherever that text is not what the pattern expects, so a
+        // comment inside a `Some(..)` argument, or an `r#Some` or
+        // `r#None` spelling, spares the parameter. A report lost that
+        // way costs less than the one the check prevents, which lands
+        // on a parameter the author cannot change.
         Some(literal) if !is_from_proc_macro(cx, arg) => Argument::Literal(literal),
         _ => Argument::Computed,
     }
