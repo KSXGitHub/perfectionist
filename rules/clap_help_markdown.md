@@ -25,12 +25,13 @@ Bold, italics, and lists are not flagged by default, clap
 rendering them as their literal characters, which usually reads
 cleanly. They are available through the `extra_constructs` knob.
 
-The lint stays silent on a node that overrides its help text
-with a plain string (`#[arg(help = "...")]`,
-`#[command(about = "...")]`, ...), because the doc comment is
-then no longer the source of truth for `--help`. A node marked
-`#[clap(verbatim_doc_comment)]` instead gets a softer note that
-the markdown will appear verbatim in the terminal.
+The lint stays silent on a struct, enum, field or variant that
+overrides its help text with a plain string
+(`#[arg(help = "...")]`, `#[command(about = "...")]`, ...),
+because the doc comment is then no longer the source of truth
+for `--help`. Where `#[clap(verbatim_doc_comment)]` is set, the
+doc comment instead gets a softer note that the markdown will
+appear verbatim in the terminal.
 
 A project that never wants a doc comment to become `--help` text
 at all, preferring an explicit override on every command,
@@ -38,8 +39,9 @@ argument, and value, can opt into the stricter
 `require_help_override` mode. It flags every clap-derived doc
 comment that reaches `--help` without such an override, markdown
 or not, and reports each as a single missing-override finding
-rather than per markdown construct. A node with no doc comment is
-still left alone. This mode is off by default.
+rather than per markdown construct. A struct, enum, field or
+variant with no doc comment is still left alone. This mode is off
+by default.
 
 ## Why is this bad?
 
@@ -123,9 +125,10 @@ value. When `true`, the rule flags every clap-derived doc comment
 that reaches `--help` without such an override, regardless of
 whether it contains markdown. The doc comment stays for
 `cargo doc`, but `--help` must come from a plain-string override.
-A node with no doc comment is left alone: the requirement is only
-that a *present* doc comment never feeds `--help` unoverridden, so
-a bare `#[arg(help = "...")]` with no `///` is fine. This
+A struct, enum, field or variant with no doc comment is left
+alone: the requirement is only that a *present* doc comment never
+feeds `--help` unoverridden, so a bare `#[arg(help = "...")]` with
+no `///` is fine. This
 supersedes the markdown scan, an override silencing the markdown
 concern anyway, so an unoverridden doc comment is reported once as
 a missing override rather than per markdown construct. Defaults to

@@ -239,8 +239,8 @@ std (`std` / `core` / `alloc` / `proc_macro` / `test`), internal
 
 How `pub` re-exports are grouped relative to the private imports. A
 re-export is any `use` with an explicit visibility (`pub`,
-`pub(crate)`, `pub(super)`, `pub(in ...)`); a private (`Inherited`)
-import is not one.
+`pub(crate)`, `pub(super)`, `pub(in ...)`); a private import, which
+has none, is not one.
 
 ##### Choice: `"by_path"`
 

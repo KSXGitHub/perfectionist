@@ -66,9 +66,8 @@ declare_tool_lint! {
     /// macros. A custom macro added through this knob is treated
     /// as if its first argument were the message; an
     /// `assert_eq!`-shaped wrapper would therefore also scan its
-    /// value-position literals. Adding per-macro skip counts would
-    /// require extending the configuration schema, which this rule
-    /// deliberately does not do.
+    /// value-position literals. No setting names a different
+    /// argument as a custom macro's message.
     #[cfg_attr(
         dylint_lib = "perfectionist",
         expect(
