@@ -56,44 +56,21 @@ reports it as soon as the ancestor stops reading it.
 ## Autofix
 
 The autofix names the item by the path the ancestor's import
-writes, and `cargo dylint --fix` applies it in these cases:
-
-- An import path relative to the ancestor is spelled from the
-  ancestor, so the flagged path keeps its own prefix:
-  `super::Thing` becomes `super::origin::Thing` for an ancestor
-  that wrote `use origin::Thing;`.
-- An absolute import path, `crate::...`, `::...` or a path
-  rooted in an extern crate, replaces the flagged path's prefix.
-- A `use` gains an `as` where the autofix would otherwise change
-  the name it imports.
-
-An autofix to a path rooted in an extern crate is shown but not
-applied in a module that defines or imports something under the
-crate's name, where that name is ambiguous.
-
-These get a `help` and no autofix:
-
-- A name in a brace list whose ancestor's import path is
-  absolute. The absolute path cannot replace the prefix that name
-  shares with the others, so the `help` spells the `use` that
-  imports the name on its own.
-- A path through an ancestor's import written with `super::` or
-  `$crate::`, or whose first segment is another of the ancestor's
-  imports, as in `use fmt::Write;` beside `use std::fmt;`. The
-  `help` says only where to name the item.
-- Any path in code written in the 2015 edition, where a `use` path
-  starts at the crate root and any other path at the module it is
-  written in, so the import's path names something else once
-  moved. The `help` says only where to name the item.
+writes: `super::Thing` becomes `super::origin::Thing` for an
+ancestor that wrote `use origin::Thing;`. `cargo dylint --fix`
+applies it where the new path is sure to name the same item.
+Elsewhere, the diagnostic shows the new path without applying
+it, or a `help` says where to name the item instead.
 
 ## Interaction with Clippy
 
-No Clippy lint reports this, and neither does any rustc lint.
-`unused_imports` is the one a reader expects to, and it cannot:
-a descendant's path through the import counts as a use of it.
-Clippy's import lints, `clippy::wildcard_imports` and
-`clippy::pub_use` among them, flag an import for its own form or
-visibility, and never flag a path for the import it goes through.
+`clippy::absolute_paths` (`restriction`, off by default) flags
+an absolute path outside a `use` once it has more segments than
+its `absolute-paths-max-segments` allows. The autofix can write
+such a path: for an ancestor that wrote
+`use crate::origin::Thing;`, `super::Thing` in a type becomes
+`crate::origin::Thing`. Clippy's diagnostic then suggests a
+`use` of that path, which this rule accepts.
 
 ## Example
 
