@@ -19,8 +19,8 @@ pub(super) enum Style {
 
 /// How `pub` re-exports are grouped relative to the private imports. A
 /// re-export is any `use` with an explicit visibility (`pub`,
-/// `pub(crate)`, `pub(super)`, `pub(in ...)`); a private (`Inherited`)
-/// import is not one.
+/// `pub(crate)`, `pub(super)`, `pub(in ...)`); a private import, which
+/// has none, is not one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(super) enum ReexportGrouping {

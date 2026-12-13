@@ -113,8 +113,8 @@ Combine both, as `<mailto:user@example.com>`.
 - _Rust:_ `Either`
 
 Accept any of the three wrapped forms (`<email>`,
-`mailto:email`, or `<mailto:email>`); the autofix emits two
-`MaybeIncorrect` suggestions for the author to pick from.
+`mailto:email`, or `<mailto:email>`); the autofix shows two
+suggestions for the author to pick from, and applies neither.
 
 ##### Choice: `"forbid"`
 

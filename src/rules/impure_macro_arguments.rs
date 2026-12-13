@@ -63,7 +63,7 @@ declare_tool_lint! {
     /// The classification is *syntactic*: the rule recognises a
     /// curated set of shapes known to satisfy the property and
     /// treats everything else as impure. A `const fn` call, a
-    /// `Result::map` chain over a pure base, or `vec.fold(...)` is
+    /// `Result::map` chain over a pure receiver, or `vec.fold(...)` is
     /// therefore impure under this rule unless its shape is
     /// recognised. The lint cannot prove side-effect-freedom in
     /// general, only spot it. The trade-off favours flagging
@@ -74,9 +74,9 @@ declare_tool_lint! {
     /// abstract.
     ///
     /// The recognised pure shapes are: literals, paths, field
-    /// accesses, indexing of pure bases, dereferences, references,
-    /// the logical / bitwise not of a pure expression (`!ready`),
-    /// casts, the unit literal `()`, parenthesised / tuple /
+    /// accesses, a pure value indexed by a pure index, dereferences,
+    /// references, the logical / bitwise not of a pure expression
+    /// (`!ready`), casts, the unit literal `()`, parenthesised / tuple /
     /// array-literal / array-repeat groups whose elements are all
     /// pure, binary chains of pure operands joined by
     /// side-effect-free operators, zero-arg method calls whose name

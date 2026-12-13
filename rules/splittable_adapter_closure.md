@@ -28,9 +28,8 @@ The receivers in scope are iterators, `Option`, `Result`, `Poll`,
 [`rayon::iter::ParallelIterator`](https://docs.rs/rayon),
 [`pipe_trait::Pipe`](https://docs.rs/pipe-trait) and
 [`orx_parallel::Par`](https://docs.rs/orx-parallel) traits. The
-last is identified by the signatures its adapters are declared
-with rather than by their names, so it is answered for under
-either name the trait has carried.
+last is recognised under either name the trait has carried:
+`ParIter` through 3.x and `Par` from 4.0.
 
 A chain starts at the item and runs outwards: a method call whose
 receiver is the chain so far, or a call whose sole argument is it,
@@ -66,7 +65,7 @@ same things have to be read out of that expression first.
 - Any split that would not compile, or would not mean what the
   closure means.
 
-## Applicability
+## Autofix
 
 A conjunction is rewritten, one adapter per test, and so is a chain
 under an adapter that keeps the last step. A guard joined to a value

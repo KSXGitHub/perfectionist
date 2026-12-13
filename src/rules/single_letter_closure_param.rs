@@ -45,10 +45,9 @@ declare_tool_lint! {
     ///   parameter is the sole argument (`|x| f(x)`), a
     ///   reference (`|x| &x`), or a macro call
     ///   (`|x| vec![x]`, `|x| dbg!(x)`,
-    ///   `|x| format!("{x}")`). Surrounding `*` / `&`
-    ///   operators around the parameter inside any of the
-    ///   non-macro shapes are peeled before the match, so
-    ///   `|s| (*s).foo()` qualifies.
+    ///   `|x| format!("{x}")`). `*` / `&` operators around
+    ///   the parameter inside any of the non-macro shapes are
+    ///   ignored, so `|s| (*s).foo()` qualifies.
     ///
     /// The conventional-name exempt set matches the one used by
     /// `perfectionist::single_letter_function_param`: `|i| ...`

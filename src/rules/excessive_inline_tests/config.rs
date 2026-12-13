@@ -24,8 +24,8 @@ struct Config {
     /// Absolute cap, in lines, on the summed inline-test footprint of a
     /// file under `external_when_long`; always active. Defaults to `50`.
     inline_max_lines: usize,
-    /// Optional relative cap: the share `inline_test_lines / file_lines`
-    /// a file's inline tests may occupy under `external_when_long`.
+    /// Optional relative cap: the share of a file's lines that its
+    /// inline tests may occupy under `external_when_long`.
     /// Accepted values are `0.0 <= x < 1.0`; omit the key to disable the
     /// relative cap (the default).
     inline_max_fraction_of_file: Option<f32>,
