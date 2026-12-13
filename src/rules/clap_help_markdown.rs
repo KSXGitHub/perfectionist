@@ -36,12 +36,13 @@ declare_tool_lint! {
     /// rendering them as their literal characters, which usually reads
     /// cleanly. They are available through the `extra_constructs` knob.
     ///
-    /// The lint stays silent on a node that overrides its help text
-    /// with a plain string (`#[arg(help = "...")]`,
-    /// `#[command(about = "...")]`, ...), because the doc comment is
-    /// then no longer the source of truth for `--help`. A node marked
-    /// `#[clap(verbatim_doc_comment)]` instead gets a softer note that
-    /// the markdown will appear verbatim in the terminal.
+    /// The lint stays silent on a struct, enum, field or variant that
+    /// overrides its help text with a plain string
+    /// (`#[arg(help = "...")]`, `#[command(about = "...")]`, ...),
+    /// because the doc comment is then no longer the source of truth
+    /// for `--help`. Where `#[clap(verbatim_doc_comment)]` is set, the
+    /// doc comment instead gets a softer note that the markdown will
+    /// appear verbatim in the terminal.
     ///
     /// A project that never wants a doc comment to become `--help` text
     /// at all, preferring an explicit override on every command,
@@ -49,8 +50,9 @@ declare_tool_lint! {
     /// `require_help_override` mode. It flags every clap-derived doc
     /// comment that reaches `--help` without such an override, markdown
     /// or not, and reports each as a single missing-override finding
-    /// rather than per markdown construct. A node with no doc comment is
-    /// still left alone. This mode is off by default.
+    /// rather than per markdown construct. A struct, enum, field or
+    /// variant with no doc comment is still left alone. This mode is off
+    /// by default.
     ///
     /// ### Why is this bad?
     ///
