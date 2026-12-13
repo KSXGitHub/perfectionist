@@ -52,7 +52,7 @@ const PATH_TYPES: &[Symbol] = &[clippy_sym::Path, clippy_sym::PathBuf];
 /// operand types themselves rather than from here.
 pub(super) fn family_of<'tcx>(cx: &LateContext<'tcx>, ty: Ty<'tcx>) -> Option<Family> {
     let ty = ty.peel_refs();
-    match ty.kind() {
+    let (adt, arguments) = match ty.kind() {
         ty::Str => return Some(Family::Bytes),
         // A byte-string literal arrives as an array and a slice of it as
         // a slice, and both compare element for element against the
@@ -60,11 +60,8 @@ pub(super) fn family_of<'tcx>(cx: &LateContext<'tcx>, ty: Ty<'tcx>) -> Option<Fa
         ty::Slice(element) | ty::Array(element, _) if is_byte(*element) => {
             return Some(Family::Bytes);
         }
-        ty::Adt(..) => {}
+        ty::Adt(adt, arguments) => (adt, arguments),
         _ => return None,
-    }
-    let ty::Adt(adt, arguments) = ty.kind() else {
-        return None;
     };
     let did = adt.did();
     // `String` and `Box` are lang items rather than diagnostic items.
