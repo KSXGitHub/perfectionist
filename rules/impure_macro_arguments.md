@@ -53,7 +53,7 @@ anything else, and is what the rule flags.
 The classification is *syntactic*: the rule recognises a
 curated set of shapes known to satisfy the property and
 treats everything else as impure. A `const fn` call, a
-`Result::map` chain over a pure base, or `vec.fold(...)` is
+`Result::map` chain over a pure receiver, or `vec.fold(...)` is
 therefore impure under this rule unless its shape is
 recognised. The lint cannot prove side-effect-freedom in
 general, only spot it. The trade-off favours flagging
@@ -64,9 +64,9 @@ do with its captures, not to side-effect-freedom in the
 abstract.
 
 The recognised pure shapes are: literals, paths, field
-accesses, indexing of pure bases, dereferences, references,
-the logical / bitwise not of a pure expression (`!ready`),
-casts, the unit literal `()`, parenthesised / tuple /
+accesses, a pure value indexed by a pure index, dereferences,
+references, the logical / bitwise not of a pure expression
+(`!ready`), casts, the unit literal `()`, parenthesised / tuple /
 array-literal / array-repeat groups whose elements are all
 pure, binary chains of pure operands joined by
 side-effect-free operators, zero-arg method calls whose name
@@ -128,7 +128,7 @@ name to match by final segment only.
 Macros added to the built-in allow set. Each entry is a
 fully-qualified macro path (no trailing `!`) or a bare macro
 name to match by final segment only. Only meaningful in
-`AllowAndDeny` and `Blanket` modes; in `DenyOnly` the allow
+`allow_and_deny` and `blanket` modes; in `deny_only` the allow
 set is unused.
 
 ### Field: `ignore`
@@ -148,9 +148,9 @@ segment only.
 
 Method names added to the built-in pure-method list. Each
 entry is a bare method identifier (no `()`, no receiver). A
-`.method()` invocation on a pure base is then accepted as a
-pure postfix when the method takes no arguments. Add a
-project-local method here only when it is genuinely safe
+`.method()` invocation on a pure receiver is then accepted as
+pure when the method takes no arguments. Add a project-local
+method here only when it is genuinely safe
 for the surrounding macro to drop or duplicate the call
 (the rule's working definition of *pure*), typically an
 `O(1)` side-effect-free getter that the lint's syntactic
@@ -177,7 +177,7 @@ Macro names added to the built-in pure-macro list. Each
 entry is matched against the invocation's final path segment
 (so `my_crate::const_str` matches by the `"const_str"` tail).
 A pure-macro call passed as an argument to another macro is
-treated as a pure atom, so the rule does not propose binding
+treated as pure, so the rule does not propose binding
 it to a `let`. Use this knob for project-specific macros
 whose expansion is a compile-time constant (a literal, a
 `&'static str`, a `bool`); their inclusion satisfies the

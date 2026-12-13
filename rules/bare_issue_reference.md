@@ -18,13 +18,13 @@ autolink).
 
 A bare `#NNN` is deeply ambiguous: it might be an issue, a
 pull request, a colour like `#123`, or any other numbered
-item, so no suggestion is ever `MachineApplicable`. The
+item, so the autofix is shown but never applied. The
 `suggest_issue_url` / `suggest_pr_url` knobs choose which link
-target(s) the autofix offers, each `MaybeIncorrect`. With
-neither enabled the lint is help-only. The author can
-also resolve the ambiguity by enclosing the token in backticks
-(so it reads as code) or by using a spelling without a leading
-`#`.
+target(s) the autofix offers, one suggestion each, for the
+author to pick from. With neither enabled the lint is
+help-only. The author can also resolve the ambiguity by
+enclosing the token in backticks (so it reads as code) or by
+using a spelling without a leading `#`.
 
 ## Why restrict this?
 

@@ -226,7 +226,7 @@ pub(super) struct Config {
     /// Macros added to the built-in allow set. Each entry is a
     /// fully-qualified macro path (no trailing `!`) or a bare macro
     /// name to match by final segment only. Only meaningful in
-    /// `AllowAndDeny` and `Blanket` modes; in `DenyOnly` the allow
+    /// `allow_and_deny` and `blanket` modes; in `deny_only` the allow
     /// set is unused.
     pub allow_extra: Vec<String>,
     /// Macros to skip entirely, regardless of which set they would
@@ -236,9 +236,9 @@ pub(super) struct Config {
     pub ignore: Vec<String>,
     /// Method names added to the built-in pure-method list. Each
     /// entry is a bare method identifier (no `()`, no receiver). A
-    /// `.method()` invocation on a pure base is then accepted as a
-    /// pure postfix when the method takes no arguments. Add a
-    /// project-local method here only when it is genuinely safe
+    /// `.method()` invocation on a pure receiver is then accepted as
+    /// pure when the method takes no arguments. Add a project-local
+    /// method here only when it is genuinely safe
     /// for the surrounding macro to drop or duplicate the call
     /// (the rule's working definition of *pure*), typically an
     /// `O(1)` side-effect-free getter that the lint's syntactic
@@ -255,7 +255,7 @@ pub(super) struct Config {
     /// entry is matched against the invocation's final path segment
     /// (so `my_crate::const_str` matches by the `"const_str"` tail).
     /// A pure-macro call passed as an argument to another macro is
-    /// treated as a pure atom, so the rule does not propose binding
+    /// treated as pure, so the rule does not propose binding
     /// it to a `let`. Use this knob for project-specific macros
     /// whose expansion is a compile-time constant (a literal, a
     /// `&'static str`, a `bool`); their inclusion satisfies the
