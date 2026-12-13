@@ -100,7 +100,7 @@ declare_tool_lint! {
     /// - Any split that would not compile, or would not mean what the
     ///   closure means.
     ///
-    /// ### Applicability
+    /// ### Autofix
     ///
     /// A conjunction is rewritten, one adapter per test, and so is a chain
     /// under an adapter that keeps the last step. A guard joined to a value

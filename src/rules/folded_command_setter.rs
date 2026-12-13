@@ -63,7 +63,7 @@ declare_tool_lint! {
     /// a hand-rolled fold is not an alternative to the plural but its
     /// body, inlined.
     ///
-    /// ### Applicability
+    /// ### Autofix
     ///
     /// The fix is applied only where it is known to compile and to behave
     /// as the fold did. Elsewhere the suggestion is advice, with

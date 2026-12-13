@@ -26,7 +26,7 @@ applied uniformly rather than decided case by case:
 enable = ["uncombined_self_import"]
 ```
 
-The autofix is `MaybeIncorrect` whenever it narrows the
+The autofix is shown but not applied whenever it narrows the
 namespaces an import brings into scope: folding a bare
 `use module;` into `{self, ...}` imports only the module,
 while the bare form imports every namespace named `module`

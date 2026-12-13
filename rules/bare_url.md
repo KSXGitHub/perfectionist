@@ -60,11 +60,14 @@ Scan regular comments (`//`, `/* */`). Defaults to `true`.
 - _Type:_ `[single-character string]`
 - _Optional_
 
-Characters that, when the URL ends in one of them, keep the
-autofix at `MachineApplicable`. Defaults to `["/", "_", "-",
-"=", "&", "+"]`. ASCII alphanumerics and `/` are always
-treated as safe regardless of this list; entries here
-supplement that built-in set.
+Characters that, when the URL ends in one of them, are taken
+as part of the URL, so the autofix wrapping it in `<...>` is
+applied. A URL ending in any other character, such as `.`,
+may end a sentence there instead, so its autofix is shown but
+not applied. Defaults to `["/", "_", "-", "=", "&", "+"]`.
+ASCII alphanumerics and `/` are always treated as safe
+regardless of this list; entries here supplement that
+built-in set.
 
 ### Field: `skip_hosts`
 
