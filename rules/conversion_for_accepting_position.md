@@ -10,13 +10,13 @@
 ## What it does
 
 Flags a free conversion on one side of a comparison where the
-other side already compares against the unconverted value, for
-every comparison operator and not only `==`:
+other side already compares against the unconverted value:
 
 | Avoid                         | Prefer              |
 |-------------------------------|---------------------|
 | `os_str == OsStr::new("x")`   | `os_str == "x"`     |
-| `text == owned.as_str()`      | `text == owned`     |
+| `os_str < OsStr::new("x")`    | `os_str < "x"`      |
+| `text != owned.as_str()`      | `text != owned`     |
 | `buffer.as_slice() == b"xy"`  | `buffer == b"xy"`   |
 
 where `owned` is a `String` and `buffer` a `Vec<u8>`. `OsStr`
