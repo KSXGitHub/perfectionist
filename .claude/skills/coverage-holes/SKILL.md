@@ -65,10 +65,12 @@ Run the test targets that reach the code the change adds lines to, as well as
 those that hold the tests it adds or edits. For a lint rule, those are the `ui`
 target, which runs every fixture under `ui/`, and the target under `tests/`
 that runs the rule's directories under `ui-toml/`. For a helper that several
-rules share, they are the targets of each rule that calls it, and for a unit
-test, `--package <package> --lib`. A change that only rewrites code adds no
-test of its own and still needs the targets that test that code. Their profiles
-add up into one report.
+rules share, they are the targets of each rule that calls it. For a unit test,
+the target is `--package <package> --lib` where the package's library compiles
+the test, and `--package <package> --bins` where a binary does, as in a package
+with no library. A change that only rewrites code adds no test of its own and
+still needs the targets that test that code. Their profiles add up into one
+report.
 
 Give each report command a `--package` for each package the change adds
 lines to, by the `name` in its `Cargo.toml`. A report covers only the packages

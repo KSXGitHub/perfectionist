@@ -83,8 +83,12 @@ Then each run is the command for the target that holds the test:
 TMPDIR="${TMPDIR:-/tmp}/perfectionist-tests" cargo test --test ui
 TMPDIR="${TMPDIR:-/tmp}/perfectionist-tests" cargo test --test <file stem under tests/> <test name>
 cargo test --package <package> --lib <test name>
+cargo test --package <package> --bins <test name>
 just test-js
 ```
+
+A unit test runs under `--lib` where the package's library compiles it, and
+under `--bins` where a binary does, as in a package with no library.
 
 `--test ui` runs the whole `ui/` sweep, since compiletest takes no filter
 here. It reports each fixture's diff on its own, so mutations to several
