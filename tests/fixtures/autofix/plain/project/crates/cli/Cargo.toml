@@ -4,6 +4,7 @@ version = "0.0.0"
 edition = "2024"
 
 [dependencies]
+ancestor_private_import_paths = { package = "fixture-plain-ancestor-private-import-paths", path = "../ancestor-private-import-paths" }
 import_granularity_mismatch = { package = "fixture-plain-import-granularity-mismatch", path = "../import-granularity-mismatch" }
 macro_trailing_comma = { package = "fixture-plain-macro-trailing-comma", path = "../macro-trailing-comma" }
 named_prelude_imports = { package = "fixture-plain-named-prelude-imports", path = "../named-prelude-imports" }
