@@ -25,12 +25,12 @@ pub struct DylintLibrary {
 
 pub fn fixture_cargo_toml(
     package_name: &str,
-    modify: impl FnOnce(Package<()>) -> Package<()>,
+    modify: impl FnOnce(Manifest<()>) -> Manifest<()>,
 ) -> String {
     let mut package = Package::<()>::new(package_name, "0.0.0");
     package.edition = Inheritable::Set(Edition::E2024);
     let manifest = Manifest::<()> {
-        package: Some(modify(package)),
+        package: Some(package),
         lib: Some(Product {
             path: Some("src/lib.rs".to_owned()),
             ..Default::default()
@@ -41,7 +41,7 @@ pub fn fixture_cargo_toml(
         workspace: Some(Workspace::default()),
         ..Default::default()
     };
-    toml::to_string(&manifest).expect("serialize Cargo.toml")
+    toml::to_string(&modify(manifest)).expect("serialize Cargo.toml")
 }
 
 pub fn fixture_dylint_toml(perfectionist_dir: &Path) -> String {

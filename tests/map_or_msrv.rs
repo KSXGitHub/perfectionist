@@ -53,9 +53,13 @@ const SOURCE: &str = text_block_fnl! {
 /// Lint [`SOURCE`] as a crate pinned to `rust_version` and hand back
 /// the diagnostics.
 fn lint_at(package_name: &str, rust_version: &str) -> String {
-    let manifest = fixture_cargo_toml(package_name, |mut package| {
-        package.rust_version = Some(Inheritable::Set(rust_version.to_owned()));
-        package
+    let manifest = fixture_cargo_toml(package_name, |mut manifest| {
+        manifest
+            .package
+            .as_mut()
+            .expect("the generated manifest carries a package")
+            .rust_version = Some(Inheritable::Set(rust_version.to_owned()));
+        manifest
     });
     let (_temp, stderr, success) = run_project_with_sources(
         package_name,

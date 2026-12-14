@@ -13,7 +13,7 @@ pub mod manifest;
 pub mod project;
 pub mod ui_test;
 
-pub use cargo_toml::{Inheritable, Package};
+pub use cargo_toml::{Inheritable, Manifest, Workspace};
 pub use dylint::{check_dylint_version, run_dylint, run_dylint_all_targets, run_dylint_fix};
 pub use manifest::{
     DylintLibrary, DylintMetadata, DylintWorkspaceMetadata, fixture_cargo_toml, fixture_dylint_toml,
