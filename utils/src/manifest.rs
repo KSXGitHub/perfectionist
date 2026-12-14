@@ -5,6 +5,7 @@
 //! type carrying just a `workspace.metadata.dylint` payload.
 
 use cargo_toml::{Edition, Inheritable, Manifest, Package, Product, Workspace};
+use pipe_trait::Pipe;
 use serde::Serialize;
 use std::path::Path;
 
@@ -23,7 +24,10 @@ pub struct DylintLibrary {
     pub path: String,
 }
 
-pub fn fixture_cargo_toml(package_name: &str) -> String {
+pub fn fixture_cargo_toml(
+    package_name: &str,
+    modify: impl FnOnce(Manifest<()>) -> Manifest<()>,
+) -> String {
     let mut package = Package::<()>::new(package_name, "0.0.0");
     package.edition = Inheritable::Set(Edition::E2024);
     let manifest = Manifest::<()> {
@@ -38,7 +42,10 @@ pub fn fixture_cargo_toml(package_name: &str) -> String {
         workspace: Some(Workspace::default()),
         ..Default::default()
     };
-    toml::to_string(&manifest).expect("serialize Cargo.toml")
+    manifest
+        .pipe(modify)
+        .pipe_ref(toml::to_string)
+        .expect("serialize Cargo.toml")
 }
 
 pub fn fixture_dylint_toml(perfectionist_dir: &Path) -> String {

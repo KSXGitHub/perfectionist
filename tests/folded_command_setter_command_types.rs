@@ -27,6 +27,7 @@ use _utils::{
     TempDir, build_project_with_config, cargo_manifest_dir, fixture_cargo_toml, run_dylint,
     shared_target_dir,
 };
+use core::convert::identity;
 
 const BOXED: &str = include_str!("fixtures/folded_command_setter_command_types/boxed.rs");
 
@@ -45,7 +46,7 @@ const CONFIG: &str = "[perfectionist]\ndisable = [\"bare_identifier_reference\"]
 fn cargo_toml(package: &str, dependencies: &str) -> String {
     format!(
         "{}\n[dependencies]\n{dependencies}",
-        fixture_cargo_toml(package),
+        fixture_cargo_toml(package, identity),
     )
 }
 
