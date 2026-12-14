@@ -42,7 +42,7 @@ const LINT: &str = "perfectionist::mutating_command_builder";
 
 /// A workspace member may not be a workspace root itself, which the
 /// generated `[workspace]` table would make it.
-fn no_workspace(mut manifest: Manifest<()>) -> Manifest<()> {
+fn without_workspace(mut manifest: Manifest<()>) -> Manifest<()> {
     manifest.workspace = None;
     manifest
 }
@@ -62,14 +62,14 @@ fn member_at(package: &str, version: &str) -> String {
             .as_mut()
             .expect("the generated manifest carries a package")
             .version = Inheritable::Set(version.to_owned());
-        no_workspace(manifest)
+        without_workspace(manifest)
     })
 }
 
 /// A stand-in for `command-extra`, as a path dependency. Its package
 /// name is what gives the compiled crate the name the gate looks for.
 fn stub_manifest() -> String {
-    fixture_cargo_toml("command-extra", no_workspace)
+    fixture_cargo_toml("command-extra", without_workspace)
 }
 
 const STUB_SOURCE: &str = text_block_fnl! {
@@ -88,7 +88,7 @@ const STUB_SOURCE: &str = text_block_fnl! {
 /// a public signature so that compiling against it loads the stub.
 fn middle_manifest() -> String {
     with_tables(
-        fixture_cargo_toml("middle", no_workspace),
+        fixture_cargo_toml("middle", without_workspace),
         text_block_fnl! {
             "[dependencies]"
             r#"command-extra = { path = "../command-extra" }"#
@@ -257,13 +257,13 @@ fn run_the_workspace(package: &str, dylint_config: &str) -> String {
         r#"command-extra = { path = "command-extra" }"#
     };
     let inheriting = with_tables(
-        fixture_cargo_toml("inherits", no_workspace),
+        fixture_cargo_toml("inherits", without_workspace),
         text_block_fnl! {
             "[dependencies]"
             "command-extra.workspace = true"
         },
     );
-    let abstaining = fixture_cargo_toml("abstains", no_workspace);
+    let abstaining = fixture_cargo_toml("abstains", without_workspace);
     let (_temp, stderr, success) = run_project_with_config(
         package,
         cargo_manifest_dir(),
@@ -364,7 +364,7 @@ fn old_stub_manifest() -> String {
 /// the code under lint does not resolve to.
 fn middle_new_manifest() -> String {
     with_tables(
-        fixture_cargo_toml("middle", no_workspace),
+        fixture_cargo_toml("middle", without_workspace),
         text_block_fnl! {
             "[dependencies]"
             r#"command-extra = { path = "../command-extra-new", version = "2.0.0" }"#
@@ -486,7 +486,7 @@ fn a_build_script_is_told_which_table_applies() {
         r#"command-extra = { path = "command-extra" }"#
     };
     let alpha = with_tables(
-        fixture_cargo_toml("alpha", no_workspace),
+        fixture_cargo_toml("alpha", without_workspace),
         text_block_fnl! {
             "[dependencies]"
             "command-extra.workspace = true"
