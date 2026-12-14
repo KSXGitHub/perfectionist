@@ -5,6 +5,7 @@
 //! type carrying just a `workspace.metadata.dylint` payload.
 
 use cargo_toml::{Edition, Inheritable, Manifest, Package, Product, Workspace};
+use pipe_trait::Pipe;
 use serde::Serialize;
 use std::path::Path;
 
@@ -41,7 +42,10 @@ pub fn fixture_cargo_toml(
         workspace: Some(Workspace::default()),
         ..Default::default()
     };
-    toml::to_string(&modify(manifest)).expect("serialize Cargo.toml")
+    manifest
+        .pipe(modify)
+        .pipe_ref(toml::to_string)
+        .expect("serialize Cargo.toml")
 }
 
 pub fn fixture_dylint_toml(perfectionist_dir: &Path) -> String {
