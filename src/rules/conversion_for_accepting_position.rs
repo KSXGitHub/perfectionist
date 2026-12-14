@@ -46,9 +46,6 @@ declare_tool_lint! {
     /// `as_os_str`, `as_path`, `as_bytes`, `as_encoded_bytes`,
     /// `as_ref` and `deref`.
     ///
-    /// Where both operands carry a conversion, one of them is
-    /// reported.
-    ///
     /// Left alone:
     ///
     /// - A conversion the comparison needs. `path_buf == "x"` does not
