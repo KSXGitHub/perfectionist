@@ -17,6 +17,7 @@ use _utils::{
     Inheritable, cargo_manifest_dir, fixture_cargo_toml, run_project_with_sources,
     shared_target_dir,
 };
+use pipe_trait::Pipe;
 use text_block_macros::text_block_fnl;
 
 /// The release `Option::map_or_default` and `Result::map_or_default`
@@ -53,12 +54,13 @@ const SOURCE: &str = text_block_fnl! {
 /// Lint [`SOURCE`] as a crate pinned to `rust_version` and hand back
 /// the diagnostics.
 fn lint_at(package_name: &str, rust_version: &str) -> String {
+    let rust_version = rust_version.to_owned().pipe(Inheritable::Set).pipe(Some);
     let manifest = fixture_cargo_toml(package_name, |mut manifest| {
         manifest
             .package
             .as_mut()
             .expect("the generated manifest carries a package")
-            .rust_version = Some(Inheritable::Set(rust_version.to_owned()));
+            .rust_version = rust_version;
         manifest
     });
     let (_temp, stderr, success) = run_project_with_sources(
