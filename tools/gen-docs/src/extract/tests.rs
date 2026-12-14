@@ -151,9 +151,9 @@ fn rule_source(doc: &str, rest: &str) -> String {
 
             const CONFIG_KEY: &str = "perfectionist::demo_rule";
 
-            /// The rule has no configuration knobs. Not dead code: the read
-            /// below rejects a mistyped key in the rule's `dylint.toml` table,
-            /// and gen-docs needs the struct for `Configuration: none.`
+            /// The rule has no configuration knobs. Not dead code: reading it with
+            /// `config_or_default` rejects a mistyped key in the rule's `dylint.toml`
+            /// table, and gen-docs needs the struct for `Configuration: none.`
             struct Config {{}}
 
             {rest}
