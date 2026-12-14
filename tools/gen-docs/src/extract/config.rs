@@ -20,9 +20,9 @@ use text_block_macros::text_block;
 /// every such rule used to word it differently, and most worded
 /// it wrongly.
 const EMPTY_CONFIG_DOC: &str = text_block! {
-    "The rule has no configuration knobs. Not dead code: the read"
-    "below rejects a mistyped key in the rule's `dylint.toml` table,"
-    "and gen-docs needs the struct for `Configuration: none.`"
+    "The rule has no configuration knobs. Not dead code: reading it with"
+    "`config_or_default` rejects a mistyped key in the rule's `dylint.toml`"
+    "table, and gen-docs needs the struct for `Configuration: none.`"
 };
 
 /// Hold a knob-less rule's `Config` doc to [`EMPTY_CONFIG_DOC`]:
