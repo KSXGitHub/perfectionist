@@ -40,8 +40,7 @@ use text_block_macros::text_block_fnl;
 
 const LINT: &str = "perfectionist::mutating_command_builder";
 
-/// A workspace member may not be a workspace root itself, which the
-/// generated `[workspace]` table would make it.
+/// Remove the `[workspace]` table from the manifest.
 fn without_workspace(mut manifest: Manifest<()>) -> Manifest<()> {
     manifest.workspace = None;
     manifest
