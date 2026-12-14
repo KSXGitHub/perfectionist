@@ -11,7 +11,10 @@
 
 pub mod _utils;
 
-use _utils::{cargo_manifest_dir, run_project_with_config, shared_target_dir};
+use _utils::{
+    Inheritable, cargo_manifest_dir, fixture_cargo_toml, run_project_with_config, shared_target_dir,
+};
+use pipe_trait::Pipe;
 use std::collections::BTreeMap;
 use text_block_macros::text_block_fnl;
 
@@ -42,37 +45,24 @@ const LIB_WITH_PATH_COMPARISON: &str = text_block_fnl! {
     "}"
 };
 
-/// A manifest carrying the one thing the generated fixture manifest
-/// does not, which is why this fixture writes its own: a
-/// `rust-version` for the version gate to read. The package name is
-/// the caller's, since cargo fingerprints the build by the manifest's
-/// and two fixtures of one name share that fingerprint.
-fn manifest(package_name: &str, rust_version: &str) -> String {
-    text_block_fnl! {
-        "[package]"
-        r#"name = "{package_name}""#
-        r#"version = "0.0.0""#
-        r#"edition = "2024""#
-        r#"rust-version = "{rust_version}""#
-        ""
-        "[lib]"
-        r#"path = "src/lib.rs""#
-        ""
-        "# Declared empty so cargo does not enroll the fixture into the"
-        "# perfectionist workspace it is nested inside."
-        "[workspace]"
-    }
-    .replace("{package_name}", package_name)
-    .replace("{rust_version}", rust_version)
-}
-
+/// Lint [`LIB_WITH_PATH_COMPARISON`] as a crate pinned to
+/// `rust_version` and hand back the diagnostics.
 fn run_with_rust_version(package_name: &str, rust_version: &str) -> String {
+    let rust_version = rust_version.to_owned().pipe(Inheritable::Set).pipe(Some);
+    let manifest = fixture_cargo_toml(package_name, |mut manifest| {
+        manifest
+            .package
+            .as_mut()
+            .expect("the generated manifest carries a package")
+            .rust_version = rust_version;
+        manifest
+    });
     let (_temp, stderr, success) = run_project_with_config(
         package_name,
         cargo_manifest_dir(),
         &shared_target_dir(),
         &[
-            ("Cargo.toml", &manifest(package_name, rust_version)),
+            ("Cargo.toml", &manifest),
             ("src/lib.rs", LIB_WITH_PATH_COMPARISON),
         ],
         &dylint_toml(true),
