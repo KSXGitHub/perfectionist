@@ -27,8 +27,6 @@ pub fn fixture_cargo_toml(package_name: &str) -> String {
     cargo_toml(package_name, None)
 }
 
-/// Carry a `rust-version` for a rule gated on the linted crate's.
-/// A `ui/` fixture compiles without cargo and carries none.
 pub fn fixture_cargo_toml_with_rust_version(package_name: &str, rust_version: &str) -> String {
     cargo_toml(package_name, Some(rust_version))
 }
