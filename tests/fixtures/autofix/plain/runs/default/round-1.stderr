@@ -1,3 +1,11 @@
+warning: `OsStr::new` converts a value this comparison already accepts
+  --> crates/conversion-for-accepting-position/src/lib.rs:LL:CC
+   |
+LL |     path.file_name().is_some_and(|name| name == OsStr::new("src"))
+   |                                                 ^^^^^^^^^^^^^^^^^ help: compare against the value directly: `"src"`
+   |
+   = note: `#[warn(perfectionist::conversion_for_accepting_position)]` on by default
+   = applicability: MachineApplicable (compare against the value directly)
 warning: imports are not grouped into one `use` per module
   --> crates/import-granularity-mismatch/src/lib.rs:LL:CC
    |

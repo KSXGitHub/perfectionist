@@ -1,3 +1,19 @@
+--- a/crates/conversion-for-accepting-position/src/lib.rs
++++ b/crates/conversion-for-accepting-position/src/lib.rs
+@@ -9,12 +9,11 @@
+ //! rewrote the comparison. The round's stored diff carries both edits,
+ //! which is what this crate is here to pin.
+ 
+-use std::ffi::OsStr;
+ use std::path::Path;
+ 
+ /// Whether `path` ends in the directory name this crate looks for.
+ pub fn is_source(path: &Path) -> bool {
+-    path.file_name().is_some_and(|name| name == OsStr::new("src"))
++    path.file_name().is_some_and(|name| name == "src")
+ }
+ 
+ pub fn report() -> String {
 --- a/crates/import-granularity-mismatch/src/lib.rs
 +++ b/crates/import-granularity-mismatch/src/lib.rs
 @@ -1,8 +1,7 @@

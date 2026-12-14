@@ -360,10 +360,12 @@ fn inside_impl_of(cx: &LateContext<'_>, hir_id: HirId, comparison_trait: DefId) 
 
 /// Report the conversion and offer the operand in its place.
 fn emit(cx: &LateContext<'_>, report: &Report<'_>) {
-    // Dropping the conversion can leave the path it named with no other
-    // use in the file, which is an `unused_imports` warning the
-    // conversion's own span cannot reach.
-    let mut applicability = Applicability::MaybeIncorrect;
+    // The rule reports only where dropping the conversion leaves the
+    // comparison's answer intact, which is what `MachineApplicable`
+    // asks of a suggestion. Where the conversion named the file's only
+    // use of a path, the rewrite leaves an `unused_imports` warning,
+    // and rustc's own fix for that removes the import in the next pass.
+    let mut applicability = Applicability::MachineApplicable;
     let operand = snippet_with_applicability(cx, report.operand.span, "..", &mut applicability);
     span_lint_and_sugg(
         cx,

@@ -47,7 +47,7 @@ Implemented, in `src/rules/conversion_for_accepting_position.rs`:
   exemption the [Exemptions](#exemptions) list names.
 - `include_path_comparisons`, with the version gate
   [Configuration](#configuration) asks for.
-- The suggestion as `Applicability::MaybeIncorrect`, per
+- The suggestion as `Applicability::MachineApplicable`, per
   [The fix can orphan an import](#the-fix-can-orphan-an-import).
 
 Not implemented:
@@ -535,13 +535,30 @@ workspace: the
 [`src/cargo_target.rs`](../src/cargo_target.rs) fix does not, because
 that module names `OsStr` elsewhere.
 
-So the conversion's own span is the whole of what a span replacement
-can reach, and whether the fix is complete depends on a file-wide
-question the span does not see. The first implementation should emit
-`Applicability::MaybeIncorrect` and leave the import to the author.
-Promoting it means proving the removed path has no other use in the
-file, which is a separate piece of work and not a precondition for
-shipping the trigger.
+This file first read that as a reason to emit
+`Applicability::MaybeIncorrect` until the removed path could be proven
+unused. The suggestion ships as `Applicability::MachineApplicable`
+instead, on two grounds.
+
+**The variant asks about meaning, not about what warns next.** rustc
+documents `MachineApplicable` as a suggestion that "maintains the exact
+meaning of the code", and `MaybeIncorrect` as one that "may be what the
+user intended, but it is uncertain". The rule reports only where the
+rewrite answers as the original did, which is the former. Neither the
+Clippy book nor the rustc dev guide makes a suggestion that leaves a
+warning behind a reason to downgrade.
+
+**`unused_imports` carries its own fix.** That suggestion is
+machine-applicable, so `cargo fix` and `cargo clippy --fix` delete the
+orphaned import. Checked by planting a file whose `use std::ffi::OsStr;`
+has no remaining use and running a fix pass over it: the import is gone
+afterwards. `tests/fixtures/autofix` drives each project through rounds
+of exactly that shape, a perfectionist fix followed by a Clippy fix,
+which is where the leftover is settled rather than in this rule.
+
+The `-D warnings` that turns the leftover into a build failure is this
+project's own lint configuration rather than a property of the
+suggestion.
 
 ## Configuration
 
