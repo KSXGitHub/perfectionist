@@ -27,9 +27,9 @@ struct RuleConfig {
     include_path_comparisons: bool,
 }
 
-fn dylint_toml(include_path_comparisons: bool) -> String {
+fn dylint_toml() -> String {
     let config = RuleConfig {
-        include_path_comparisons,
+        include_path_comparisons: true,
     };
     let table: BTreeMap<&str, RuleConfig> = [(LINT_NAME, config)].into_iter().collect();
     toml::to_string(&table).expect("serialise rule config as dylint.toml")
@@ -65,7 +65,7 @@ fn run_with_rust_version(package_name: &str, rust_version: &str) -> String {
             ("Cargo.toml", &manifest),
             ("src/lib.rs", LIB_WITH_PATH_COMPARISON),
         ],
-        &dylint_toml(true),
+        &dylint_toml(),
     );
     assert!(success, "`cargo dylint` failed; stderr was:\n{stderr}");
     stderr
@@ -81,7 +81,7 @@ fn the_knob_reports_a_path_against_a_wrapped_literal() {
         .library_name(env!("CARGO_PKG_NAME"))
         .manifest_dir(env!("CARGO_MANIFEST_DIR"))
         .src_base("ui-toml/conversion_for_accepting_position/path_comparisons")
-        .dylint_toml(dylint_toml(true))
+        .dylint_toml(dylint_toml())
         .run();
 }
 
