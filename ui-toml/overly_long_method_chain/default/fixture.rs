@@ -165,7 +165,7 @@ fn multiline_closures(rows: &[Vec<u32>]) -> Vec<u32> {
         .collect()
 }
 
-// Good: five calls whose closures each read as a word.
+// Not flagged: five calls whose closures each read as a word.
 fn oneline_closures(names: &[String]) -> Vec<String> {
     names
         .iter()
