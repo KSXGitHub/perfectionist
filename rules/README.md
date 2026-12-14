@@ -14,6 +14,10 @@ Lint-control attributes use the `perfectionist::` namespace.
 
   `#[allow]` / `#[expect]` attribute lacks an explanatory `reason = "..."` field
 
+- [`ancestor_private_import_paths`](./ancestor_private_import_paths.md) (default: `active`).
+
+  path names an item through a private import in an ancestor module
+
 - [`arbitrary_source_item_ordering`](./arbitrary_source_item_ordering.md) (default: `active`).
 
   item in a module body sits below a section it belongs above: `pub mod`, then `pub use`, then private imports and other items

@@ -17,15 +17,6 @@ pattern that several rules call out by reference — live in
 
 ## Index
 
-### Imports
-- [`private-reexport-imports.md`](./private-reexport-imports.md) — flag
-  a named `use` that reaches its item through a *private* re-export (a
-  non-`pub` `use` in another module reached via ancestor privilege,
-  e.g. `use super::Thing;` where the parent only privately `use`d
-  `Thing`); suggest importing from the definition or a `pub use`
-  re-export instead. Closes the gap `unused_imports` cannot see. Active
-  by default.
-
 ### Naming
 - [`path-qualification-mismatch.md`](./path-qualification-mismatch.md) — decide whether items from
   outside the current scope are named by their full path
