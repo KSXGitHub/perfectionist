@@ -1064,6 +1064,8 @@ pub fn synth_constant_branch_argument(input: TokenStream) -> TokenStream {
         source.parse().expect("the synthesised source is valid Rust"),
         attr_span,
     )
+}
+
 /// `#[derive(SynthAncestorPrivateImportPath)]` +
 /// `#[synth_ancestor_private_import_path]` →
 /// `fn _synth_ancestor_private_import_path() { let _ = super::LIMIT; }`,
