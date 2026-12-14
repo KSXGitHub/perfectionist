@@ -1,3 +1,5 @@
+// run-rustfix
+// rustfix-only-machine-applicable
 #![feature(register_tool)]
 #![register_tool(perfectionist)]
 #![allow(
@@ -29,15 +31,16 @@ mod named {
     use crate::prelude::A;
 }
 
-// Bad: same, with an `as` rename. The replaced span stops before the
-// rename, so the fix leaves it in place rather than reproducing it.
+// Bad: a renamed item cherry-picked from the prelude. The replaced
+// span stops before the rename, so the fix leaves it in place rather
+// than reproducing it.
 mod renamed {
     use crate::prelude::B as Renamed;
 }
 
 // Bad: a brace list flags each leaf in turn. The fix rebuilds the whole
-// tree, so it is offered once — on the first leaf — and both entries
-// land back under the prefix they now share.
+// tree, so it is offered once on the first leaf. Both entries land
+// back under the prefix they now share.
 mod braced {
     use crate::prelude::{A, helper};
 }
@@ -89,8 +92,8 @@ mod module_ok {
 // A name re-exported into a prelude in two namespaces from two different
 // modules: the type `Dual` (a braced struct, type namespace only) and the
 // function `Dual` (value namespace). The import pulls in both, so no single
-// `use` reproduces it — the leaf is still flagged, but with a `help`, not a
-// machine-applicable rewrite that would silently drop one namespace.
+// `use` reproduces it. The leaf is still flagged, but with a `help`, not
+// a machine-applicable rewrite that would silently drop one namespace.
 pub mod type_home {
     pub struct Dual {
         pub field: u8,
@@ -150,8 +153,8 @@ mod mixed_cherry {
 // `use` around these names is skipped as macro-generated while the
 // names themselves are the caller's own tokens. Each then heads a
 // statement of its own, and its span holds one entry rather than a
-// whole path — pasting a canonical path over `A` would rewrite the
-// macro call, not the import it expands to.
+// whole path, so pasting a canonical path over `A` would rewrite the
+// macro call rather than the import it expands to.
 macro_rules! cherry_pick {
     ($($entry:tt)*) => {
         use crate::prelude::{$($entry)*};
@@ -159,6 +162,50 @@ macro_rules! cherry_pick {
 }
 mod macro_generated {
     cherry_pick!(A, helper);
+}
+
+// A `#[macro_export]` macro answers only to the crate root, not to the
+// module its definition path names. It sits beside an item that does
+// answer to that module, for the brace list to mix the two.
+pub mod exporting {
+    #[macro_export]
+    macro_rules! shout {
+        () => {};
+    }
+    pub struct Exported;
+}
+pub mod exported {
+    pub mod prelude {
+        pub use crate::exporting::Exported;
+        pub use crate::shout;
+    }
+}
+
+// Bad, but not fixed: `shout` answers to `crate::shout`, not to the
+// `crate::exporting` its definition path names.
+mod exported_macro {
+    use crate::exported::prelude::shout;
+}
+
+// Bad, but not fixed: `shout` cannot be re-pointed at
+// `crate::exporting`, so the brace list holding it stays unrewritten,
+// `Exported` included.
+mod exported_macro_braced {
+    use crate::exported::prelude::{Exported, shout};
+}
+
+// Bad, but not fixed: `std`'s prelude re-exports `Vec` from `alloc`,
+// which this crate has not linked, so `Vec`'s definition path does not
+// resolve here.
+mod foreign_crate {
+    use std::prelude::v1::Vec;
+}
+
+// Bad, but not fixed: `std`'s prelude re-exports `String` and `Vec` from
+// `alloc`, which this crate has not linked, so the brace list rebuilt
+// around their definition path would not resolve.
+mod foreign_crate_braced {
+    use std::prelude::v1::{String, Vec};
 }
 
 fn main() {}

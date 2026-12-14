@@ -1,0 +1,12 @@
+[package]
+name = "_pages"
+description = "The templates and assets of perfectionist's lint catalogue page"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+maud = "0.27.0"

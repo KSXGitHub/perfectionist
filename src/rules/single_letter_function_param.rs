@@ -38,7 +38,7 @@ declare_tool_lint! {
     /// and ships parameter-tuned default allowances (`n`, `f`, `i`,
     /// `j`, `k`) plus an independent `extra_allowed_idents` /
     /// `extra_denied_idents` pair. Enabling both is redundant for
-    /// parameters — choose per-kind control here, or
+    /// parameters, so choose per-kind control here, or
     /// `min_ident_chars` for the one-knob sweep.
     ///
     /// ### Example
@@ -130,7 +130,7 @@ impl<'tcx> LateLintPass<'tcx> for SingleLetterFunctionParam {
         _def_id: rustc_span::def_id::LocalDefId,
     ) {
         if !matches!(kind, FnKind::ItemFn(..) | FnKind::Method(..)) {
-            // Closure parameters are the closure rule's territory.
+            // Closure parameters belong to the closure rule.
             return;
         }
         // The first param of a method is `self`, whose pattern is the

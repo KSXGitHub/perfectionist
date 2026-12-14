@@ -1,0 +1,210 @@
+--- a/folded_command_setter_rewrite.rs
++++ b/folded_command_setter_rewrite.rs
+@@ -41,7 +41,7 @@ impl Iterator for Countdown {
+ // so the fix is applied.
+ fn bare_receiver(names: std::slice::Iter<'_, &'static str>) -> Command {
+     let start = Command::new("ls");
+-    names.fold(start, CommandExtra::without_env)
++    start.without_envs(names)
+ }
+ 
+ // Bad: `iter` from the standard library, so the fix is applied. The call
+@@ -49,7 +49,7 @@ fn bare_receiver(names: std::slice::Iter<'_, &'static str>) -> Command {
+ // `iter` to std while the type keeps an `IntoIterator` of its own.
+ fn kept_iter_on_a_slice() -> Command {
+     let start = Command::new("ls");
+-    VARS.iter().fold(start, CommandExtra::without_env)
++    start.without_envs(VARS.iter())
+ }
+ 
+ // Bad: `into_iter` on the place's own type, so the fix is applied. It is
+@@ -57,14 +57,14 @@ fn kept_iter_on_a_slice() -> Command {
+ // on that very value.
+ fn erased_into_iter(names: Vec<String>) -> Command {
+     let start = Command::new("ls");
+-    names.into_iter().fold(start, CommandExtra::without_env)
++    start.without_envs(names)
+ }
+ 
+ // Bad: `iter` over an owned collection, read again afterwards to prove
+ // the borrow ends where it did, so the fix is applied.
+ fn kept_iter_on_a_vec(names: Vec<String>) -> (Command, usize) {
+     let start = Command::new("ls");
+-    let command = names.iter().fold(start, CommandExtra::without_env);
++    let command = start.without_envs(names.iter());
+     (command, names.len())
+ }
+ 
+@@ -72,20 +72,20 @@ fn kept_iter_on_a_vec(names: Vec<String>) -> (Command, usize) {
+ // so the fix is applied.
+ fn forwarding_closure(flags: &[String]) -> Command {
+     let start = Command::new("ls");
+-    flags.iter().fold(start, |command, flag| command.with_arg(flag))
++    start.with_args(flags.iter())
+ }
+ 
+ // Bad: the `with_env` pair, whose item is an owned pair, so the fix is
+ // applied.
+ fn pair_item(pairs: Vec<(String, String)>) -> Command {
+     let start = Command::new("ls");
+-    pairs.into_iter().fold(start, |command, (key, value)| command.with_env(key, value))
++    start.with_envs(pairs)
+ }
+ 
+ // Bad: the `with_env` pair over a map reference, so the fix is applied.
+ fn pair_item_borrowed(pairs: &std::collections::HashMap<String, String>) -> Command {
+     let start = Command::new("ls");
+-    pairs.iter().fold(start, |command, (key, value)| command.with_env(key, value))
++    start.with_envs(pairs.iter())
+ }
+ 
+ // Bad: a place the call did not run on, so the fix is applied and keeps
+@@ -93,7 +93,7 @@ fn pair_item_borrowed(pairs: &std::collections::HashMap<String, String>) -> Comm
+ // erasing it would hand the plural a non-iterator.
+ fn double_reference(names: &&Vec<String>) -> Command {
+     let start = Command::new("ls");
+-    names.iter().fold(start, CommandExtra::without_env)
++    start.without_envs(names.iter())
+ }
+ 
+ // Bad: `into_iter` reached by an autoref, because the only
+@@ -101,7 +101,7 @@ fn double_reference(names: &&Vec<String>) -> Command {
+ // the call. Erasing it would leave `PathBuf`, which is not an iterator.
+ fn autoref_into_iter(path: std::path::PathBuf) -> Command {
+     let start = Command::new("ls");
+-    path.into_iter().fold(start, CommandExtra::with_arg)
++    start.with_args(path.into_iter())
+ }
+ 
+ struct Shared {
+@@ -112,7 +112,7 @@ struct Shared {
+ // pointer, so the fix is applied.
+ fn through_an_arc(shared: std::sync::Arc<Shared>) -> Command {
+     let start = Command::new("ls");
+-    shared.vars.iter().fold(start, CommandExtra::without_env)
++    start.without_envs(shared.vars.iter())
+ }
+ 
+ // Bad: a receiver method resolution reborrowed for the fold, which the
+@@ -120,7 +120,7 @@ fn through_an_arc(shared: std::sync::Arc<Shared>) -> Command {
+ // written out.
+ fn reborrowed(names: &mut std::vec::IntoIter<String>) -> (Command, usize) {
+     let start = Command::new("ls");
+-    let command = names.fold(start, CommandExtra::without_env);
++    let command = start.without_envs(&mut *names);
+     (command, names.len())
+ }
+ 
+@@ -129,7 +129,7 @@ fn reborrowed(names: &mut std::vec::IntoIter<String>) -> (Command, usize) {
+ // out. The plural would otherwise take the reference.
+ fn copied_out(countdown: &Countdown) -> Command {
+     let start = Command::new("ls");
+-    countdown.fold(start, CommandExtra::without_env)
++    start.without_envs(*countdown)
+ }
+ 
+ struct Wrap {
+@@ -146,7 +146,7 @@ impl Wrap {
+ // brackets so that it does not read as the start of the match's block,
+ // so the fix is applied.
+ fn literal_head() -> usize {
+-    match VARS.iter().fold(Wrap { name: "ls" }.build(), CommandExtra::without_env) {
++    match (Wrap { name: "ls" }.build()).without_envs(VARS.iter()) {
+         command => command.get_envs().count(),
+     }
+ }
+@@ -154,7 +154,7 @@ fn literal_head() -> usize {
+ // Bad: a range, which HIR spells as a struct literal, and which needs no
+ // brackets, so the fix is applied.
+ fn range_initial() -> Command {
+-    VARS.iter().fold(Command::new(VARS[0..1][0]), CommandExtra::without_env)
++    Command::new(VARS[0..1][0]).without_envs(VARS.iter())
+ }
+ 
+ struct Build {
+@@ -172,7 +172,7 @@ impl Build {
+ // which leaves the receiver readable in either order, so the fix is
+ // applied.
+ fn disjoint_move(build: Build) -> Command {
+-    build.args.iter().fold(Command::new(build.program), CommandExtra::with_arg)
++    Command::new(build.program).with_args(build.args.iter())
+ }
+ 
+ fn base() -> Result<Command, std::io::Error> {
+@@ -182,19 +182,19 @@ fn base() -> Result<Command, std::io::Error> {
+ // Bad: an initial value behind `?`, which takes its type from its
+ // operand, so the fix is applied.
+ fn try_initial() -> Result<Command, std::io::Error> {
+-    Ok(VARS.iter().fold(base()?, CommandExtra::without_env))
++    Ok(base()?.without_envs(VARS.iter()))
+ }
+ 
+ // Bad: an `if` whose branches fix their own type, which fixes the type
+ // of the whole, so the fix is applied.
+ fn branching_initial(flag: bool) -> Command {
+-    VARS.iter().fold(if flag { Command::new("a") } else { Command::new("b") }, CommandExtra::without_env)
++    (if flag { Command::new("a") } else { Command::new("b") }).without_envs(VARS.iter())
+ }
+ 
+ // Bad: a `match` whose arms fix their own type, which fixes the type of
+ // the whole, so the fix is applied.
+ fn matching_initial(flag: bool) -> Command {
+-    VARS.iter().fold(match flag { true => Command::new("a"), false => base().unwrap() }, CommandExtra::without_env)
++    (match flag { true => Command::new("a"), false => base().unwrap() }).without_envs(VARS.iter())
+ }
+ 
+ async fn command() -> Command {
+@@ -204,7 +204,7 @@ async fn command() -> Command {
+ // Bad: an initial value behind `.await`, which takes its type from the
+ // future, so the fix is applied.
+ async fn awaited_initial() -> Command {
+-    VARS.iter().fold(command().await, CommandExtra::without_env)
++    command().await.without_envs(VARS.iter())
+ }
+ 
+ // Bad: a reference the body took of a local, against an initial value
+@@ -212,7 +212,7 @@ async fn awaited_initial() -> Command {
+ // what the reference reads and the fix is applied.
+ fn read_through_a_binding(names: Vec<String>) -> Command {
+     let view = &names;
+-    view.iter().fold(Command::new("ls"), CommandExtra::without_env)
++    Command::new("ls").without_envs(view.iter())
+ }
+ 
+ // Bad: a binding the body owns, which method resolution only borrows, so
+@@ -220,7 +220,7 @@ fn read_through_a_binding(names: Vec<String>) -> Command {
+ fn owned_binding() -> Command {
+     let names = vec![String::from("A")];
+     let start = Command::new("ls");
+-    names.iter().fold(start, CommandExtra::without_env)
++    start.without_envs(names.iter())
+ }
+ 
+ // Bad: a method whose declared return type names no parameter, called on
+@@ -228,7 +228,7 @@ fn owned_binding() -> Command {
+ fn concrete_return(pairs: Vec<(Build, u8)>) -> Vec<Command> {
+     let mut commands = Vec::new();
+     for (build, _) in pairs {
+-        commands.push(VARS.iter().fold(build.base(), CommandExtra::without_env));
++        commands.push(build.base().without_envs(VARS.iter()));
+     }
+     commands
+ }
+@@ -236,7 +236,7 @@ fn concrete_return(pairs: Vec<(Build, u8)>) -> Vec<Command> {
+ // Bad: a comment inside the initial value, which the suggestion carries
+ // over, so the fix is applied.
+ fn kept_comment() -> Command {
+-    VARS.iter().fold(Command::new(/* the program */ "ls"), CommandExtra::without_env)
++    Command::new(/* the program */ "ls").without_envs(VARS.iter())
+ }
+ 
+ // Bad: a renamed import, in a module of its own so the alias is the only
+@@ -250,7 +250,7 @@ mod renamed_import {
+ 
+     fn spelling() -> Command {
+         let start = Command::new("ls");
+-        VARS.iter().fold(start, Ext::without_env)
++        start.without_envs(VARS.iter())
+     }
+ }
+ 

@@ -17,7 +17,7 @@ exempt set (`n` for an unsigned count, `f` for a
 "Single-expression" is a shared precondition for the
 trivial-callback exception: the body must be a bare
 expression or a block whose only content is a trailing
-expression — a body with any `let` binding or other
+expression, so a body with any `let` binding or other
 statement before the trailing expression disqualifies the
 closure regardless of which branch below would otherwise
 apply. Given that, one of two further shapes must hold:
@@ -26,19 +26,19 @@ apply. Given that, one of two further shapes must hold:
   (`sort_by`, `sort_by_key`, `min_by`, `max_by`,
   `binary_search_by`, `cmp_by`, `partial_cmp_by`,
   `fold`, `try_fold`, ...). The set also covers the
-  matching adaptors from `itertools` (`sorted_by`,
-  `k_smallest_by`, `minmax_by_key`, ...) and `into-sorted`
+  matching adaptors from [`itertools`](https://docs.rs/itertools)
+  (`sorted_by`, `k_smallest_by`, `minmax_by_key`, ...) and
+  [`into-sorted`](https://docs.rs/into-sorted)
   (`into_sorted_by`, `into_sorted_by_key`, ...);
-- the body is a trivial wrapper around the parameter —
+- the body is a trivial wrapper around the parameter:
   a field access (`|x| x.field`), a method call
   (`|x| x.foo()`), a one-argument call where the
   parameter is the sole argument (`|x| f(x)`), a
   reference (`|x| &x`), or a macro call
   (`|x| vec![x]`, `|x| dbg!(x)`,
-  `|x| format!("{x}")`). Surrounding `*` / `&`
-  operators around the parameter inside any of the
-  non-macro shapes are peeled before the match, so
-  `|s| (*s).foo()` qualifies.
+  `|x| format!("{x}")`). `*` / `&` operators around
+  the parameter inside any of the non-macro shapes are
+  ignored, so `|s| (*s).foo()` qualifies.
 
 The conventional-name exempt set matches the one used by
 `perfectionist::single_letter_function_param`: `|i| ...`
@@ -66,7 +66,7 @@ single crate-wide threshold and one shared allow-list. It
 cannot express this rule's trivial-callback exemption
 (`.map(|x| x.field)`, `sort_by(|a, b| ...)`) or its
 conventional-name set, so it flags the short callbacks this
-rule deliberately allows. Enabling both is redundant — choose
+rule deliberately allows. Enabling both is redundant, so choose
 the context-aware behaviour here, or `min_ident_chars` for
 the one-knob sweep.
 

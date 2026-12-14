@@ -14,6 +14,10 @@ Lint-control attributes use the `perfectionist::` namespace.
 
   `#[allow]` / `#[expect]` attribute lacks an explanatory `reason = "..."` field
 
+- [`ancestor_private_import_paths`](./ancestor_private_import_paths.md) (default: `active`).
+
+  path names an item through a private import in an ancestor module
+
 - [`arbitrary_source_item_ordering`](./arbitrary_source_item_ordering.md) (default: `active`).
 
   item in a module body sits below a section it belongs above: `pub mod`, then `pub use`, then private imports and other items
@@ -46,9 +50,21 @@ Lint-control attributes use the `perfectionist::` namespace.
 
   getter returns an owned copy of a field where a borrow would serve
 
+- [`constant_branch_parameter`](./constant_branch_parameter.md) (default: `active`).
+
+  `bool` or `Option` parameter the body branches on and no call site computes
+
 - [`core_instead_of_std`](./core_instead_of_std.md) (default: `inactive`).
 
   item named through `core` or `alloc` instead of `std`
+
+- [`costless_to_conversion`](./costless_to_conversion.md) (default: `active`).
+
+  `to_*` method hands back a borrow at no cost where its prefix promises a costly conversion
+
+- [`em_dash_prose`](./em_dash_prose.md) (default: `active`).
+
+  dash standing between two clauses; restructure the sentence instead
 
 - [`excessive_cognitive_complexity`](./excessive_cognitive_complexity.md) (default: `active`).
 
@@ -65,6 +81,10 @@ Lint-control attributes use the `perfectionist::` namespace.
 - [`exhaustive_error_enums`](./exhaustive_error_enums.md) (default: `inactive`).
 
   error-shaped type is missing `#[non_exhaustive]`
+
+- [`folded_command_setter`](./folded_command_setter.md) (default: `active`).
+
+  fold over a singular `CommandExtra` setter re-implements the plural
 
 - [`import_granularity_mismatch`](./import_granularity_mismatch.md) (default: `active`).
 
@@ -86,6 +106,22 @@ Lint-control attributes use the `perfectionist::` namespace.
 
   macro invocation does not follow rustfmt's vertical trailing-comma policy
 
+- [`map_or`](./map_or.md) (default: `active`).
+
+  `map_or` call, which names its default before the mapper it stands in for
+
+- [`map_or_else`](./map_or_else.md) (default: `active`).
+
+  `map_or_else` call, which names its default before the mapper it stands in for
+
+- [`multi_statement_iterator_closure`](./multi_statement_iterator_closure.md) (default: `inactive`).
+
+  iterator callback has too many top-level statements
+
+- [`mutating_command_builder`](./mutating_command_builder.md) (default: `active`).
+
+  a command setter taking `&mut self` where `command-extra`'s by-value form exists
+
 - [`named_prelude_imports`](./named_prelude_imports.md) (default: `active`).
 
   named item cherry-picked from a prelude module instead of glob-imported
@@ -93,6 +129,10 @@ Lint-control attributes use the `perfectionist::` namespace.
 - [`needless_borrowed_parameters`](./needless_borrowed_parameters.md) (default: `active`).
 
   borrowed parameter is only used to produce its owned form
+
+- [`numeric_escape_for_visible_character`](./numeric_escape_for_visible_character.md) (default: `active`).
+
+  visible character written as a numeric escape; spell the character as itself
 
 - [`overly_complex_condition`](./overly_complex_condition.md) (default: `active`).
 
@@ -113,6 +153,10 @@ Lint-control attributes use the `perfectionist::` namespace.
 - [`overly_long_print_macro`](./overly_long_print_macro.md) (default: `active`).
 
   splittable print macro with an embedded-newline template exceeds the configured line width
+
+- [`owned_as_conversion`](./owned_as_conversion.md) (default: `active`).
+
+  `as_*` method hands back an owned value where its prefix promises a free borrow
 
 - [`redundant_derive_more_forward_template`](./redundant_derive_more_forward_template.md) (default: `active`).
 
@@ -146,6 +190,14 @@ Lint-control attributes use the `perfectionist::` namespace.
 
   static item has a single-letter name
 
+- [`some_bool_comparison`](./some_bool_comparison.md) (default: `active`).
+
+  `Option<bool>` compared against a `Some` of a boolean literal, which never says what `None` means
+
+- [`splittable_adapter_closure`](./splittable_adapter_closure.md) (default: `active`).
+
+  a closure passed to an adapter does several things the pipeline has an adapter apiece for
+
 - [`thiserror_usage`](./thiserror_usage.md) (default: `active`).
 
   `thiserror` import, derive, or attribute; this catalogue prefers `derive_more::{Display, Error}`
@@ -158,9 +210,17 @@ Lint-control attributes use the `perfectionist::` namespace.
 
   struct has more fields than the configured maximum
 
+- [`trivial_else_branch`](./trivial_else_branch.md) (default: `active`).
+
+  `else` branch only leaves; invert the condition into a guard clause
+
 - [`uncombined_self_import`](./uncombined_self_import.md) (default: `inactive`).
 
   a module import and an adjacent item import from it can be combined through `self`
+
+- [`unconsumed_into_conversion`](./unconsumed_into_conversion.md) (default: `active`).
+
+  `into_*` method borrows or copies where its prefix promises to consume
 
 - [`unicode_ellipsis_in_comments`](./unicode_ellipsis_in_comments.md) (default: `active`).
 
@@ -185,6 +245,10 @@ Lint-control attributes use the `perfectionist::` namespace.
 - [`unpinned_repo_ref`](./unpinned_repo_ref.md) (default: `active`).
 
   repository URL references a branch or tag instead of a commit SHA
+
+- [`utf8_conversion_for_literal_comparison`](./utf8_conversion_for_literal_comparison.md) (default: `active`).
+
+  UTF-8 conversion whose result only meets string literals; compare the native form
 
 - [`wildcard_imports`](./wildcard_imports.md) (default: `active`).
 

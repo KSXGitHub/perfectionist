@@ -46,9 +46,9 @@ declare_tool_lint! {
 const CONFIG_KEY: &str = "perfectionist::unknown_perfectionist_lints";
 const TOOL_NAME: &str = "perfectionist";
 
-/// The rule has no configuration knobs. Not dead code: the read
-/// below rejects a mistyped key in the rule's `dylint.toml` table,
-/// and gen-docs needs the struct for `Configuration: none.`
+/// The rule has no configuration knobs. Not dead code: reading it with
+/// `config_or_default` rejects a mistyped key in the rule's `dylint.toml`
+/// table, and gen-docs needs the struct for `Configuration: none.`
 #[derive(Debug, Default, serde::Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "snake_case")]
 struct Config {}
@@ -167,7 +167,7 @@ fn help_for(candidate: &str) -> Option<String> {
     if let Some(non_ascii) = candidate.chars().find(|character| !character.is_ascii()) {
         let codepoint = u32::from(non_ascii);
         // A combining mark would otherwise land on the quote and a
-        // zero-width character would render as nothing at all —
+        // zero-width character would render as nothing at all,
         // both defeating the point of naming the character. rustc
         // escapes it the same way: its `uncommon_codepoints` reads
         // `identifier contains an uncommon character: '\u{951}'`.

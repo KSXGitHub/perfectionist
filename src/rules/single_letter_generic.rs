@@ -23,12 +23,11 @@ declare_tool_lint! {
     /// ### Interaction with Clippy
     ///
     /// `clippy::min_ident_chars` (`restriction`, off by default)
-    /// flags short identifiers in many positions, but **explicitly
-    /// skips generic type parameters** — its visitor returns early
-    /// on `GenericParamKind::Type`, so it never flags `<T>`. This
-    /// rule covers exactly that gap, so the two are complementary
-    /// rather than redundant: enable both to also catch short
-    /// bindings, parameters, and item names.
+    /// flags short identifiers in many positions, but **not generic
+    /// type parameters**: it never flags `<T>`. This rule covers
+    /// exactly that gap, so the two are complementary rather than
+    /// redundant: enable both to also catch short bindings,
+    /// parameters, and item names.
     ///
     /// Single-character *lifetime* names (`'a`) are likewise out of
     /// scope for the `single_letter_*` family;
@@ -60,9 +59,9 @@ declare_tool_lint! {
 
 const CONFIG_KEY: &str = "perfectionist::single_letter_generic";
 
-/// The rule has no configuration knobs. Not dead code: the read
-/// below rejects a mistyped key in the rule's `dylint.toml` table,
-/// and gen-docs needs the struct for `Configuration: none.`
+/// The rule has no configuration knobs. Not dead code: reading it with
+/// `config_or_default` rejects a mistyped key in the rule's `dylint.toml`
+/// table, and gen-docs needs the struct for `Configuration: none.`
 #[derive(Debug, Default, serde::Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "snake_case")]
 struct Config {}

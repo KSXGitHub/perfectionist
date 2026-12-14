@@ -1,3 +1,5 @@
+// run-rustfix
+// rustfix-only-machine-applicable
 // aux-build:clap.rs
 #![feature(register_tool)]
 #![register_tool(perfectionist)]
@@ -35,7 +37,7 @@ use crate::config::Args;
 
 struct Sep1;
 
-// Bad: groups are blank-separated but in the wrong order — third-party
+// Bad: groups are blank-separated but in the wrong order, third-party
 // before std.
 use clap::ValueEnum;
 

@@ -1,0 +1,147 @@
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_rewrite.rs:LL:CC
+   |
+LL |     names.fold(start, CommandExtra::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `start.without_envs(names)`
+   |
+   = note: `#[warn(perfectionist::folded_command_setter)]` on by default
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_rewrite.rs:LL:CC
+   |
+LL |     VARS.iter().fold(start, CommandExtra::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `start.without_envs(VARS.iter())`
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_rewrite.rs:LL:CC
+   |
+LL |     names.into_iter().fold(start, CommandExtra::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `start.without_envs(names)`
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_rewrite.rs:LL:CC
+   |
+LL |     let command = names.iter().fold(start, CommandExtra::without_env);
+   |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `start.without_envs(names.iter())`
+
+warning: this fold over `with_arg` re-implements `with_args`
+  --> $DIR/folded_command_setter_rewrite.rs:LL:CC
+   |
+LL |     flags.iter().fold(start, |command, flag| command.with_arg(flag))
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `with_args`: `start.with_args(flags.iter())`
+
+warning: this fold over `with_env` re-implements `with_envs`
+  --> $DIR/folded_command_setter_rewrite.rs:LL:CC
+   |
+LL |     pairs.into_iter().fold(start, |command, (key, value)| command.with_env(key, value))
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `with_envs`: `start.with_envs(pairs)`
+
+warning: this fold over `with_env` re-implements `with_envs`
+  --> $DIR/folded_command_setter_rewrite.rs:LL:CC
+   |
+LL |     pairs.iter().fold(start, |command, (key, value)| command.with_env(key, value))
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `with_envs`: `start.with_envs(pairs.iter())`
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_rewrite.rs:LL:CC
+   |
+LL |     names.iter().fold(start, CommandExtra::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `start.without_envs(names.iter())`
+
+warning: this fold over `with_arg` re-implements `with_args`
+  --> $DIR/folded_command_setter_rewrite.rs:LL:CC
+   |
+LL |     path.into_iter().fold(start, CommandExtra::with_arg)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `with_args`: `start.with_args(path.into_iter())`
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_rewrite.rs:LL:CC
+   |
+LL |     shared.vars.iter().fold(start, CommandExtra::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `start.without_envs(shared.vars.iter())`
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_rewrite.rs:LL:CC
+   |
+LL |     let command = names.fold(start, CommandExtra::without_env);
+   |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `start.without_envs(&mut *names)`
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_rewrite.rs:LL:CC
+   |
+LL |     countdown.fold(start, CommandExtra::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `start.without_envs(*countdown)`
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_rewrite.rs:LL:CC
+   |
+LL |     match VARS.iter().fold(Wrap { name: "ls" }.build(), CommandExtra::without_env) {
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `(Wrap { name: "ls" }.build()).without_envs(VARS.iter())`
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_rewrite.rs:LL:CC
+   |
+LL |     VARS.iter().fold(Command::new(VARS[0..1][0]), CommandExtra::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `Command::new(VARS[0..1][0]).without_envs(VARS.iter())`
+
+warning: this fold over `with_arg` re-implements `with_args`
+  --> $DIR/folded_command_setter_rewrite.rs:LL:CC
+   |
+LL |     build.args.iter().fold(Command::new(build.program), CommandExtra::with_arg)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `with_args`: `Command::new(build.program).with_args(build.args.iter())`
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_rewrite.rs:LL:CC
+   |
+LL |     Ok(VARS.iter().fold(base()?, CommandExtra::without_env))
+   |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `base()?.without_envs(VARS.iter())`
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_rewrite.rs:LL:CC
+   |
+LL |     VARS.iter().fold(if flag { Command::new("a") } else { Command::new("b") }, CommandExtra::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `(if flag { Command::new("a") } else { Command::new("b") }).without_envs(VARS.iter())`
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_rewrite.rs:LL:CC
+   |
+LL |     VARS.iter().fold(match flag { true => Command::new("a"), false => base().unwrap() }, CommandExtra::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `(match flag { true => Command::new("a"), false => base().unwrap() }).without_envs(VARS.iter())`
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_rewrite.rs:LL:CC
+   |
+LL |     VARS.iter().fold(command().await, CommandExtra::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `command().await.without_envs(VARS.iter())`
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_rewrite.rs:LL:CC
+   |
+LL |     view.iter().fold(Command::new("ls"), CommandExtra::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `Command::new("ls").without_envs(view.iter())`
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_rewrite.rs:LL:CC
+   |
+LL |     names.iter().fold(start, CommandExtra::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `start.without_envs(names.iter())`
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_rewrite.rs:LL:CC
+   |
+LL |         commands.push(VARS.iter().fold(build.base(), CommandExtra::without_env));
+   |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `build.base().without_envs(VARS.iter())`
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_rewrite.rs:LL:CC
+   |
+LL |     VARS.iter().fold(Command::new(/* the program */ "ls"), CommandExtra::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `Command::new(/* the program */ "ls").without_envs(VARS.iter())`
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_rewrite.rs:LL:CC
+   |
+LL |         VARS.iter().fold(start, Ext::without_env)
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `start.without_envs(VARS.iter())`
+
+warning: N warnings emitted

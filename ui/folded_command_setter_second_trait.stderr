@@ -1,0 +1,19 @@
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_second_trait.rs:LL:CC
+   |
+LL | /         VARS.iter()
+LL | |             .fold(command, command_extra::CommandExtra::without_env)
+   | |____________________________________________________________________^ help: use `without_envs`: `command.without_envs(VARS.iter())`
+   |
+   = note: `#[warn(perfectionist::folded_command_setter)]` on by default
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_second_trait.rs:LL:CC
+   |
+LL | /         VARS.iter()
+LL | |             .fold(command, command_extra::CommandExtra::without_env)
+   | |____________________________________________________________________^ help: use `without_envs`: `command.without_envs(VARS.iter())`
+   |
+   = help: the plural is a `CommandExtra` method, which resolves only where the trait is in scope; add `use command_extra::CommandExtra;` if it is not
+
+warning: N warnings emitted

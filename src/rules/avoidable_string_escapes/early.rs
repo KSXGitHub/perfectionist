@@ -1,4 +1,4 @@
-//! Pre-expansion pass that rescues string literals the late
+//! Pre-expansion pass that reaches string literals the late
 //! `ExprKind::Lit` pass cannot see.
 //!
 //! Some macros consume a string literal during expansion so that it
@@ -14,7 +14,7 @@
 //! is no need to single out "the template" or restrict to a macro
 //! allowlist. Each eligible literal is queued; the late pass drains the
 //! queue at `check_crate_post`, **skipping any literal it already saw in
-//! the HIR** (recorded by byte range — see [`super::VISITED_LITERALS`]).
+//! the HIR** (recorded by byte range in [`super::VISITED_LITERALS`]).
 //! That dedup is what keeps the two passes disjoint: literals that
 //! survive lowering belong to the late pass, and only the consumed ones
 //! are emitted here.
@@ -50,7 +50,7 @@ impl EarlyLintPass for AvoidableStringEscapesEarly {
                 continue;
             };
             // Synthesised spans and any non-cooked spelling that slips
-            // through bail here, mirroring the late pass's belt-and-braces
+            // through bail here, mirroring the late pass's defensive
             // quote-stripping guard.
             let Some(body) = snippet
                 .strip_prefix('"')

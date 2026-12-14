@@ -10,8 +10,8 @@
 ## What it does
 
 Forbids U+2026 HORIZONTAL ELLIPSIS (`…`) in the message of a
-panic-family or assertion-style macro — `panic!` and
-`assert_eq!` among them — and in the panic-message argument of
+panic-family or assertion-style macro, `panic!` and
+`assert_eq!` among them, and in the panic-message argument of
 an `Option` / `Result` method such as `expect`. Prefer the
 three-ASCII-dot form `...`. The built-in macro and method sets
 are listed on the `extra_macros` and `extra_methods` knobs,
@@ -61,9 +61,8 @@ the message only covers the built-in panic / assertion
 macros. A custom macro added through this knob is treated
 as if its first argument were the message; an
 `assert_eq!`-shaped wrapper would therefore also scan its
-value-position literals. Adding per-macro skip counts would
-require extending the configuration schema, which this rule
-deliberately does not do.
+value-position literals. No setting names a different
+argument as a custom macro's message.
 
 ## Configuration
 

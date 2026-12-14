@@ -1,0 +1,70 @@
+--- a/splittable_adapter_closure_rewrite.rs
++++ b/splittable_adapter_closure_rewrite.rs
+@@ -35,13 +35,13 @@ fn label(length: usize) -> &'static str {
+ // Bad: three tests rather than two, so the loop that lifts all but the
+ // last runs past one iteration.
+ fn three_tests(lines: std::vec::IntoIter<&'static str>) -> Vec<&'static str> {
+-    lines.filter(|line| wanted(line) && line.starts_with('#') && line.ends_with('!')).collect()
++    lines.filter(|line| wanted(line)).filter(|line| line.starts_with('#')).filter(|line| line.ends_with('!')).collect()
+ }
+ 
+ // Bad: a conjunct that is a disjunction keeps its own brackets, or the
+ // `||` would bind across the `&&` boundary the split removed.
+ fn holds_a_disjunction(lines: std::vec::IntoIter<&'static str>) -> Vec<&'static str> {
+-    lines.filter(|line| wanted(line) && (line.starts_with('#') || line.ends_with('!'))).collect()
++    lines.filter(|line| wanted(line)).filter(|line| (line.starts_with('#') || line.ends_with('!'))).collect()
+ }
+ 
+ // Bad: a `move` closure, so every closure the split writes needs the
+@@ -49,18 +49,18 @@ fn holds_a_disjunction(lines: std::vec::IntoIter<&'static str>) -> Vec<&'static
+ // keeps `any`, which hands back a `bool` where a `filter` spliced in its
+ // place would not.
+ fn moves_a_capture(limit: usize, mut lines: std::vec::IntoIter<&'static str>) -> bool {
+-    lines.any(move |line| longer(line, limit) && shorter(line, limit))
++    lines.filter(move |line| longer(line, limit)).any(move |line| shorter(line, limit))
+ }
+ 
+ // Bad: a prefix-shaped adapter, whose tests lift into `take_while`
+ // rather than `filter`.
+ fn takes_a_prefix(lines: std::vec::IntoIter<&'static str>) -> Vec<&'static str> {
+-    lines.take_while(|line| wanted(line) && line.starts_with('#')).collect()
++    lines.take_while(|line| wanted(line)).take_while(|line| line.starts_with('#')).collect()
+ }
+ 
+ // Bad: an `Option` receiver, where the lift target is `Option::filter`.
+ fn an_option(line: Option<&'static str>) -> bool {
+-    line.is_some_and(|line| wanted(line) && line.starts_with('#'))
++    line.filter(|line| wanted(line)).is_some_and(|line| line.starts_with('#'))
+ }
+ 
+ // Bad, and no fix: a predicate holding a comment, which the split would
+@@ -75,25 +75,25 @@ fn holds_a_comment(lines: std::vec::IntoIter<&'static str>) -> Vec<&'static str>
+ // Bad: the last step is a call taking the item, which `for_each` keeps as
+ // its own path.
+ fn chained_into_a_consumer(lines: std::vec::IntoIter<&'static str>) {
+-    lines.for_each(|line| record(line.trim().len()));
++    lines.map(str::trim).map(str::len).for_each(record);
+ }
+ 
+ // Bad: the last step answers the `bool` that `any` asks for.
+ fn chained_into_a_predicate(mut lines: std::vec::IntoIter<&'static str>) -> bool {
+-    lines.any(|line| line.trim().is_empty())
++    lines.map(str::trim).any(str::is_empty)
+ }
+ 
+ // Bad: a step written with a turbofish, which the lifted path has to
+ // carry.
+ fn chained_with_a_turbofish(lines: std::vec::IntoIter<&'static str>) -> Vec<usize> {
+     lines
+-        .filter_map(|line| line.trim().parse::<usize>().ok())
++        .map(str::trim).map(str::parse::<usize>).filter_map(Result::ok)
+         .collect()
+ }
+ 
+ // Bad: an owned item, whose borrowing step keeps a closure of its own.
+ fn chained_from_an_owned_item(headers: std::vec::IntoIter<String>) -> Vec<&'static str> {
+-    headers.map(|header| label(header.len())).collect()
++    headers.map(|header| header.len()).map(label).collect()
+ }
+ 
+ // Bad, and no fix: a `fold`, whose remaining closure the rewrite writes

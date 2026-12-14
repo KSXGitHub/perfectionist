@@ -126,4 +126,48 @@ LL |     cherry_pick!(A, helper);
    |
    = help: import this item from its canonical module, or glob-import the prelude with `use ...::prelude::*;`
 
+warning: named item cherry-picked from a prelude module
+  --> $DIR/named_prelude_imports.rs:LL:CC
+   |
+LL |     use crate::exported::prelude::shout;
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: import this item from its canonical module, or glob-import the prelude with `use ...::prelude::*;`
+
+warning: named item cherry-picked from a prelude module
+  --> $DIR/named_prelude_imports.rs:LL:CC
+   |
+LL |     use crate::exported::prelude::{Exported, shout};
+   |                                    ^^^^^^^^
+   |
+   = help: import this item from its canonical module, or glob-import the prelude with `use ...::prelude::*;`
+
+warning: named item cherry-picked from a prelude module
+  --> $DIR/named_prelude_imports.rs:LL:CC
+   |
+LL |     use crate::exported::prelude::{Exported, shout};
+   |                                              ^^^^^
+   |
+   = help: import this item from its canonical module, or glob-import the prelude with `use ...::prelude::*;`
+
+warning: named item cherry-picked from a prelude module
+  --> $DIR/named_prelude_imports.rs:LL:CC
+   |
+LL |     use std::prelude::v1::Vec;
+   |         ^^^^^^^^^^^^^^^^^^^^^ help: import the item from its canonical module: `alloc::vec::Vec`
+
+warning: named item cherry-picked from a prelude module
+  --> $DIR/named_prelude_imports.rs:LL:CC
+   |
+LL |     use std::prelude::v1::{String, Vec};
+   |     -----------------------^^^^^^------- help: import each item from its canonical module: `use alloc::{string::String, vec::Vec};`
+
+warning: named item cherry-picked from a prelude module
+  --> $DIR/named_prelude_imports.rs:LL:CC
+   |
+LL |     use std::prelude::v1::{String, Vec};
+   |                                    ^^^
+   |
+   = help: import this item from its canonical module, or glob-import the prelude with `use ...::prelude::*;`
+
 warning: N warnings emitted

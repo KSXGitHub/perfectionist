@@ -45,11 +45,11 @@ pub(super) fn desired_order(
             // prefix name, find the first not-yet-used entry
             // that matches and append it. An entry that appears
             // in the prefix list but not in the user's derive
-            // is silently skipped — the prefix is "preferred
+            // is silently skipped: the prefix is "preferred
             // ordering", not "required to be present".
             for prefix_name in prefix {
                 for (index, entry) in entries.iter().enumerate() {
-                    if !used[index] && entry.name.as_str() == prefix_name.as_str() {
+                    if !used[index] && entry.name.as_str() == prefix_name {
                         order.push(index);
                         used[index] = true;
                         break;

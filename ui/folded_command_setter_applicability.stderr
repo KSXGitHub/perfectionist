@@ -1,0 +1,394 @@
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |       let _ = weird
+   |  _____________^
+LL | |         .iter()
+LL | |         .fold(Command::new("ls"), CommandExtra::without_env);
+   | |____________________________________________________________^
+   |
+   = help: the fold evaluates the receiver before the initial value and the suggestion evaluates them the other way round, so apply it only where their order does not matter
+   = note: `#[warn(perfectionist::folded_command_setter)]` on by default
+help: use `without_envs`
+   |
+LL ~     let _ = Command::new("ls").without_envs(weird
+LL ~         .iter());
+   |
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |       let _ = shadow
+   |  _____________^
+LL | |         .into_iter()
+LL | |         .fold(Command::new("ls"), CommandExtra::without_env);
+   | |____________________________________________________________^
+   |
+   = help: the fold evaluates the receiver before the initial value and the suggestion evaluates them the other way round, so apply it only where their order does not matter
+help: use `without_envs`
+   |
+LL ~     let _ = Command::new("ls").without_envs(shadow
+LL ~         .into_iter());
+   |
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |       let _ = queue
+   |  _____________^
+LL | |         .drain_all()
+LL | |         .fold(Command::new("ls"), CommandExtra::without_env);
+   | |____________________________________________________________^
+   |
+   = help: the fold evaluates the receiver before the initial value and the suggestion evaluates them the other way round, so apply it only where their order does not matter
+help: use `without_envs`
+   |
+LL ~     let _ = Command::new("ls").without_envs(queue
+LL ~         .drain_all());
+   |
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |       let _ = queue.take_all().fold(
+   |  _____________^
+LL | |         Command::new(format!("ls{}", queue.0.len())),
+LL | |         CommandExtra::without_env,
+LL | |     );
+   | |_____^ help: use `without_envs`: `Command::new(format!("ls{}", queue.0.len())).without_envs(queue.take_all())`
+   |
+   = help: the fold evaluates the receiver before the initial value and the suggestion evaluates them the other way round, so apply it only where their order does not matter
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |     let _ = VARS.iter().fold(*command, CommandExtra::without_env);
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `(*command).without_envs(VARS.iter())`
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |     match VARS.iter().fold(Literal { inner }, CommandExtra::without_env) {
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `(Literal { inner }).without_envs(VARS.iter())`
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |       let _ = (*noisy)
+   |  _____________^
+LL | |         .into_iter()
+LL | |         .fold(Command::new("ls"), CommandExtra::without_env);
+   | |____________________________________________________________^
+   |
+   = help: the fold evaluates the receiver before the initial value and the suggestion evaluates them the other way round, so apply it only where their order does not matter
+help: use `without_envs`
+   |
+LL ~     let _ = Command::new("ls").without_envs((*noisy)
+LL ~         .into_iter());
+   |
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |       let _ = noisy.into_iter().fold(
+   |  _____________^
+LL | |         Command::new(format!(
+LL | |             "ls{}",
+LL | |             DEREFS.load(std::sync::atomic::Ordering::SeqCst)
+LL | |         )),
+LL | |         CommandExtra::without_env,
+LL | |     );
+   | |_____^
+   |
+   = help: the fold evaluates the receiver before the initial value and the suggestion evaluates them the other way round, so apply it only where their order does not matter
+help: use `without_envs`
+   |
+LL ~     let _ = Command::new(format!(
+LL +             "ls{}",
+LL +             DEREFS.load(std::sync::atomic::Ordering::SeqCst)
+LL ~         )).without_envs(noisy.into_iter());
+   |
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |     countdown.fold(exhaust(&mut countdown), CommandExtra::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `exhaust(&mut countdown).without_envs(countdown)`
+   |
+   = help: the fold evaluates the receiver before the initial value and the suggestion evaluates them the other way round, so apply it only where their order does not matter
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL | /     countdown.fold(
+LL | |         Command::new(countdown.0.to_string()),
+LL | |         CommandExtra::without_env,
+LL | |     )
+   | |_____^ help: use `without_envs`: `Command::new(countdown.0.to_string()).without_envs(countdown)`
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL | /     names
+LL | |         .unwrap()
+LL | |         .fold(Command::new("ls"), CommandExtra::without_env)
+   | |____________________________________________________________^
+   |
+   = help: the fold evaluates the receiver before the initial value and the suggestion evaluates them the other way round, so apply it only where their order does not matter
+help: use `without_envs`
+   |
+LL ~     Command::new("ls").without_envs(names
+LL +         .unwrap())
+   |
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL | /     job.removed
+LL | |         .iter()
+LL | |         .fold(job.into_base(), CommandExtra::without_env)
+   | |_________________________________________________________^
+   |
+   = help: the fold evaluates the receiver before the initial value and the suggestion evaluates them the other way round, so apply it only where their order does not matter
+help: use `without_envs`
+   |
+LL ~     job.into_base().without_envs(job.removed
+LL +         .iter())
+   |
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |     VARS.iter().fold(start.into(), Command::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `start.into().without_envs(VARS.iter())`
+   |
+   = help: the initial value may take its type from the fold, and as the plural's receiver it would have none; name its type first
+
+warning: this fold over `with_arg` re-implements `with_args`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL | /     names
+LL | |         .iter()
+LL | |         .fold(Command::new("ls"), |command, name: &&str| command.with_arg(name))
+   | |________________________________________________________________________________^
+   |
+   = help: the fold names a type the suggestion drops; apply it only where the iterator fixes its item type without it
+help: use `with_args`
+   |
+LL ~     Command::new("ls").with_args(names
+LL +         .iter())
+   |
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL | /     VARS.iter()
+LL | |         // kept only by hand
+LL | |         .fold(Command::new("ls"), CommandExtra::without_env)
+   | |____________________________________________________________^ help: use `without_envs`: `Command::new("ls").without_envs(VARS.iter())`
+   |
+   = help: the suggestion keeps the text of the initial value and the receiver only, so move the fold's other comments by hand
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL | /         VARS.iter()
+LL | |             .fold(command, command_extra::CommandExtra::without_env)
+   | |____________________________________________________________________^ help: use `without_envs`: `command.without_envs(VARS.iter())`
+   |
+   = help: the plural is a `CommandExtra` method, which resolves only where the trait is in scope; add `use command_extra::CommandExtra;` if it is not
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL | /         VARS.iter()
+LL | |             .fold(command, renamed_extra::CommandExtra::without_env)
+   | |____________________________________________________________________^ help: use `without_envs`: `command.without_envs(VARS.iter())`
+   |
+   = help: the plural is a `CommandExtra` method, which resolves only where the trait is in scope; add `use renamed_extra::CommandExtra;` if it is not
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |     names.iter().fold(Command::new("user-deref"), CommandExtra::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `Command::new("user-deref").without_envs(names.iter())`
+   |
+   = help: the fold evaluates the receiver before the initial value and the suggestion evaluates them the other way round, so apply it only where their order does not matter
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |     unsafe { STATIC_COUNTDOWN.fold(Command::new("static-mut-place"), CommandExtra::without_env) }
+   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `Command::new("static-mut-place").without_envs(STATIC_COUNTDOWN)`
+   |
+   = help: the fold evaluates the receiver before the initial value and the suggestion evaluates them the other way round, so apply it only where their order does not matter
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |     countdown.fold({ countdown.0 = 0; Command::new("assigned-place") }, CommandExtra::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `{ countdown.0 = 0; Command::new("assigned-place") }.without_envs(countdown)`
+   |
+   = help: the fold evaluates the receiver before the initial value and the suggestion evaluates them the other way round, so apply it only where their order does not matter
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |     move || countdown.fold(exhaust(&mut countdown), CommandExtra::without_env)
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `exhaust(&mut countdown).without_envs(countdown)`
+   |
+   = help: the fold evaluates the receiver before the initial value and the suggestion evaluates them the other way round, so apply it only where their order does not matter
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |     view.fold(exhaust(&mut countdown), CommandExtra::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `exhaust(&mut countdown).without_envs(*view)`
+   |
+   = help: the fold evaluates the receiver before the initial value and the suggestion evaluates them the other way round, so apply it only where their order does not matter
+
+warning: this fold over `with_arg` re-implements `with_args`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |     view.flags.into_iter().fold(clear_flags(&mut config), CommandExtra::with_arg)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `with_args`: `clear_flags(&mut config).with_args(view.flags)`
+   |
+   = help: the fold evaluates the receiver before the initial value and the suggestion evaluates them the other way round, so apply it only where their order does not matter
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |     unsafe { (*countdown).fold(Command::new("raw-copy"), CommandExtra::without_env) }
+   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `Command::new("raw-copy").without_envs((*countdown))`
+   |
+   = help: the fold evaluates the receiver before the initial value and the suggestion evaluates them the other way round, so apply it only where their order does not matter
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |     handle.names.iter().fold(Command::new("deref-under-field"), CommandExtra::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `Command::new("deref-under-field").without_envs(handle.names.iter())`
+   |
+   = help: the fold evaluates the receiver before the initial value and the suggestion evaluates them the other way round, so apply it only where their order does not matter
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |     names.iter().fold(Command::new("pinned-deref"), CommandExtra::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `Command::new("pinned-deref").without_envs(names.iter())`
+   |
+   = help: the fold evaluates the receiver before the initial value and the suggestion evaluates them the other way round, so apply it only where their order does not matter
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |     LAZY.iter().fold(Command::new("lazy-lock"), CommandExtra::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `Command::new("lazy-lock").without_envs(LAZY.iter())`
+   |
+   = help: the fold evaluates the receiver before the initial value and the suggestion evaluates them the other way round, so apply it only where their order does not matter
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |     cell.take().fold(reset(&cell), CommandExtra::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `reset(&cell).without_envs(cell.take())`
+   |
+   = help: the fold evaluates the receiver before the initial value and the suggestion evaluates them the other way round, so apply it only where their order does not matter
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |     borrowed.into_iter().fold(Command::new("user-into-iter"), CommandExtra::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `Command::new("user-into-iter").without_envs(borrowed.into_iter())`
+   |
+   = help: the fold evaluates the receiver before the initial value and the suggestion evaluates them the other way round, so apply it only where their order does not matter
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |     items.clone().fold(Command::new("user-item-clone"), CommandExtra::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `Command::new("user-item-clone").without_envs(items.clone())`
+   |
+   = help: the fold evaluates the receiver before the initial value and the suggestion evaluates them the other way round, so apply it only where their order does not matter
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |     names.iter().fold(inferred_binding, Command::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `inferred_binding.without_envs(names.iter())`
+   |
+   = help: the initial value may take its type from the fold, and as the plural's receiver it would have none; name its type first
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |     |inferred_closure_parameter| names.iter().fold(inferred_closure_parameter, Command::without_env)
+   |                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `inferred_closure_parameter.without_envs(names.iter())`
+   |
+   = help: the initial value may take its type from the fold, and as the plural's receiver it would have none; name its type first
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |     names.iter().fold(inferred_let_pattern, Command::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `inferred_let_pattern.without_envs(names.iter())`
+   |
+   = help: the initial value may take its type from the fold, and as the plural's receiver it would have none; name its type first
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |         inferred_match_arm => names.iter().fold(inferred_match_arm, Command::without_env),
+   |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `inferred_match_arm.without_envs(names.iter())`
+   |
+   = help: the initial value may take its type from the fold, and as the plural's receiver it would have none; name its type first
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |     names.iter().fold(if flag { diverging_branch.into() } else { todo!() }, Command::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `(if flag { diverging_branch.into() } else { todo!() }).without_envs(names.iter())`
+   |
+   = help: the initial value may take its type from the fold, and as the plural's receiver it would have none; name its type first
+
+warning: this fold over `with_arg` re-implements `with_args`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |     names.into_iter().fold::<Command, fn(Command, &'static str) -> Command>(Command::new("turbofish"), CommandExtra::with_arg)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `with_args`: `Command::new("turbofish").with_args(names)`
+   |
+   = help: the fold names a type the suggestion drops; apply it only where the iterator fixes its item type without it
+
+warning: this fold over `with_arg` re-implements `with_args`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |     initial_is_the_root.defaults.iter().fold(initial_is_the_root, CommandExtra::with_arg)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `with_args`: `initial_is_the_root.with_args(initial_is_the_root.defaults.iter())`
+   |
+   = help: the fold evaluates the receiver before the initial value and the suggestion evaluates them the other way round, so apply it only where their order does not matter
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |     OVERRIDDEN_VARS.iter().fold(overriding, CommandExtra::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `overriding.without_envs(OVERRIDDEN_VARS.iter())`
+   |
+   = help: an impl of `CommandExtra` may write its own body for the plural, which the suggestion would run in place of the fold; apply it only where the two agree
+
+warning: this fold over `without_env` re-implements `without_envs`
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |     AMBIGUOUS_VARS.iter().fold(ambiguous, CommandExtra::without_env)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: use `without_envs`: `ambiguous.without_envs(AMBIGUOUS_VARS.iter())`
+   |
+   = help: `SameName` also declares `without_envs` for this type, so wherever both traits are in scope the suggestion is ambiguous; call the plural through the path of `CommandExtra` there
+
+warning: multi-line macro invocation should end with a trailing comma
+  --> $DIR/folded_command_setter_applicability.rs:LL:CC
+   |
+LL |             DEREFS.load(std::sync::atomic::Ordering::SeqCst)
+   |                                                             ^ help: add a trailing comma: `,`
+   |
+   = note: `#[warn(perfectionist::macro_trailing_comma)]` on by default
+
+warning: N warnings emitted

@@ -4,9 +4,9 @@
 //! sweep under `ui/` for `tests/ui.rs` to pick up: `ui/overly_long_
 //! method_chain.rs` holds two over-limit chains and an empty `.stderr`,
 //! which is what proves the rule stays off until it is enabled. Every
-//! fixture here therefore travels with a `dylint.toml` that enables it
-//! — `default` pins the default limit, `zero_threshold` pins where a
-//! chain starts and ends. `exempt_tests` needs `#[cfg(test)]` code to
+//! fixture here therefore travels with a `dylint.toml` that enables
+//! it: `default` pins the default limit, `zero_threshold` pins where
+//! a chain starts and ends. `exempt_tests` needs `#[cfg(test)]` code to
 //! exist, so it is covered by a minimal Cargo project run through
 //! `cargo dylint --all -- --all-targets`, the way
 //! `tests/needless_borrowed_parameters.rs` does it.
@@ -63,16 +63,18 @@ fn dylint_toml(config: RuleConfig) -> String {
 }
 
 fn run_ui(src_base: &str, config: RuleConfig) {
-    let fixtures = _utils::copy_fixtures_with_directives(env!("CARGO_MANIFEST_DIR"), src_base);
-    dylint_testing::ui::Test::src_base(env!("CARGO_PKG_NAME"), fixtures.path())
+    _utils::ConfiguredUiTest::builder()
+        .library_name(env!("CARGO_PKG_NAME"))
+        .manifest_dir(env!("CARGO_MANIFEST_DIR"))
+        .src_base(src_base)
         .dylint_toml(dylint_toml(config))
         .run();
 }
 
+/// No `max_calls` override: the fixture is measured against the
+/// rule's own default of 5.
 #[test]
 fn default_limit_flags_a_chain_above_five_calls() {
-    // No `max_calls` override: the fixture is measured against the
-    // rule's own default of 5.
     run_ui(
         "ui-toml/overly_long_method_chain/default",
         RuleConfig::default(),
@@ -102,7 +104,7 @@ fn closure_weight_of_one_counts_every_stage_alike() {
 }
 
 /// A library whose production function, `#[cfg(test)]` helper, and
-/// `#[test]` function each hold the same 6-call chain — one above the
+/// `#[test]` function each hold the same 6-call chain, one above the
 /// default limit of 5.
 const LIB_WITH_TEST_MODULE: &str =
     include_str!("fixtures/overly_long_method_chain/lib_with_test_module.rs");

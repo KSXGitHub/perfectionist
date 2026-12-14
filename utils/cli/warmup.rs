@@ -1,4 +1,4 @@
-//! Pre-warm the shared integration-test target dir.
+//! Pre-warm the target dirs the integration tests share.
 //!
 //! Materialises a minimal canonical fixture and runs
 //! `cargo dylint --all` against it with `CARGO_TARGET_DIR` pointed at
@@ -6,6 +6,12 @@
 //! runs once, subsequent integration tests reuse the compiled std and
 //! the built perfectionist plugin instead of paying the cost from
 //! cold.
+//!
+//! Each fixture under `tests/fixtures/autofix/` is then warmed in a
+//! target dir of its own.
+//!
+//! The run resolves `cargo dylint` from `PATH`, so it starts by
+//! checking that binary against the version this workspace pins.
 //!
 //! Invoked by the `warmup-integration-tests` recipe in the justfile.
 //! Takes the perfectionist crate directory as a single argument; the
@@ -29,13 +35,22 @@ fn main() -> ExitCode {
     // `dylint.toml` resolves regardless of where the fixture sits.
     let root = std::fs::canonicalize(&root)
         .unwrap_or_else(|error| panic!("canonicalise {}: {error}", root.display()));
+    let version = match _utils::check_dylint_version(&root) {
+        Ok(version) => version,
+        Err(error) => {
+            eprintln!("error: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    eprintln!("warmup: cargo-dylint {version}");
+
     let shared_target_dir = root.join("target").join("integration-fixtures");
     let warmup_project_dir = root.join("target").join("integration-fixtures-warmup");
 
     // Start the fixture fresh so the warmup is reproducible. A
-    // missing dir is fine — that's the expected state on a clean
-    // checkout — but any other I/O error would leave stale files
-    // around, so fail loudly.
+    // missing dir is fine, being the expected state on a clean
+    // checkout. Any other I/O error would leave stale files around,
+    // so fail loudly.
     match std::fs::remove_dir_all(&warmup_project_dir) {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
@@ -61,6 +76,12 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
     eprintln!("warmup: cargo dylint --all took {elapsed:.2?}");
+
+    for fixture in _utils::autofix::fixtures(&root) {
+        let started = Instant::now();
+        _utils::autofix::warm(&root, &fixture);
+        eprintln!("warmup: {fixture} took {:.2?}", started.elapsed());
+    }
 
     ExitCode::SUCCESS
 }

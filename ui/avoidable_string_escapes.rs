@@ -1,9 +1,14 @@
-// Bad: escaped quotes — JSON snippet.
+// run-rustfix
+// rustfix-only-machine-applicable
+#![feature(register_tool)]
+#![register_tool(perfectionist)]
+
+// Bad: escaped quotes in a JSON snippet.
 fn _escaped_quotes() {
     let _ = "{\"name\":\"foo\"}";
 }
 
-// Bad: escaped backslashes — Windows path.
+// Bad: escaped backslashes in a Windows path.
 fn _escaped_backslashes() {
     let _ = "C:\\Users\\foo\\bar";
 }
@@ -14,8 +19,8 @@ fn _escaped_apostrophe() {
 }
 
 // Bad: multi-byte UTF-8 surrounding an eligible escape. Exercises
-// the `len_utf8` branch in `take_literal_char` — the autofix must
-// preserve the non-ASCII characters byte-for-byte.
+// the `len_utf8` branch in `take_literal_char`, where the autofix
+// must preserve the non-ASCII characters byte-for-byte.
 fn _multi_byte_utf8() {
     let _ = "日本語: C:\\Users";
 }
@@ -42,21 +47,21 @@ fn _inside_core_macro() {
 // Bad: `format!` template carrying a `{...}` placeholder. The
 // placeholder splits the template away from the HIR during format-args
 // lowering, so the late `ExprKind::Lit` pass never sees it; the
-// pre-expansion pass rescues it. (issue #219)
+// pre-expansion pass reaches it. (issue #219)
 fn _format_with_inline_placeholder() {
     let name = "x";
     let _ = format!("url(\"{name}\")");
 }
 
-// Bad: same split reached through `println!` with a positional
-// placeholder rather than an inline-captured one.
+// Bad: a positional placeholder in `println!` hides the split literal
+// from the late pass, and the pre-expansion pass reaches it.
 fn _println_with_positional_placeholder() {
     println!("path: \"{}\"", "x");
 }
 
 // Bad: `assert_eq!`'s message is the *third* argument, with no macro
-// allowlist or argument-position bookkeeping — the pre-expansion scan
-// reaches every literal. The message carries a placeholder, so it is
+// allowlist or argument-position bookkeeping, so the pre-expansion
+// scan reaches every literal. The message carries a placeholder, so it is
 // split away from the HIR; the comparison operands (`value`) are not
 // literals here, so nothing competes for the diagnostic.
 fn _assert_eq_message_placeholder() {
@@ -67,7 +72,7 @@ fn _assert_eq_message_placeholder() {
 // Bad: a string-literal *operand* of `assert_eq!`
 // survives lowering as an ordinary value, so the late pass flags it. The
 // pre-expansion scan also sees it, but the byte-range dedup drops the
-// duplicate — this fixture pins that there is no double diagnostic.
+// duplicate, and this fixture pins that there is no double diagnostic.
 fn _assert_eq_string_operand() {
     assert_eq!("a\"b".len(), 3);
 }
@@ -84,7 +89,7 @@ fn _stringify_argument() {
 // so the late pass flags it (the pre-expansion scan also sees it, but the
 // byte-range dedup drops the duplicate). The rewritten value is
 // identical; only the `stringify!`-reflected debug label printed at
-// runtime changes — the same deliberately-accepted trade-off as
+// runtime changes, the same deliberately-accepted trade-off as
 // `stringify!`.
 fn _dbg_argument() {
     let _ = dbg!("a\"b");
@@ -128,11 +133,21 @@ fn _no_escapes() {
 }
 
 // Not flagged: `\x41` is a Unicode-style escape, not eliminable.
+#[expect(
+    perfectionist::numeric_escape_for_visible_character,
+    reason = "the escape is this case's subject; spelling it out would \
+              leave avoidable_string_escapes nothing to decline"
+)]
 fn _hex_escape() {
     let _ = "\x41BC";
 }
 
 // Not flagged: `\u{1F600}` is a Unicode escape.
+#[expect(
+    perfectionist::numeric_escape_for_visible_character,
+    reason = "the escape is this case's subject; spelling it out would \
+              leave avoidable_string_escapes nothing to decline"
+)]
 fn _unicode_escape() {
     let _ = "emoji: \u{1F600}";
 }

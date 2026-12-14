@@ -1,0 +1,74 @@
+--- a/crates/ancestor-private-import-paths/src/bar.rs
++++ b/crates/ancestor-private-import-paths/src/bar.rs
+@@ -1,4 +1,4 @@
+-use super::Foo;
++use super::foo::Foo;
+ 
+ pub struct Bar(pub u8);
+ 
+--- a/crates/ancestor-private-import-paths/src/foo.rs
++++ b/crates/ancestor-private-import-paths/src/foo.rs
+@@ -1,4 +1,4 @@
+-use super::Bar;
++use super::bar::Bar;
+ 
+ pub struct Foo(pub u8);
+ 
+--- a/crates/ancestor-private-import-paths/src/lib.rs
++++ b/crates/ancestor-private-import-paths/src/lib.rs
+@@ -12,9 +12,6 @@
+ mod bar;
+ mod foo;
+ 
+-use bar::Bar;
+-use foo::Foo;
+-
+ pub fn report() -> String {
+     format!(
+         "ancestor_private_import_paths: {} {}\n",
+--- a/crates/import-granularity-mismatch/src/lib.rs
++++ b/crates/import-granularity-mismatch/src/lib.rs
+@@ -1,8 +1,7 @@
+ //! A crate splitting one module across two `use` statements, which
+ //! `perfectionist::import_granularity_mismatch` merges.
+ 
+-use std::collections::BTreeMap;
+-use std::collections::HashMap;
++use std::collections::{BTreeMap, HashMap};
+ 
+ pub fn report() -> String {
+     let ordered: BTreeMap<u8, u8> = BTreeMap::from([(1, 2)]);
+--- a/crates/macro-trailing-comma/src/lib.rs
++++ b/crates/macro-trailing-comma/src/lib.rs
+@@ -17,17 +17,14 @@
+     vec![
+         "the first label, long enough that the list cannot fit on one line",
+         "the second label, long enough that the list cannot fit on one line",
+-        "the third label, long enough that the list cannot fit on one line"
++        "the third label, long enough that the list cannot fit on one line",
+     ]
+ }
+ 
+ /// How many labels there are, formatted across lines that would fit
+ /// on one.
+ pub fn summary() -> String {
+-    format!(
+-        "{} labels",
+-        labels().len(),
+-    )
++    format!("{} labels", labels().len(),)
+ }
+ 
+ pub fn report() -> String {
+--- a/crates/named-prelude-imports/src/lib.rs
++++ b/crates/named-prelude-imports/src/lib.rs
+@@ -21,8 +21,7 @@
+     pub use crate::thing::{Gadget, Widget};
+ }
+ 
+-use crate::prelude::Widget;
+-use crate::thing::Gadget;
++use crate::thing::{Gadget, Widget};
+ 
+ pub fn report() -> String {
+     format!("named_prelude_imports: {} {}\n", Widget(5).0, Gadget(6).0)

@@ -61,11 +61,11 @@ fn github_accepts_every_verb() {
     }
 }
 
+/// `/commit/<sha>` and `/compare/...` are `commit-id-length-mismatch`'s
+/// concern, not this rule's; they don't match the file-reference
+/// shape.
 #[test]
 fn github_commit_and_compare_urls_are_not_file_references() {
-    // `/commit/<sha>` and `/compare/...` are `commit-id-length-mismatch`'s
-    // concern, not this rule's; they don't match the file-reference
-    // shape.
     assert!(locate_ref("https://github.com/o/r/commit/abc123", ForgeKind::Github).is_none());
     assert!(locate_ref("https://github.com/o/r/compare/a...b", ForgeKind::Github).is_none());
 }
@@ -168,31 +168,31 @@ fn ref_problem_accepts_sha_and_rejects_short_or_non_hex() {
 #[test]
 fn version_take_functions_consume_a_prefix_and_return_the_rest() {
     // (1) bare version: exactly three dot-separated digit runs.
-    assert_eq!(take_bare_version("1.2.3/rest"), Some("/rest"));
-    assert_eq!(take_bare_version("10.20.30"), Some(""));
+    assert_eq!(take_bare_version("1.2.3/rest"), Some(((), "/rest")));
+    assert_eq!(take_bare_version("10.20.30"), Some(((), "")));
     assert_eq!(take_bare_version("1.2"), None);
     assert_eq!(take_bare_version("v1.2.3"), None);
 
     // (2) suffixed version: bare version, `-`, non-empty suffix run.
-    assert_eq!(take_suffixed_version("1.2.3-rc.1"), Some(""));
-    assert_eq!(take_suffixed_version("1.2.3-abc$def"), Some("$def"));
+    assert_eq!(take_suffixed_version("1.2.3-rc.1"), Some(((), "")));
+    assert_eq!(take_suffixed_version("1.2.3-abc$def"), Some(((), "$def")));
     assert_eq!(take_suffixed_version("1.2.3-"), None);
     assert_eq!(take_suffixed_version("1.2.3"), None);
 
     // (3) union of (1) and (2).
-    assert_eq!(take_unprefixed_version("1.2.3"), Some(""));
-    assert_eq!(take_unprefixed_version("1.2.3-rc.1"), Some(""));
+    assert_eq!(take_unprefixed_version("1.2.3"), Some(((), "")));
+    assert_eq!(take_unprefixed_version("1.2.3-rc.1"), Some(((), "")));
     assert_eq!(take_unprefixed_version("v1.2.3"), None);
 
     // (4) `v` prefix joined with (3).
-    assert_eq!(take_prefixed_version("v1.2.3"), Some(""));
-    assert_eq!(take_prefixed_version("v1.2.3-rc.1"), Some(""));
+    assert_eq!(take_prefixed_version("v1.2.3"), Some(((), "")));
+    assert_eq!(take_prefixed_version("v1.2.3-rc.1"), Some(((), "")));
     assert_eq!(take_prefixed_version("1.2.3"), None);
 
     // (5) union of (3) and (4).
-    assert_eq!(take_version_pattern("1.2.3"), Some(""));
-    assert_eq!(take_version_pattern("v1.2.3-rc.1"), Some(""));
-    assert_eq!(take_version_pattern("1.2.3.4"), Some(".4"));
+    assert_eq!(take_version_pattern("1.2.3"), Some(((), "")));
+    assert_eq!(take_version_pattern("v1.2.3-rc.1"), Some(((), "")));
+    assert_eq!(take_version_pattern("1.2.3.4"), Some(((), ".4")));
     assert_eq!(take_version_pattern("main"), None);
 }
 
@@ -263,10 +263,10 @@ fn ref_problem_rejects_version_patterns_by_default() {
     }
 }
 
+/// A gitea `/branch/` URL whose ref happens to be hex is still a
+/// branch, since the path rather than the text decides.
 #[test]
 fn ref_problem_reports_gitea_branch_and_non_version_pattern_tag() {
-    // A gitea `/branch/` URL whose ref happens to be hex is still a
-    // branch — the path, not the text, decides.
     assert_eq!(
         ref_problem(
             "dead",

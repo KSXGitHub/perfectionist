@@ -15,14 +15,22 @@ pub(crate) enum Source {
 }
 
 impl Source {
-    /// Read `file` either before (parent / HEAD) or after (commit /
-    /// index) the change.
-    fn read_file(&self, root: &Path, file: &str, before: bool) -> Result<String, RuntimeError> {
-        let target = match (self, before) {
-            (Source::Commit(rev), true) => format!("{rev}^:{file}"),
-            (Source::Commit(rev), false) => format!("{rev}:{file}"),
-            (Source::Cached, true) => format!("HEAD:{file}"),
-            (Source::Cached, false) => format!(":{file}"),
+    /// Read `file` as it was before the change: the commit's parent, or
+    /// `HEAD` for the staged index.
+    fn read_file_before(&self, root: &Path, file: &str) -> Result<String, RuntimeError> {
+        let target = match self {
+            Source::Commit(rev) => format!("{rev}^:{file}"),
+            Source::Cached => format!("HEAD:{file}"),
+        };
+        git_capture(root, ["show", &target])
+    }
+
+    /// Read `file` as the change leaves it: the commit, or the staged
+    /// index.
+    fn read_file_after(&self, root: &Path, file: &str) -> Result<String, RuntimeError> {
+        let target = match self {
+            Source::Commit(rev) => format!("{rev}:{file}"),
+            Source::Cached => format!(":{file}"),
         };
         git_capture(root, ["show", &target])
     }
@@ -90,7 +98,7 @@ pub(crate) fn verify(root: &Path, version: &str, source: &Source) -> Result<(), 
 /// package's version (read by `parse_version`) changes from one
 /// release literal to another, and nothing else differs between
 /// the before/after snapshots. The two versions only need to be
-/// *different* — neither monotonicity nor SemVer ordering matters.
+/// *different*: neither monotonicity nor SemVer ordering matters.
 fn verify_version_bump_file(
     source: &Source,
     root: &Path,
@@ -98,8 +106,8 @@ fn verify_version_bump_file(
     file: &str,
     parse_version: impl Fn(&str) -> Result<String, RuntimeError>,
 ) -> Result<(), RuntimeError> {
-    let before = source.read_file(root, file, true)?;
-    let after = source.read_file(root, file, false)?;
+    let before = source.read_file_before(root, file)?;
+    let after = source.read_file_after(root, file)?;
     let before_ver = parse_version(&before)?;
     let after_ver = parse_version(&after)?;
     if after_ver != version {
@@ -121,7 +129,8 @@ fn verify_version_bump_file(
 /// caller has already confirmed that this package's version moved
 /// from `before_ver` to `after_ver`, so if exactly one line differs
 /// and its text matches the expected version literal, that line
-/// must be the package's version line — no positional check needed.
+/// must be the package's version line, with no positional check
+/// needed.
 pub(crate) fn assert_version_only_diff(
     file: &str,
     before: &str,
@@ -168,7 +177,7 @@ pub(crate) fn assert_version_only_diff(
             after: (*extra_a).to_owned(),
         });
     }
-    // Final byte-level sanity check: `str::lines()` smooths over
+    // Final byte-level sanity check: `str::lines()` hides
     // trailing-newline-at-EOF changes and conflates `\n` / `\r\n`,
     // so a release commit that also alters the version line's EOL
     // style or strips/adds the file's final newline can pass the
@@ -182,7 +191,7 @@ pub(crate) fn assert_version_only_diff(
     // target the wrong one whenever the before-version coincides
     // with another package's version. `split_inclusive('\n')`
     // preserves each line's terminator, which the synthesised line
-    // reuses verbatim — an EOL-style flip on the version line
+    // reuses verbatim, so an EOL-style flip on the version line
     // then surfaces as a byte mismatch against `after`.
     let mut synthesised = String::with_capacity(before.len());
     for (i, piece) in before.split_inclusive('\n').enumerate() {

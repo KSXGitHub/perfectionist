@@ -1,5 +1,5 @@
 //! Discover shared-module type definitions whose TOML field-type
-//! label is sourced from their definition site rather than baked into
+//! label is sourced from their definition site rather than hard-coded into
 //! [`super::ty::toml_type_label`]'s match arms.
 //!
 //! Today the only shared type with a definition-site label is
@@ -17,17 +17,18 @@
 //!   `src/`), not the per-rule `rules/` subdirectory, so a rule file
 //!   that happens to declare an internal `TOML_LABEL` constant does
 //!   not leak it into the shared-types table;
-//! - a file contributes a mapping only when it declares exactly one
-//!   struct alongside the `TOML_LABEL` constant — a file with more
-//!   than one struct is skipped because there is no way to tell
-//!   which struct the label is for.
+//! - a file that declares a `TOML_LABEL` constant must declare it as
+//!   a string literal, and declare exactly one struct beside it, the
+//!   struct it labels. A file that breaks either is an error: a label
+//!   that is not a literal cannot be read, and beside no struct or
+//!   several there is no way to tell which struct the label is for.
 
 use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 use syn::{Expr, ExprLit, Item, Lit};
 
-/// Map of Rust struct identifier → TOML-flavoured type label,
+/// Map of Rust struct identifier → TOML type label,
 /// populated from shared modules under `src/`. Threaded through
 /// [`super::config::extract_config`], [`super::ty::toml_type_label`],
 /// and [`super::ty::collect_referenced_idents`] so the renderer
@@ -42,44 +43,42 @@ pub(crate) struct SharedTypes {
 impl SharedTypes {
     /// Walk `src_dir` non-recursively, parsing every top-level
     /// `.rs` file and recording the `(struct ident → TOML_LABEL
-    /// value)` pairings present. Returns an empty table when
-    /// `src_dir` is not a readable directory, when no file declares
-    /// a `TOML_LABEL` constant, or when every candidate file fails
-    /// the one-struct convention; downstream callers treat the
-    /// table as additive context, so an empty discovery is
-    /// indistinguishable from "no shared newtype defined" — exactly
-    /// what we want when no such type exists.
-    pub(crate) fn discover(src_dir: &Path) -> Self {
+    /// value)` pairings present. A file that declares no `TOML_LABEL`
+    /// contributes nothing. A directory or file that cannot be read or
+    /// parsed is an error, as is a `TOML_LABEL` that breaks the
+    /// convention, rather than skipped: a skipped label leaves its
+    /// newtype labelled with its bare Rust name.
+    pub(crate) fn discover(src_dir: &Path) -> Result<Self, String> {
         let mut labels = HashMap::new();
-        let Ok(entries) = fs::read_dir(src_dir) else {
-            return Self { labels };
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
+        let entries = fs::read_dir(src_dir)
+            .map_err(|error| format!("failed to read {}: {error}", src_dir.display()))?;
+        for entry in entries {
+            let path = entry
+                .map_err(|error| format!("failed to read {}: {error}", src_dir.display()))?
+                .path();
             if !path.is_file() {
                 continue;
             }
             if path.extension().is_none_or(|extension| extension != "rs") {
                 continue;
             }
-            let Ok(source) = fs::read_to_string(&path) else {
-                continue;
-            };
-            let Ok(file) = syn::parse_file(&source) else {
-                continue;
-            };
-            let Some((ident, label)) = file_labeling(&file) else {
-                continue;
-            };
-            labels.insert(ident, label);
+            let source = fs::read_to_string(&path)
+                .map_err(|error| format!("failed to read {}: {error}", path.display()))?;
+            let file = syn::parse_file(&source)
+                .map_err(|error| format!("failed to parse {}: {error}", path.display()))?;
+            let labeling =
+                file_labeling(&file).map_err(|error| format!("{}: {error}", path.display()))?;
+            if let Some((ident, label)) = labeling {
+                labels.insert(ident, label);
+            }
         }
-        Self { labels }
+        Ok(Self { labels })
     }
 
     /// Look up the TOML label for `ident`, if `ident` names a
     /// shared newtype discovered by [`Self::discover`]. Returns
-    /// `None` for builtin types and for unknown idents alike — the
-    /// caller distinguishes the two paths via
+    /// `None` for builtin types and for unknown idents alike, the
+    /// caller distinguishing the two paths via
     /// [`super::ty::is_builtin_type`].
     pub(crate) fn label_for(&self, ident: &str) -> Option<&str> {
         self.labels.get(ident).map(String::as_str)
@@ -96,13 +95,12 @@ impl SharedTypes {
 }
 
 /// Pull a single `(struct ident, TOML label)` pairing out of a
-/// parsed `.rs` file, or `None` when the file doesn't fit the
-/// convention. The convention is enforced lazily — multiple structs
-/// or no `TOML_LABEL` const at all both reduce to "no contribution"
-/// rather than a panic, so an unrelated `src/*.rs` helper (e.g.
-/// `src/common.rs` with its many internal struct definitions) is
-/// silently skipped instead of needing to be put on an opt-out list.
-fn file_labeling(file: &syn::File) -> Option<(String, String)> {
+/// parsed `.rs` file. A file with no `TOML_LABEL` constant returns
+/// `None`, so an unrelated `src/*.rs` helper (e.g. `src/common.rs`
+/// with its many internal struct definitions) needs no opt-out list.
+/// A `TOML_LABEL` that is not a string literal, or that sits beside
+/// no struct or several, is an error.
+fn file_labeling(file: &syn::File) -> Result<Option<(String, String)>, String> {
     let mut label: Option<String> = None;
     let mut struct_idents: Vec<String> = Vec::new();
     for item in &file.items {
@@ -111,22 +109,28 @@ fn file_labeling(file: &syn::File) -> Option<(String, String)> {
                 struct_idents.push(item_struct.ident.to_string());
             }
             Item::Const(item_const) if item_const.ident == "TOML_LABEL" => {
-                if let Expr::Lit(ExprLit {
+                let Expr::Lit(ExprLit {
                     lit: Lit::Str(literal),
                     ..
                 }) = &*item_const.expr
-                {
-                    label = Some(literal.value());
-                }
+                else {
+                    return Err("`TOML_LABEL` is not a string literal".to_owned());
+                };
+                label = Some(literal.value());
             }
             _ => {}
         }
     }
-    let label = label?;
-    let [ident] = struct_idents.as_slice() else {
-        return None;
+    let Some(label) = label else {
+        return Ok(None);
     };
-    Some((ident.clone(), label))
+    let [ident] = struct_idents.as_slice() else {
+        return Err(format!(
+            "`TOML_LABEL` labels the one struct beside it, but the file declares {}",
+            struct_idents.len(),
+        ));
+    };
+    Ok(Some((ident.clone(), label)))
 }
 
 #[cfg(test)]

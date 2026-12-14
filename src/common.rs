@@ -3,6 +3,7 @@
 //! Each helper lives here only because more than one rule needs it.
 //! Anything used by a single rule belongs in that rule's own file.
 
+use clippy_utils::res::MaybeDef;
 use rustc_ast::{MetaItem, MetaItemInner, MetaItemKind, MetaItemLit};
 use rustc_hir as hir;
 use rustc_hir::HirId;
@@ -33,7 +34,7 @@ use unicode_width::UnicodeWidthStr;
 /// the identifier itself (a `<T>` generic parameter has no other
 /// tokens), so the node's own `Span::in_external_macro` returns
 /// false. Walking up to the enclosing item and checking its
-/// `def_span` catches that case — the synthesised owner item's
+/// `def_span` catches that case, because the synthesised owner item's
 /// span carries the expansion's `SyntaxContext`. Regression
 /// fixtures live in `ui/*_proc_macro.rs` with a minimal derive in
 /// `ui/auxiliary/proc_macro_synth_binding.rs`.
@@ -51,7 +52,7 @@ pub(crate) fn hir_in_external_macro(cx: &LateContext<'_>, hir_id: HirId, span: S
 /// flips a rule that was off by default to on; each entry of
 /// `disable` flips a rule that was on by default (the common case)
 /// to off. The two arrays accept either a bare rule name (a string)
-/// or an inline `{ name, reason }` table — the `reason` field is
+/// or an inline `{ name, reason }` table. The `reason` field is
 /// decorative and ignored at runtime, present so config authors can
 /// leave a rationale next to the entry for future readers without
 /// hiding it in a TOML comment. Listing the same rule under both
@@ -64,7 +65,7 @@ pub(crate) fn hir_in_external_macro(cx: &LateContext<'_>, hir_id: HirId, span: S
 /// against the registered lint set; users that want to escalate a
 /// rule's level above `Warn` reach for `#![deny(perfectionist::
 /// <rule>)]` or `DYLINT_RUSTFLAGS=-D perfectionist::<rule>` as
-/// before — the only mechanism rustc actually exposes for level
+/// before, the only mechanism rustc actually exposes for level
 /// changes from outside the source.
 #[derive(Debug, Default, serde::Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "snake_case")]
@@ -79,7 +80,7 @@ struct GlobalConfig {
 /// config author can write
 /// `enable = ["a", { name = "b", reason = "rationale" }]` in a
 /// single literal array. The table shape is its own struct so we
-/// can put `#[serde(deny_unknown_fields)]` on it — serde doesn't
+/// can put `#[serde(deny_unknown_fields)]` on it: serde doesn't
 /// honour that attribute on inline enum-variant shapes, only on
 /// named structs.
 #[derive(Debug, serde::Deserialize)]
@@ -112,10 +113,10 @@ impl RuleSelector {
 /// Whether a rule's pass is installed at all. Both the per-rule
 /// baseline (each rule's `DEFAULT_STATE` constant) and the
 /// user-supplied override (the `enable` / `disable` arrays in
-/// `dylint.toml`) speak this same alphabet, so a single type is
-/// used end-to-end and no `bool` ever bridges the two. Mirrors
-/// `gen-docs`'s own copy of this enum (separate crate, same shape) —
-/// the doc generator reads each rule's `DEFAULT_STATE` constant
+/// `dylint.toml`) take the same values, so a single type is used
+/// end-to-end and no `bool` ever bridges the two. Mirrors
+/// `gen-docs`'s own copy of this enum (separate crate, same shape).
+/// The doc generator reads each rule's `DEFAULT_STATE` constant
 /// directly to render the rule's catalogue entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum DefaultState {
@@ -135,18 +136,29 @@ static GLOBAL_OVERRIDES: OnceLock<HashMap<String, DefaultState>> = OnceLock::new
 /// [`dylint_linting::init_config`] so that every per-rule
 /// `register_pass` can consult [`resolved_state`] when deciding
 /// whether to install its pass.
-///
-/// Panics if any rule name appears under both `enable` and
-/// `disable` — that's a contradiction the runtime can't sensibly
-/// resolve, and silently picking one direction would hide a
-/// user-side mistake. Unknown rule names are silently ignored: the
-/// override map keys that don't match any registered rule have no
-/// effect (the rule never registers, so there's nothing to toggle),
-/// and validating against the registered set here would duplicate
-/// the existing `perfectionist::unknown_perfectionist_lints` rule's
-/// purpose at a config-loading layer that has no diagnostic surface.
 pub(crate) fn init_global_config() {
     let config: GlobalConfig = dylint_linting::config_or_default("perfectionist");
+    GLOBAL_OVERRIDES
+        .set(resolve_overrides(&config))
+        .expect("init_global_config called twice");
+}
+
+/// The override map `config` describes, keyed by the rule name each
+/// selector carries. Takes the parsed table rather than reading it, so
+/// what it resolves can be checked without writing
+/// [`GLOBAL_OVERRIDES`].
+///
+/// Panics if any rule name appears under both `enable` and `disable`:
+/// that's a contradiction the runtime can't sensibly resolve, and
+/// silently picking one direction would hide a user-side mistake. The
+/// same name twice under one of them agrees with itself and is
+/// accepted. Unknown rule names are silently ignored: the override map
+/// keys that don't match any registered rule have no effect (the rule
+/// never registers, so there's nothing to toggle), and validating
+/// against the registered set here would duplicate the existing
+/// `perfectionist::unknown_perfectionist_lints` rule's purpose at a
+/// config-loading layer that emits no diagnostics.
+fn resolve_overrides(config: &GlobalConfig) -> HashMap<String, DefaultState> {
     let mut overrides: HashMap<String, DefaultState> = HashMap::new();
     for (selectors, state) in [
         (&config.enable, DefaultState::Active),
@@ -164,18 +176,17 @@ pub(crate) fn init_global_config() {
             }
         }
     }
-    GLOBAL_OVERRIDES
-        .set(overrides)
-        .expect("init_global_config called twice");
+    overrides
 }
 
-/// Effective [`DefaultState`] for the rule named `name` (unqualified
-/// — no `perfectionist::` prefix). Resolution order:
+/// Effective [`DefaultState`] for the rule named `name` (unqualified,
+/// with no `perfectionist::` prefix), one case per rule:
 ///
-/// 1. If `name` appears under `disable` in the `[perfectionist]`
-///    table, return [`DefaultState::Inactive`].
-/// 2. If it appears under `enable`, return [`DefaultState::Active`].
-/// 3. Otherwise return `default` — the per-rule baseline.
+/// - [`DefaultState::Inactive`] where the `[perfectionist]` table
+///   lists `name` under `disable`.
+/// - [`DefaultState::Active`] where it lists `name` under `enable`.
+/// - `default`, the per-rule baseline, where it lists `name` under
+///   neither.
 ///
 /// Each rule's `register_pass` passes its own baseline as
 /// `default`: most rules pass [`DefaultState::Active`]; rules
@@ -186,14 +197,24 @@ pub(crate) fn resolved_state(name: &str, default: DefaultState) -> DefaultState 
     let overrides = GLOBAL_OVERRIDES
         .get()
         .expect("resolved_state called before init_global_config");
+    resolved_state_from(overrides, name, default)
+}
+
+/// [`resolved_state`] against an override map handed over rather than
+/// read from [`GLOBAL_OVERRIDES`].
+fn resolved_state_from(
+    overrides: &HashMap<String, DefaultState>,
+    name: &str,
+    default: DefaultState,
+) -> DefaultState {
     overrides.get(name).copied().unwrap_or(default)
 }
 
 /// Render a lint-control meta item's path as its fully-namespaced
 /// name (`clippy::too_many_arguments`, `dead_code`), joining the path
 /// segments with `::`. Shared by the lint-level rules that classify or
-/// report lint names by the printed form they wear in diagnostics and
-/// `#[allow(...)]` attributes — `allow_attributes_without_reason`,
+/// report lint names by the printed form they take in diagnostics and
+/// `#[allow(...)]` attributes: `allow_attributes_without_reason`,
 /// `unknown_perfectionist_lints`, and `allow_attributes`.
 pub(crate) fn render_meta_path(meta: &MetaItem) -> String {
     meta.path
@@ -212,7 +233,7 @@ pub(crate) fn render_meta_path(meta: &MetaItem) -> String {
 /// notion of "this attribute carries an explanatory reason":
 /// `allow_attributes_without_reason`, `lint_downgrade_without_reason`, and
 /// `lint_attribute_trailing_comment`. The arg list is the post-`meta_item_list`
-/// vector of nested meta items — the same shape every caller already
+/// vector of nested meta items, the same shape every caller already
 /// constructs from `Attribute::meta_item_list()`.
 pub(crate) fn attr_has_reason(args: &[MetaItemInner]) -> Option<&MetaItemLit> {
     for arg in args {
@@ -231,7 +252,7 @@ pub(crate) fn attr_has_reason(args: &[MetaItemInner]) -> Option<&MetaItemLit> {
 }
 
 /// Unicode display width of a line of source text, in terminal
-/// columns — the measure an editor's column ruler reports, not the
+/// columns: the measure an editor's column ruler reports, not the
 /// byte length. A CJK ideograph counts as two columns, a combining
 /// mark as zero, an ASCII character as one. Used by the rules that
 /// gate on a source line being "too wide" (`overly_long_print_macro`, and
@@ -256,6 +277,18 @@ pub(crate) fn join_path_segments(segments: &[hir::PathSegment<'_>]) -> String {
         .map(|segment| segment.ident.name.to_string())
         .collect::<Vec<_>>()
         .join("::")
+}
+
+/// The expression a body of nested `{ }` blocks with no statements
+/// comes down to.
+pub(crate) fn unwrap_block<'a>(mut expr: &'a hir::Expr<'a>) -> &'a hir::Expr<'a> {
+    while let hir::ExprKind::Block(block, None) = expr.kind
+        && block.stmts.is_empty()
+        && let Some(inner) = block.expr
+    {
+        expr = inner;
+    }
+    expr
 }
 
 /// Whether `name` is exactly one ASCII letter (`a`..=`z` or
@@ -290,9 +323,47 @@ pub(crate) fn binding_hir_id<'hir>(pat: &'hir hir::Pat<'hir>) -> Option<hir::Hir
     }
 }
 
+/// Whether `receiver` is an `Option` or a `Result`, looking through
+/// references.
+///
+/// Both rules that read a panic message out of an `expect` /
+/// `expect_err` argument ask this first: the two method names are
+/// common enough on other types that the receiver has to be checked
+/// before the first argument is treated as a panic message.
+pub(crate) fn receiver_is_option_or_result<'tcx>(
+    lint_context: &LateContext<'tcx>,
+    receiver: &hir::Expr<'tcx>,
+) -> bool {
+    let receiver_type = lint_context.typeck_results().expr_ty(receiver).peel_refs();
+    receiver_type.is_diag_item(lint_context, sym::Option)
+        || receiver_type.is_diag_item(lint_context, sym::Result)
+}
+
+/// Whether `ty` mentions a region, which is where a borrow would show
+/// up.
+pub(crate) fn borrows(ty: rustc_middle::ty::Ty<'_>) -> bool {
+    ty.walk().any(|argument| argument.as_region().is_some())
+}
+
+/// Whether `pat` binds its value `mut`, so the body can write to it in
+/// place.
+///
+/// Two rules lift a test out of an adapter handed the item by value into
+/// one handed `&Item`, where a test that writes to the item has nothing
+/// to write through. A `&mut` item, `ref mut` included, is the type's
+/// answer, `pat_ty` of either spelling being `&mut T`; this is the
+/// binding's, for an owned item. An item the body never writes to does
+/// not carry the `mut`, which `clippy::unused_mut` is about.
+pub(crate) fn binds_mutably(pat: &hir::Pat<'_>) -> bool {
+    matches!(
+        pat.kind,
+        hir::PatKind::Binding(hir::BindingMode(_, hir::Mutability::Mut), ..),
+    )
+}
+
 /// Resolve a `&str` set from a curated built-in default, a
 /// user-supplied `extras` list, and a user-supplied `ignore`
-/// list. Used by rules whose runtime set key remains a `String` —
+/// list. Used by rules whose runtime set key remains a `String`.
 /// `exhaustive_error_enums`, whose suffix lookup is
 /// `str::ends_with`-shaped, is one such caller. Rules whose
 /// late-pass lookup key is a [`Symbol`] use the sibling
@@ -316,10 +387,10 @@ pub(crate) fn resolve_string_set(
 }
 
 /// Sibling of [`resolve_string_set`] that interns each name as
-/// a [`Symbol`] in one pass — skipping the intermediate
+/// a [`Symbol`] in one pass, skipping the intermediate
 /// `BTreeSet<String>` of the string-shaped variant. Used by rules
-/// whose late-pass lookup key is already a [`Symbol`] — such as
-/// `unicode_ellipsis_in_panic_messages`'s macro and method lists —
+/// whose late-pass lookup key is already a [`Symbol`], such as
+/// `unicode_ellipsis_in_panic_messages`'s macro and method lists,
 /// so that membership checks reduce to integer compares instead of
 /// `Symbol::as_str` → `String` round-trips.
 ///
@@ -344,11 +415,11 @@ pub(crate) fn resolve_symbol_set(
 /// and `extra_denied_idents` knobs. `char::encode_utf8` writes
 /// into a small stack buffer and hands [`Symbol::intern`] the
 /// resulting `&str`. `extras` and `ignore` accept anything that
-/// iterates into `char` — notably the rules'
+/// iterates into `char`, notably the rules'
 /// `Vec<crate::ascii_letter::AsciiLetter>` knobs, whose `Into<char>`
 /// keeps the ASCII-letter restriction in the type rather than at
-/// this boundary — so each caller hands its config field straight
-/// in without a per-call conversion.
+/// this boundary. Each caller therefore hands its config field
+/// straight in without a per-call conversion.
 ///
 /// Must be called inside a rustc session.
 pub(crate) fn resolve_symbol_set_from_chars(
@@ -370,9 +441,10 @@ pub(crate) fn resolve_symbol_set_from_chars(
         .collect()
 }
 
-/// Whether `span` was produced by a macro expansion — a `macro_rules!`
-/// or proc macro, from this crate or another — as opposed to written
-/// by the author or produced by a compiler desugaring. The
+/// Whether `span` was produced by a macro expansion, a
+/// `macro_rules!` or proc macro from this crate or another, as
+/// opposed to written by the author or produced by a compiler
+/// desugaring. The
 /// per-function measurement rules (`excessive_cognitive_complexity`
 /// and its siblings) treat such code as opaque: it is not what the
 /// author wrote, so it is not what they can split or flatten.
@@ -430,3 +502,23 @@ pub(crate) fn is_author_written_match(source: hir::MatchSource) -> bool {
 pub(crate) fn plural(count: usize, singular: &'static str, plural: &'static str) -> &'static str {
     if count == 1 { singular } else { plural }
 }
+
+/// Whether a rewrite built from `kept` would drop a comment that `whole`
+/// holds.
+///
+/// A suggestion is assembled from the text of the parts it keeps, so a
+/// comment anywhere else inside the expression it replaces is text the
+/// reader loses. Counting is enough: a comment inside a kept part is
+/// carried along with it, and the sum can only fall short where one sits
+/// between them.
+pub(crate) fn drops_a_comment(
+    cx: &LateContext<'_>,
+    whole: Span,
+    kept: impl IntoIterator<Item = Span>,
+) -> bool {
+    let count = |span| clippy_utils::span_extract_comments(cx.tcx, span).len();
+    count(whole) > kept.into_iter().map(count).sum::<usize>()
+}
+
+#[cfg(test)]
+mod test_overrides;

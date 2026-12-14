@@ -1,0 +1,12 @@
+--- a/folded_command_setter_second_trait.rs
++++ b/folded_command_setter_second_trait.rs
+@@ -28,8 +28,7 @@ mod the_trait_imported {
+     use std::process::Command;
+ 
+     fn fold(command: Command) -> Command {
+-        VARS.iter()
+-            .fold(command, command_extra::CommandExtra::without_env)
++        command.without_envs(VARS.iter())
+     }
+ }
+ 

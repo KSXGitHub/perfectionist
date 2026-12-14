@@ -9,9 +9,9 @@
 
 ## What it does
 
-Counts the lines of code in each source file of the crate — the
-crate root and every `mod name;` that lives in a file of its own
-— and flags a file with more than `max_lines` (default `500`).
+Counts the lines of code in each source file of the crate: the
+crate root and every `mod name;` that lives in a file of its
+own. Flags a file with more than `max_lines` (default `500`).
 
 A line counts when it holds anything other than whitespace and
 comments, so blank lines, comment-only lines, doc comments, and
@@ -19,10 +19,10 @@ the lines a block comment spans are free. An inline
 `mod name { ... }` is part of the file that holds it, not a file
 of its own.
 
-A file of test code — a `mod tests;` behind `#[cfg(test)]`, or
-any file of an integration-test or benchmark target — is
-measured like any other; set `exempt_tests` to leave it
-alone.
+A file of test code is measured like any other, whether a
+`mod tests;` behind `#[cfg(test)]` or any file of an
+integration-test or benchmark target; set `exempt_tests` to
+leave it alone.
 
 ## Why restrict this?
 
@@ -66,3 +66,12 @@ Whether files of test code are left alone: a module behind
 `#[cfg(test)]`, and every file of an integration-test or
 benchmark target. Defaults to `false`, so a test file is held
 to the same limit as the code it exercises.
+
+### Field: `exclude_imports`
+
+- _Type:_ `boolean`
+- _Optional_
+
+Whether lines belonging to top-level `use` items are left out of
+the count. Defaults to `true`, so an import layout that puts each
+item on its own line does not use up the budget.

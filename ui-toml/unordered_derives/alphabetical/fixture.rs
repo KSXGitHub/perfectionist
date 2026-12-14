@@ -1,3 +1,5 @@
+// run-rustfix
+// rustfix-only-machine-applicable
 // Bad: `Debug` should come after `Clone` and `Copy` under
 // alphabetical ordering.
 #[derive(Debug, Clone, Copy)]
@@ -32,7 +34,7 @@ struct _MultiLine;
 // Bad and contains an inline block comment between entries. The
 // derive fits on one line, but the autofix would silently drop the
 // `/* keep me */`, so the applicability is downgraded to
-// `MaybeIncorrect` for the same reason as the multi-line case.
+// `MaybeIncorrect` for the same reason as `_MultiLine`.
 #[derive(Debug /* keep me */, Clone, Copy)]
 struct _InlineComment;
 
@@ -49,7 +51,7 @@ struct _CfgAttr;
 struct _CfgAttrMulti;
 
 // Bad: a compound `cfg` predicate is left untouched while its gated
-// `derive(...)` is ordered — the predicate is just the first item and
+// `derive(...)` is ordered: the predicate is just the first item and
 // is skipped regardless of its shape.
 #[cfg_attr(all(unix, target_pointer_width = "64"), derive(Debug, Clone))]
 struct _CfgAttrCompound;
@@ -62,7 +64,7 @@ struct _CfgAttrCompound;
 struct _CfgAttrNested;
 
 // Bad: a derive gated by a predicate that is FALSE on the test host is
-// still ordered — `unordered_derives` is a pre-expansion pass and never
+// still ordered. `unordered_derives` is a pre-expansion pass and never
 // evaluates the `cfg` predicate, so the check is host-independent. Keep
 // the predicate as `windows` (false on the Unix CI host): "simplifying"
 // it back to `unix` would silently drop the platform-independence
