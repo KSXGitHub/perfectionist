@@ -364,4 +364,35 @@ fn asserts() -> u32 {
     asserted(true) + asserted(true)
 }
 
+// Bad: the body declares a binding without an initialiser and assigns
+// it in a statement of its own, which the walk over the body passes
+// through on its way to the `if` that reads `verbose`.
+fn staged(items: &[u32], verbose: bool) -> u32 {
+    let width: u32;
+    width = items.len() as u32;
+    if verbose { width } else { 0 }
+}
+
+fn stages(items: &[u32]) -> u32 {
+    staged(items, true) + staged(items, false)
+}
+
+struct Limits {
+    cap: fn(u32) -> Option<u32>,
+}
+
+// Not flagged: the argument is a call through a function pointer
+// `Limits` holds, so its callee names no constructor and what the call
+// yields is decided where the call is made.
+fn capped(key: u32, limit: Option<u32>) -> u32 {
+    match limit {
+        Some(cap) => key.min(cap),
+        None => key,
+    }
+}
+
+fn caps(key: u32, limits: &Limits) -> u32 {
+    capped(key, (limits.cap)(key)) + capped(key, (limits.cap)(key))
+}
+
 fn main() {}

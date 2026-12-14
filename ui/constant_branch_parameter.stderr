@@ -145,4 +145,13 @@ LL | fn asserted(flag: bool) -> u32 {
    |
    = help: drop the parameter and inline the value it always has
 
+warning: parameter `verbose` of `staged` is only ever passed a constant: `true`, `false`
+  --> $DIR/constant_branch_parameter.rs:LL:CC
+   |
+LL | fn staged(items: &[u32], verbose: bool) -> u32 {
+   |                          ^^^^^^^^^^^^^
+   |
+   = help: either give each case its own function, sharing only code that does not read the parameter
+   = help: or let the parameter carry data the body uses rather than a branch it picks
+
 warning: N warnings emitted
