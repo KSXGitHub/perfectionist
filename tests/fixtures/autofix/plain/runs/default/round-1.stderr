@@ -23,3 +23,36 @@ LL | use crate::prelude::Widget;
    |
    = note: `#[warn(perfectionist::named_prelude_imports)]` on by default
    = applicability: MachineApplicable (import the item from its canonical module)
+warning: path names an item through a private import in an ancestor module
+  --> crates/ancestor-private-import-paths/src/bar.rs:LL:CC
+   |
+LL | use super::Foo;
+   |            ^^^
+   |
+note: the ancestor module imports the item privately here
+  --> crates/ancestor-private-import-paths/src/lib.rs:LL:CC
+   |
+LL | use foo::Foo;
+   |     ^^^^^^^^
+   = note: `#[warn(perfectionist::ancestor_private_import_paths)]` on by default
+help: name the item by the path the private import writes
+   |
+LL | use super::foo::Foo;
+   |            +++++
+   = applicability: MachineApplicable (name the item by the path the private import writes)
+warning: path names an item through a private import in an ancestor module
+  --> crates/ancestor-private-import-paths/src/foo.rs:LL:CC
+   |
+LL | use super::Bar;
+   |            ^^^
+   |
+note: the ancestor module imports the item privately here
+  --> crates/ancestor-private-import-paths/src/lib.rs:LL:CC
+   |
+LL | use bar::Bar;
+   |     ^^^^^^^^
+help: name the item by the path the private import writes
+   |
+LL | use super::bar::Bar;
+   |            +++++
+   = applicability: MachineApplicable (name the item by the path the private import writes)

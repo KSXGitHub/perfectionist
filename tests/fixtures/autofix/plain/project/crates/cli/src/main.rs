@@ -6,6 +6,7 @@
 //! reads the same on every run.
 
 fn main() {
+    print!("{}", ancestor_private_import_paths::report());
     print!("{}", import_granularity_mismatch::report());
     print!("{}", macro_trailing_comma::report());
     print!("{}", named_prelude_imports::report());
