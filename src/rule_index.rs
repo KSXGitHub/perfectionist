@@ -109,6 +109,7 @@ rule_index! {
     clap_help_markdown => ClapHelpMarkdown,
     cloning_getter => CloningGetter,
     constant_branch_parameter => ConstantBranchParameter,
+    conversion_for_accepting_position => ConversionForAcceptingPosition,
     core_instead_of_std => CoreInsteadOfStd,
     costless_to_conversion => CostlessToConversion,
     em_dash_prose => EmDashProse,

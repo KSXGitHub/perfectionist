@@ -1,0 +1,55 @@
+--- a/conversion_for_accepting_position.rs
++++ b/conversion_for_accepting_position.rs
+@@ -16,7 +16,7 @@ use std::path::Path;
+ // Bad: a string literal wrapped in the type of the other operand,
+ // where `OsStr` has compared equal to `str` since Rust 1.0.0.
+ fn wrapped_literal(name: &OsStr) -> bool {
+-    name == OsStr::new("src")
++    name == "src"
+ }
+ 
+ const CHOSEN: &str = "chosen";
+@@ -24,37 +24,37 @@ const CHOSEN: &str = "chosen";
+ // Bad: a `&str` constant wrapped in the other operand's type,
+ // reported through `!=`.
+ fn wrapped_constant(name: &OsStr) -> bool {
+-    name != OsStr::new(CHOSEN)
++    name != CHOSEN
+ }
+ 
+ // Bad: a view taken of an owned OS string that the comparison would
+ // have taken itself.
+ fn viewed_os_string(owned: &OsString, borrowed: &OsStr) -> bool {
+-    owned.as_os_str() == borrowed
++    owned == borrowed
+ }
+ 
+ // Bad: a view taken of an owned string, where `str` compares against
+ // `String` directly.
+ fn viewed_string(name: &str, owned: &String) -> bool {
+-    name == owned.as_str()
++    name == owned
+ }
+ 
+ // Bad: a view taken of an owned byte buffer measured against a
+ // byte-string literal.
+ fn viewed_buffer(buffer: &Vec<u8>) -> bool {
+-    buffer.as_slice() == b"magic"
++    buffer == b"magic"
+ }
+ 
+ // Bad: a view taken of a `Cow`, whose payload is what decides the
+ // family it compares in.
+ fn viewed_cow(text: &str, owned: &Cow<'_, str>) -> bool {
+-    text == owned.as_ref()
++    text == owned
+ }
+ 
+ // Bad: an ordering operator is read as an equality is, because `OsStr`
+ // has a `PartialOrd` against `str` as well as a `PartialEq`.
+ fn ordered(name: &OsStr) -> bool {
+-    name < OsStr::new("src")
++    name < "src"
+ }
+ 
+ // Not flagged: both operands are `OsStr`, so the comparison is
