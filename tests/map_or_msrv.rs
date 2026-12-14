@@ -13,7 +13,11 @@
 
 pub mod _utils;
 
-use _utils::{cargo_manifest_dir, run_project_with_sources, shared_target_dir};
+use _utils::{
+    Inheritable, cargo_manifest_dir, fixture_cargo_toml, run_project_with_sources,
+    shared_target_dir,
+};
+use pipe_trait::Pipe;
 use text_block_macros::text_block_fnl;
 
 /// The release `Option::map_or_default` and `Result::map_or_default`
@@ -47,33 +51,18 @@ const SOURCE: &str = text_block_fnl! {
     "}"
 };
 
-/// A manifest carrying the one thing `build_project`'s own does not,
-/// which is why the fixture writes its own: a `rust-version`. The
-/// package name is the caller's, since cargo fingerprints the build by
-/// the manifest's and two fixtures of one name share that fingerprint.
-fn manifest(package_name: &str, rust_version: &str) -> String {
-    text_block_fnl! {
-        "[package]"
-        r#"name = "{package_name}""#
-        r#"version = "0.0.0""#
-        r#"edition = "2024""#
-        r#"rust-version = "{rust_version}""#
-        ""
-        "[lib]"
-        r#"path = "src/lib.rs""#
-        ""
-        "# Declared empty so cargo does not enroll the fixture into the"
-        "# perfectionist workspace it is nested inside."
-        "[workspace]"
-    }
-    .replace("{package_name}", package_name)
-    .replace("{rust_version}", rust_version)
-}
-
 /// Lint [`SOURCE`] as a crate pinned to `rust_version` and hand back
 /// the diagnostics.
 fn lint_at(package_name: &str, rust_version: &str) -> String {
-    let manifest = manifest(package_name, rust_version);
+    let rust_version = rust_version.to_owned().pipe(Inheritable::Set).pipe(Some);
+    let manifest = fixture_cargo_toml(package_name, |mut manifest| {
+        manifest
+            .package
+            .as_mut()
+            .expect("the generated manifest carries a package")
+            .rust_version = rust_version;
+        manifest
+    });
     let (_temp, stderr, success) = run_project_with_sources(
         package_name,
         cargo_manifest_dir(),

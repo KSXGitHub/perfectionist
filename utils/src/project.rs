@@ -4,6 +4,7 @@
 
 use crate::manifest::{fixture_cargo_toml, fixture_dylint_toml};
 use build_fs_tree::{Build, FileSystemTree, MergeableFileSystemTree};
+use core::convert::identity;
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 use std::sync::{LazyLock, Mutex};
@@ -59,7 +60,7 @@ pub fn build_project_with_config(
     let mut entries: BTreeMap<String, FileSystemTree<String, String>> = BTreeMap::new();
     entries.insert(
         "Cargo.toml".to_owned(),
-        FileSystemTree::File(fixture_cargo_toml(package_name)),
+        FileSystemTree::File(fixture_cargo_toml(package_name, identity)),
     );
     let mut dylint_toml = fixture_dylint_toml(perfectionist_dir);
     if !extra_dylint_toml.is_empty() {
