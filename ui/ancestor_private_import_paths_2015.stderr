@@ -1,0 +1,28 @@
+warning: path names an item through a private import in an ancestor module
+  --> $DIR/ancestor_private_import_paths_2015.rs:LL:CC
+   |
+LL |         fn make() -> super::HashMap<u8, u8> {
+   |                             ^^^^^^^
+   |
+note: the ancestor module imports the item privately here
+  --> $DIR/ancestor_private_import_paths_2015.rs:LL:CC
+   |
+LL |     use std::collections::HashMap;
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: name the item where it is defined or publicly re-exported
+   = note: `#[warn(perfectionist::ancestor_private_import_paths)]` on by default
+
+warning: path names an item through a private import in an ancestor module
+  --> $DIR/ancestor_private_import_paths_2015.rs:LL:CC
+   |
+LL |             super::HashMap::new()
+   |                    ^^^^^^^
+   |
+note: the ancestor module imports the item privately here
+  --> $DIR/ancestor_private_import_paths_2015.rs:LL:CC
+   |
+LL |     use std::collections::HashMap;
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: name the item where it is defined or publicly re-exported
+
+warning: N warnings emitted

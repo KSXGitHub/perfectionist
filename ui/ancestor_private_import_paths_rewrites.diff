@@ -1,0 +1,70 @@
+--- a/ancestor_private_import_paths_rewrites.rs
++++ b/ancestor_private_import_paths_rewrites.rs
+@@ -58,30 +58,30 @@ mod relative {
+         // Bad: the import names a module `relative` defines, so the
+         // flagged segment becomes that path and the path's own `super`
+         // stays.
+-        use super::Local;
++        use super::sibling::Local;
+ 
+         // Bad: the import's leading `self` names `relative`, which the
+         // path's `super` already reaches, so the rewrite drops it.
+-        use super::Other;
++        use super::sibling::Other;
+ 
+         // Bad: the import binds the item under another name, which the
+         // rewrite keeps with an `as`.
+-        use super::Renamed;
++        use super::sibling::Local as Renamed;
+ 
+         // Bad: an `as` written on the flagged path stays as it is.
+-        use super::Renamed as Kept;
++        use super::sibling::Local as Kept;
+ 
+         // Bad: a leaf of a brace list is rewritten inside the braces,
+         // leaving the other leaf alone.
+-        use super::{Defined, Local as InBraces};
++        use super::{Defined, sibling::Local as InBraces};
+ 
+         // Bad: a raw identifier keeps its `r#`.
+-        use super::Raw;
++        use super::r#type::Raw;
+ 
+         // Bad: a variant `relative` binds through a glob of its own
+         // enum.
+         fn first() -> super::Kind {
+-            super::First
++            super::Kind::First
+         }
+     }
+ }
+@@ -94,22 +94,22 @@ mod absolute {
+ 
+     mod inner {
+         // Bad: a `crate::` import replaces the whole prefix.
+-        use super::Thing;
++        use crate::origin::Thing;
+ 
+         // Bad: an absolute import binding the item under another name
+         // gives the rewrite an `as`.
+-        use super::Renamed;
++        use crate::origin::Pair as Renamed;
+ 
+         // Bad: an import rooted in an extern crate.
+-        use super::HashMap;
++        use std::collections::HashMap;
+ 
+         // Bad: a leading `::` is kept.
+-        use super::BTreeMap;
++        use ::std::collections::BTreeMap;
+ 
+         // Bad: outside a `use`, the path is rewritten where it stands.
+-        fn make() -> super::Thing {
+-            let _ = super::Renamed(1);
+-            super::Thing
++        fn make() -> crate::origin::Thing {
++            let _ = crate::origin::Pair(1);
++            crate::origin::Thing
+         }
+     }
+ 

@@ -1,3 +1,31 @@
+--- a/crates/ancestor-private-import-paths/src/bar.rs
++++ b/crates/ancestor-private-import-paths/src/bar.rs
+@@ -1,4 +1,4 @@
+-use super::Foo;
++use super::foo::Foo;
+ 
+ pub struct Bar(pub u8);
+ 
+--- a/crates/ancestor-private-import-paths/src/foo.rs
++++ b/crates/ancestor-private-import-paths/src/foo.rs
+@@ -1,4 +1,4 @@
+-use super::Bar;
++use super::bar::Bar;
+ 
+ pub struct Foo(pub u8);
+ 
+--- a/crates/ancestor-private-import-paths/src/lib.rs
++++ b/crates/ancestor-private-import-paths/src/lib.rs
+@@ -12,9 +12,6 @@
+ mod bar;
+ mod foo;
+ 
+-use bar::Bar;
+-use foo::Foo;
+-
+ pub fn report() -> String {
+     format!(
+         "ancestor_private_import_paths: {} {}\n",
 --- a/crates/import-granularity-mismatch/src/lib.rs
 +++ b/crates/import-granularity-mismatch/src/lib.rs
 @@ -1,8 +1,7 @@

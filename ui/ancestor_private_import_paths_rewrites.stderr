@@ -1,0 +1,343 @@
+warning: path names an item through a private import in an ancestor module
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |         use super::Local;
+   |                    ^^^^^
+   |
+note: the ancestor module imports the item privately here
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |     use sibling::Local;
+   |         ^^^^^^^^^^^^^^
+   = note: `#[warn(perfectionist::ancestor_private_import_paths)]` on by default
+help: name the item by the path the private import writes
+   |
+LL |         use super::sibling::Local;
+   |                    +++++++++
+
+warning: path names an item through a private import in an ancestor module
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |         use super::Other;
+   |                    ^^^^^
+   |
+note: the ancestor module imports the item privately here
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |     use self::sibling::Other;
+   |         ^^^^^^^^^^^^^^^^^^^^
+help: name the item by the path the private import writes
+   |
+LL |         use super::sibling::Other;
+   |                    +++++++++
+
+warning: path names an item through a private import in an ancestor module
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |         use super::Renamed;
+   |                    ^^^^^^^
+   |
+note: the ancestor module imports the item privately here
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |     use sibling::Local as Renamed;
+   |         ^^^^^^^^^^^^^^
+help: name the item by the path the private import writes
+   |
+LL |         use super::sibling::Local as Renamed;
+   |                    +++++++++++++++++
+
+warning: path names an item through a private import in an ancestor module
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |         use super::Renamed as Kept;
+   |                    ^^^^^^^
+   |
+note: the ancestor module imports the item privately here
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |     use sibling::Local as Renamed;
+   |         ^^^^^^^^^^^^^^
+help: name the item by the path the private import writes
+   |
+LL -         use super::Renamed as Kept;
+LL +         use super::sibling::Local as Kept;
+   |
+
+warning: path names an item through a private import in an ancestor module
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |         use super::{Defined, Local as InBraces};
+   |                              ^^^^^
+   |
+note: the ancestor module imports the item privately here
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |     use sibling::Local;
+   |         ^^^^^^^^^^^^^^
+help: name the item by the path the private import writes
+   |
+LL |         use super::{Defined, sibling::Local as InBraces};
+   |                              +++++++++
+
+warning: path names an item through a private import in an ancestor module
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |         use super::Raw;
+   |                    ^^^
+   |
+note: the ancestor module imports the item privately here
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |     use r#type::Raw;
+   |         ^^^^^^^^^^^
+help: name the item by the path the private import writes
+   |
+LL |         use super::r#type::Raw;
+   |                    ++++++++
+
+warning: path names an item through a private import in an ancestor module
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |             super::First
+   |                    ^^^^^
+   |
+note: the ancestor module imports the item privately here
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |     use Kind::*;
+   |         ^^^^
+help: name the item by the path the private import writes
+   |
+LL |             super::Kind::First
+   |                    ++++++
+
+warning: path names an item through a private import in an ancestor module
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |         use super::Thing;
+   |                    ^^^^^
+   |
+note: the ancestor module imports the item privately here
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |     use crate::origin::Thing;
+   |         ^^^^^^^^^^^^^^^^^^^^
+help: name the item by the path the private import writes
+   |
+LL -         use super::Thing;
+LL +         use crate::origin::Thing;
+   |
+
+warning: path names an item through a private import in an ancestor module
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |         use super::Renamed;
+   |                    ^^^^^^^
+   |
+note: the ancestor module imports the item privately here
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |     use crate::origin::Pair as Renamed;
+   |         ^^^^^^^^^^^^^^^^^^^
+help: name the item by the path the private import writes
+   |
+LL -         use super::Renamed;
+LL +         use crate::origin::Pair as Renamed;
+   |
+
+warning: path names an item through a private import in an ancestor module
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |         use super::HashMap;
+   |                    ^^^^^^^
+   |
+note: the ancestor module imports the item privately here
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |     use std::collections::HashMap;
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^
+help: name the item by the path the private import writes
+   |
+LL -         use super::HashMap;
+LL +         use std::collections::HashMap;
+   |
+
+warning: path names an item through a private import in an ancestor module
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |         use super::BTreeMap;
+   |                    ^^^^^^^^
+   |
+note: the ancestor module imports the item privately here
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |     use ::std::collections::BTreeMap;
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: name the item by the path the private import writes
+   |
+LL -         use super::BTreeMap;
+LL +         use ::std::collections::BTreeMap;
+   |
+
+warning: path names an item through a private import in an ancestor module
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |         fn make() -> super::Thing {
+   |                             ^^^^^
+   |
+note: the ancestor module imports the item privately here
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |     use crate::origin::Thing;
+   |         ^^^^^^^^^^^^^^^^^^^^
+help: name the item by the path the private import writes
+   |
+LL -         fn make() -> super::Thing {
+LL +         fn make() -> crate::origin::Thing {
+   |
+
+warning: path names an item through a private import in an ancestor module
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |             let _ = super::Renamed(1);
+   |                            ^^^^^^^
+   |
+note: the ancestor module imports the item privately here
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |     use crate::origin::Pair as Renamed;
+   |         ^^^^^^^^^^^^^^^^^^^
+help: name the item by the path the private import writes
+   |
+LL -             let _ = super::Renamed(1);
+LL +             let _ = crate::origin::Pair(1);
+   |
+
+warning: path names an item through a private import in an ancestor module
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |             super::Thing
+   |                    ^^^^^
+   |
+note: the ancestor module imports the item privately here
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |     use crate::origin::Thing;
+   |         ^^^^^^^^^^^^^^^^^^^^
+help: name the item by the path the private import writes
+   |
+LL -             super::Thing
+LL +             crate::origin::Thing
+   |
+
+warning: path names an item through a private import in an ancestor module
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |         use super::HashMap;
+   |                    ^^^^^^^
+   |
+note: the ancestor module imports the item privately here
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |     use std::collections::HashMap;
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^
+help: name the item by the path the private import writes
+   |
+LL -         use super::HashMap;
+LL +         use std::collections::HashMap;
+   |
+
+warning: path names an item through a private import in an ancestor module
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |         use super::Thing;
+   |                    ^^^^^
+   |
+note: the ancestor module imports the item privately here
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |     use super::origin::Thing;
+   |         ^^^^^^^^^^^^^^^^^^^^
+   = help: name the item where it is defined or publicly re-exported
+
+warning: path names an item through a private import in an ancestor module
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |         use super::Write;
+   |                    ^^^^^
+   |
+note: the ancestor module imports the item privately here
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |     use fmt::Write;
+   |         ^^^^^^^^^^
+   = help: name the item where it is defined or publicly re-exported
+
+warning: path names an item through a private import in an ancestor module
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |         use super::{Pair, fmt as formatting};
+   |                     ^^^^
+   |
+note: the ancestor module imports the item privately here
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |     use crate::origin::Pair;
+   |         ^^^^^^^^^^^^^^^^^^^
+   = help: import the item in a `use` of its own: `use crate::origin::Pair;`
+
+warning: path names an item through a private import in an ancestor module
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |         use super::{Pair, fmt as formatting};
+   |                           ^^^
+   |
+note: the ancestor module imports the item privately here
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |     use std::fmt;
+   |         ^^^^^^^^
+   = help: import the item in a `use` of its own: `use std::fmt as formatting;`
+
+warning: path names an item through a private import in an ancestor module
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |         use super::{Shape::{Circle, Square}};
+   |                     ^^^^^
+   |
+note: the ancestor module imports the item privately here
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |     use crate::origin::Shape;
+   |         ^^^^^^^^^^^^^^^^^^^^
+   = help: import the item in a `use` of its own: `use crate::origin::Shape::Circle;`
+
+warning: path names an item through a private import in an ancestor module
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |         use super::{Shape::{Circle, Square}};
+   |                     ^^^^^
+   |
+note: the ancestor module imports the item privately here
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |     use crate::origin::Shape;
+   |         ^^^^^^^^^^^^^^^^^^^^
+   = help: import the item in a `use` of its own: `use crate::origin::Shape::Square;`
+
+warning: path names an item through a private import in an ancestor module
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |         use super::Thing;
+   |                    ^^^^^
+   |
+note: the ancestor module imports the item privately here
+  --> $DIR/ancestor_private_import_paths_rewrites.rs:LL:CC
+   |
+LL |     ancestor_private_import_macro::import_thing!();
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: name the item where it is defined or publicly re-exported
+   = note: this warning originates in the macro `ancestor_private_import_macro::import_thing` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: N warnings emitted

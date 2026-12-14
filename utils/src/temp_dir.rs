@@ -9,7 +9,6 @@
 
 use derive_more::Display;
 use std::env;
-use std::ffi::OsStr;
 use std::path::Path;
 
 /// The last component of the temp directory `just test` chooses.
@@ -26,7 +25,7 @@ pub(crate) fn check() {
 fn check_against(temp_dir: &Path) -> Result<(), TempDirError<'_>> {
     temp_dir
         .file_name()
-        .filter(|name| *name == OsStr::new(CHOSEN_NAME))
+        .filter(|name| *name == CHOSEN_NAME)
         .ok_or(TempDirError { actual: temp_dir })
         .map(drop)
 }
