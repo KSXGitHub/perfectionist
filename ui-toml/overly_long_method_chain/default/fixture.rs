@@ -151,7 +151,7 @@ fn head_over_a_macro_receiver(items: &[u32]) -> u32 {
 }
 
 // Bad: four calls, two of them carrying a closure of their own, so they
-// count double under the default `closure_weight` — six in all.
+// count double under the default `closure_weight`. Six in all.
 fn multiline_closures(rows: &[Vec<u32>]) -> Vec<u32> {
     rows.iter()
         .filter(|row| {

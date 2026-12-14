@@ -73,7 +73,7 @@ LL | |         })
 LL | |         .collect()
    | |__________________^
    |
-   = help: give a stage a name — bind it to a `let`, or move a run of stages into a function — named for the value it produces, not for the stages it replaces
+   = help: bind a stage to a `let`, or move a run of stages into a function; name it for the value it produces, not for the stages it replaces
    = help: if the only name that fits describes the steps rather than the value (`filtered`, `mapped`, `result`), the cut is in the wrong place; split where the chain produces something you can name
 
 warning: N warnings emitted
