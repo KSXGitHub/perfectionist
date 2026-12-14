@@ -2,6 +2,10 @@
 #![feature(register_tool)]
 #![register_tool(perfectionist)]
 #![allow(dead_code, unused, reason = "ui fixture")]
+#![allow(
+    perfectionist::constant_branch_parameter,
+    reason = "the nested function is called once, with a literal, to be scored"
+)]
 
 use std::future::Future;
 

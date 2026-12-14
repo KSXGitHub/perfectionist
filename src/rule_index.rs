@@ -108,6 +108,7 @@ rule_index! {
     bare_url => BareUrl,
     clap_help_markdown => ClapHelpMarkdown,
     cloning_getter => CloningGetter,
+    constant_branch_parameter => ConstantBranchParameter,
     conversion_for_accepting_position => ConversionForAcceptingPosition,
     core_instead_of_std => CoreInsteadOfStd,
     costless_to_conversion => CostlessToConversion,
