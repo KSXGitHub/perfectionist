@@ -50,6 +50,10 @@ Lint-control attributes use the `perfectionist::` namespace.
 
   getter returns an owned copy of a field where a borrow would serve
 
+- [`constant_branch_parameter`](./constant_branch_parameter.md) (default: `active`).
+
+  `bool` or `Option` parameter the body branches on and no call site computes
+
 - [`core_instead_of_std`](./core_instead_of_std.md) (default: `inactive`).
 
   item named through `core` or `alloc` instead of `std`
