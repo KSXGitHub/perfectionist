@@ -31,22 +31,49 @@
 
 pub mod _utils;
 
-use _utils::{cargo_manifest_dir, run_project_with_config, shared_target_dir};
+use _utils::{
+    Inheritable, Manifest, Workspace, cargo_manifest_dir, fixture_cargo_toml,
+    run_project_with_config, shared_target_dir,
+};
+use core::convert::identity;
 use text_block_macros::text_block_fnl;
 
 const LINT: &str = "perfectionist::mutating_command_builder";
 
+/// Cargo enrols a path dependency inside the project directory as a
+/// member of the fixture's workspace, and refuses a workspace root
+/// nested inside another, so a member cannot carry the `[workspace]`
+/// table the generated manifest does.
+fn no_workspace(mut manifest: Manifest<()>) -> Manifest<()> {
+    manifest.workspace = None;
+    manifest
+}
+
+/// The dependency stanzas each fixture varies go in `tables`, appended
+/// rather than restated, so that the package and lib stanzas stay in
+/// one place.
+fn with_tables(manifest: String, tables: &str) -> String {
+    format!("{manifest}\n{tables}")
+}
+
+/// A member of the fixture's workspace at `version`, for the graph
+/// carrying two semver-incompatible majors of one package.
+fn member_at(package: &str, version: &str) -> String {
+    fixture_cargo_toml(package, |mut manifest| {
+        manifest
+            .package
+            .as_mut()
+            .expect("the generated manifest carries a package")
+            .version = Inheritable::Set(version.to_owned());
+        no_workspace(manifest)
+    })
+}
+
 /// A stand-in for `command-extra`, as a path dependency. Its package
 /// name is what gives the compiled crate the name the gate looks for.
-const STUB_MANIFEST: &str = text_block_fnl! {
-    "[package]"
-    r#"name = "command-extra""#
-    r#"version = "0.0.0""#
-    r#"edition = "2024""#
-    ""
-    "[lib]"
-    r#"path = "src/lib.rs""#
-};
+fn stub_manifest() -> String {
+    fixture_cargo_toml("command-extra", no_workspace)
+}
 
 const STUB_SOURCE: &str = text_block_fnl! {
     "pub trait CommandExtra: Sized {"
@@ -62,26 +89,22 @@ const STUB_SOURCE: &str = text_block_fnl! {
 
 /// A crate between the fixture and the stub, naming the stub's trait in
 /// a public signature so that compiling against it loads the stub.
-const MIDDLE_MANIFEST: &str = text_block_fnl! {
-    "[package]"
-    r#"name = "middle""#
-    r#"version = "0.0.0""#
-    r#"edition = "2024""#
-    ""
-    "[lib]"
-    r#"path = "src/lib.rs""#
-    ""
-    "[dependencies]"
-    r#"command-extra = { path = "../command-extra" }"#
-};
+fn middle_manifest() -> String {
+    with_tables(
+        fixture_cargo_toml("middle", no_workspace),
+        text_block_fnl! {
+            "[dependencies]"
+            r#"command-extra = { path = "../command-extra" }"#
+        },
+    )
+}
 
 const MIDDLE_SOURCE: &str =
     "pub fn touch<T: command_extra::CommandExtra>(value: T) -> T {\n    value\n}\n";
 
-/// The fixture manifest, which [`_utils::fixture_cargo_toml`] cannot
-/// carry because it models no dependencies. Passing `Cargo.toml` as a
-/// source overwrites the generated copy, so this restates the package
-/// and lib stanzas that copy would have held.
+/// The fixture manifest declaring `dependency`. Passing `Cargo.toml`
+/// as a source overwrites the generated manifest, so this builds the
+/// generated manifest itself and appends the dependency to it.
 fn fixture_manifest(package: &str, dependency: &str) -> String {
     fixture_manifest_excluding(package, dependency, &[])
 }
@@ -92,17 +115,14 @@ fn fixture_manifest(package: &str, dependency: &str) -> String {
 /// a name, so a graph carrying two majors of one package has to
 /// exclude them or the workspace does not load at all.
 fn fixture_manifest_excluding(package: &str, dependency: &str, excluded: &[&str]) -> String {
-    // `[&str]`'s `Debug` is already the TOML array form.
-    let exclude = match excluded {
-        [] => String::new(),
-        _ => format!("exclude = {excluded:?}\n"),
-    };
-    format!(
-        "[package]\nname = \"{package}\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n\
-         [lib]\npath = \"src/lib.rs\"\n\n\
-         [workspace]\n{exclude}\n\
-         [dependencies]\n{dependency}\n",
-    )
+    let manifest = fixture_cargo_toml(package, |mut manifest| {
+        manifest.workspace = Some(Workspace {
+            exclude: excluded.iter().copied().map(str::to_owned).collect(),
+            ..Default::default()
+        });
+        manifest
+    });
+    with_tables(manifest, &format!("[dependencies]\n{dependency}\n"))
 }
 
 #[test]
@@ -128,7 +148,7 @@ fn a_declared_dependency_fires_before_anything_names_it() {
                 ),
             ),
             ("src/lib.rs", source),
-            ("command-extra/Cargo.toml", STUB_MANIFEST),
+            ("command-extra/Cargo.toml", &stub_manifest()),
             ("command-extra/src/lib.rs", STUB_SOURCE),
         ],
         "",
@@ -162,9 +182,9 @@ fn a_transitively_reached_crate_stays_silent() {
                 &fixture_manifest("transitively-reached", r#"middle = { path = "middle" }"#),
             ),
             ("src/lib.rs", source),
-            ("middle/Cargo.toml", MIDDLE_MANIFEST),
+            ("middle/Cargo.toml", &middle_manifest()),
             ("middle/src/lib.rs", MIDDLE_SOURCE),
-            ("command-extra/Cargo.toml", STUB_MANIFEST),
+            ("command-extra/Cargo.toml", &stub_manifest()),
             ("command-extra/src/lib.rs", STUB_SOURCE),
         ],
         "",
@@ -206,7 +226,7 @@ fn a_renamed_dependency_fires_through_its_import() {
                 ),
             ),
             ("src/lib.rs", source),
-            ("command-extra/Cargo.toml", STUB_MANIFEST),
+            ("command-extra/Cargo.toml", &stub_manifest()),
             ("command-extra/src/lib.rs", STUB_SOURCE),
         ],
         "",
@@ -239,38 +259,25 @@ fn run_the_workspace(package: &str, dylint_config: &str) -> String {
         "[workspace.dependencies]"
         r#"command-extra = { path = "command-extra" }"#
     };
-    let inheriting = text_block_fnl! {
-        "[package]"
-        r#"name = "inherits""#
-        r#"version = "0.0.0""#
-        r#"edition = "2024""#
-        ""
-        "[lib]"
-        r#"path = "src/lib.rs""#
-        ""
-        "[dependencies]"
-        "command-extra.workspace = true"
-    };
-    let abstaining = text_block_fnl! {
-        "[package]"
-        r#"name = "abstains""#
-        r#"version = "0.0.0""#
-        r#"edition = "2024""#
-        ""
-        "[lib]"
-        r#"path = "src/lib.rs""#
-    };
+    let inheriting = with_tables(
+        fixture_cargo_toml("inherits", no_workspace),
+        text_block_fnl! {
+            "[dependencies]"
+            "command-extra.workspace = true"
+        },
+    );
+    let abstaining = fixture_cargo_toml("abstains", no_workspace);
     let (_temp, stderr, success) = run_project_with_config(
         package,
         cargo_manifest_dir(),
         &shared_target_dir(),
         &[
             ("Cargo.toml", root),
-            ("inherits/Cargo.toml", inheriting),
+            ("inherits/Cargo.toml", &inheriting),
             ("inherits/src/lib.rs", &member("inherits")),
-            ("abstains/Cargo.toml", abstaining),
+            ("abstains/Cargo.toml", &abstaining),
             ("abstains/src/lib.rs", &member("abstains")),
-            ("command-extra/Cargo.toml", STUB_MANIFEST),
+            ("command-extra/Cargo.toml", &stub_manifest()),
             ("command-extra/src/lib.rs", STUB_SOURCE),
         ],
         dylint_config,
@@ -319,20 +326,15 @@ fn narrowing_to_the_crate_leaves_the_abstaining_member_alone() {
     );
 }
 
-/// A newer `command-extra`, declaring a counterpart the older one
-/// below does not. Two semver-incompatible majors of one package is a
-/// resolution Cargo reaches whenever two dependencies disagree, and a
-/// `ui/` fixture cannot model it: compiletest builds aux crates into
-/// one directory, where the second would overwrite the first.
-const NEW_STUB_MANIFEST: &str = text_block_fnl! {
-    "[package]"
-    r#"name = "command-extra""#
-    r#"version = "2.0.0""#
-    r#"edition = "2024""#
-    ""
-    "[lib]"
-    r#"path = "src/lib.rs""#
-};
+/// A newer `command-extra`, declaring a counterpart
+/// [`old_stub_manifest`] does not. Two semver-incompatible majors of
+/// one package is a resolution Cargo reaches whenever two dependencies
+/// disagree, and a `ui/` fixture cannot model it: compiletest builds
+/// aux crates into one directory, where the second would overwrite the
+/// first.
+fn new_stub_manifest() -> String {
+    member_at("command-extra", "2.0.0")
+}
 
 const NEW_STUB_SOURCE: &str = text_block_fnl! {
     "pub trait CommandExtra: Sized {"
@@ -353,33 +355,25 @@ const NEW_STUB_SOURCE: &str = text_block_fnl! {
 
 /// The older major, reached through `middle`. Its source is
 /// [`STUB_SOURCE`], which has no `with_envs`.
-const OLD_STUB_MANIFEST: &str = text_block_fnl! {
-    "[package]"
-    r#"name = "command-extra""#
-    r#"version = "1.0.0""#
-    r#"edition = "2024""#
-    ""
-    "[lib]"
-    r#"path = "src/lib.rs""#
-};
+fn old_stub_manifest() -> String {
+    member_at("command-extra", "1.0.0")
+}
 
 /// `middle` against the *newer* major, so that the crate the fixture
-/// itself names is the older one. That arrangement is what makes the
-/// test below discriminating: the transitive crate is the one a lookup
-/// meets first, so picking rather than asking all of them picks the
-/// trait the code under lint does not resolve to.
-const MIDDLE_NEW_MANIFEST: &str = text_block_fnl! {
-    "[package]"
-    r#"name = "middle""#
-    r#"version = "0.0.0""#
-    r#"edition = "2024""#
-    ""
-    "[lib]"
-    r#"path = "src/lib.rs""#
-    ""
-    "[dependencies]"
-    r#"command-extra = { path = "../command-extra-new", version = "2.0.0" }"#
-};
+/// itself names is the older one. That arrangement is what makes
+/// [`two_majors_stand_down_on_a_counterpart_only_one_declares`]
+/// discriminating: the transitive crate is the one a lookup meets
+/// first, so picking rather than asking all of them picks the trait
+/// the code under lint does not resolve to.
+fn middle_new_manifest() -> String {
+    with_tables(
+        fixture_cargo_toml("middle", no_workspace),
+        text_block_fnl! {
+            "[dependencies]"
+            r#"command-extra = { path = "../command-extra-new", version = "2.0.0" }"#
+        },
+    )
+}
 
 /// `.envs` against a graph carrying one `CommandExtra` that declares
 /// `with_envs` and one that does not.
@@ -422,7 +416,7 @@ fn one_major_declaring_the_counterpart_fires() {
                 ),
             ),
             ("src/lib.rs", source),
-            ("command-extra-new/Cargo.toml", NEW_STUB_MANIFEST),
+            ("command-extra-new/Cargo.toml", &new_stub_manifest()),
             ("command-extra-new/src/lib.rs", NEW_STUB_SOURCE),
         ],
     );
@@ -454,11 +448,11 @@ fn two_majors_stand_down_on_a_counterpart_only_one_declares() {
                 ),
             ),
             ("src/lib.rs", TWO_MAJORS_SOURCE),
-            ("command-extra-old/Cargo.toml", OLD_STUB_MANIFEST),
+            ("command-extra-old/Cargo.toml", &old_stub_manifest()),
             ("command-extra-old/src/lib.rs", STUB_SOURCE),
-            ("command-extra-new/Cargo.toml", NEW_STUB_MANIFEST),
+            ("command-extra-new/Cargo.toml", &new_stub_manifest()),
             ("command-extra-new/src/lib.rs", NEW_STUB_SOURCE),
-            ("middle/Cargo.toml", MIDDLE_NEW_MANIFEST),
+            ("middle/Cargo.toml", &middle_new_manifest()),
             ("middle/src/lib.rs", MIDDLE_SOURCE),
         ],
     );
@@ -494,18 +488,13 @@ fn a_build_script_is_told_which_table_applies() {
         "[workspace.dependencies]"
         r#"command-extra = { path = "command-extra" }"#
     };
-    let alpha = text_block_fnl! {
-        "[package]"
-        r#"name = "alpha""#
-        r#"version = "0.0.0""#
-        r#"edition = "2024""#
-        ""
-        "[lib]"
-        r#"path = "src/lib.rs""#
-        ""
-        "[dependencies]"
-        "command-extra.workspace = true"
-    };
+    let alpha = with_tables(
+        fixture_cargo_toml("alpha", no_workspace),
+        text_block_fnl! {
+            "[dependencies]"
+            "command-extra.workspace = true"
+        },
+    );
     let build_script = text_block_fnl! {
         "use std::process::Command;"
         ""
@@ -532,10 +521,10 @@ fn a_build_script_is_told_which_table_applies() {
         &shared_target_dir(),
         &[
             ("Cargo.toml", root),
-            ("alpha/Cargo.toml", alpha),
+            ("alpha/Cargo.toml", &alpha),
             ("alpha/build.rs", build_script),
             ("alpha/src/lib.rs", library),
-            ("command-extra/Cargo.toml", STUB_MANIFEST),
+            ("command-extra/Cargo.toml", &stub_manifest()),
             ("command-extra/src/lib.rs", STUB_SOURCE),
         ],
         "",
@@ -568,14 +557,11 @@ fn run_two_builds(package: &str, dependency_table: &str) -> String {
         &[
             (
                 "Cargo.toml",
-                &format!(
-                    "[package]\nname = \"{package}\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n\
-                     [lib]\npath = \"src/lib.rs\"\n\n[workspace]\n\n{dependency_table}\n",
-                ),
+                &with_tables(fixture_cargo_toml(package, identity), dependency_table),
             ),
             ("src/lib.rs", TWO_BUILD_LIB),
             ("tests/it.rs", TWO_BUILD_INTEGRATION),
-            ("command-extra/Cargo.toml", STUB_MANIFEST),
+            ("command-extra/Cargo.toml", &stub_manifest()),
             ("command-extra/src/lib.rs", STUB_SOURCE),
         ],
         "",
@@ -652,15 +638,16 @@ fn a_test_fn_in_a_production_module_is_told_where_the_dependency_must_live() {
         &[
             (
                 "Cargo.toml",
-                &format!(
-                    "[package]\nname = \"test-fn\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n\
-                     [lib]\npath = \"src/lib.rs\"\n\n[workspace]\n\n\
-                     [dev-dependencies]\n{}\n",
-                    r#"command-extra = { path = "command-extra" }"#,
+                &with_tables(
+                    fixture_cargo_toml("test-fn", identity),
+                    text_block_fnl! {
+                        "[dev-dependencies]"
+                        r#"command-extra = { path = "command-extra" }"#
+                    },
                 ),
             ),
             ("src/lib.rs", TEST_FN_IN_PRODUCTION_MODULE),
-            ("command-extra/Cargo.toml", STUB_MANIFEST),
+            ("command-extra/Cargo.toml", &stub_manifest()),
             ("command-extra/src/lib.rs", STUB_SOURCE),
         ],
         "",
