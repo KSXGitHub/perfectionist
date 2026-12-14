@@ -35,8 +35,7 @@ Left alone:
   `PartialOrd` impl the rewrite would dispatch back to, which
   would spell that impl in terms of itself.
 - An allocating conversion, `to_owned` and `PathBuf::from`
-  among them. A comparison that creates an owned value is
-  `clippy::cmp_owned`'s.
+  among them. `clippy::cmp_owned` reports those instead.
 - A comparison that involves a type outside the standard
   library's strings, OS strings, paths, C strings and byte
   buffers. A third-party type's equality could compare
