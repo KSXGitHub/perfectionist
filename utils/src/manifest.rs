@@ -24,8 +24,25 @@ pub struct DylintLibrary {
 }
 
 pub fn fixture_cargo_toml(package_name: &str) -> String {
+    cargo_toml(package_name, None)
+}
+
+/// The fixture manifest with a `rust-version` declared, which a rule
+/// gated on the linted crate's minimum supported Rust version reads to
+/// decide what it may suggest. A `ui/` fixture is compiled without
+/// cargo, so it carries no such version and cannot exercise the gate.
+///
+/// The package name is the caller's, because cargo fingerprints a
+/// build by the manifest's name and two fixtures sharing one share
+/// that fingerprint.
+pub fn fixture_cargo_toml_with_rust_version(package_name: &str, rust_version: &str) -> String {
+    cargo_toml(package_name, Some(rust_version))
+}
+
+fn cargo_toml(package_name: &str, rust_version: Option<&str>) -> String {
     let mut package = Package::<()>::new(package_name, "0.0.0");
     package.edition = Inheritable::Set(Edition::E2024);
+    package.rust_version = rust_version.map(|version| Inheritable::Set(version.to_owned()));
     let manifest = Manifest::<()> {
         package: Some(package),
         lib: Some(Product {

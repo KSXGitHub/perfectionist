@@ -15,7 +15,8 @@ pub mod ui_test;
 
 pub use dylint::{check_dylint_version, run_dylint, run_dylint_all_targets, run_dylint_fix};
 pub use manifest::{
-    DylintLibrary, DylintMetadata, DylintWorkspaceMetadata, fixture_cargo_toml, fixture_dylint_toml,
+    DylintLibrary, DylintMetadata, DylintWorkspaceMetadata, fixture_cargo_toml,
+    fixture_cargo_toml_with_rust_version, fixture_dylint_toml,
 };
 pub use project::{build_project, build_project_with_config};
 pub use tempfile::TempDir;
