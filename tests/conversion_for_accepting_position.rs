@@ -42,26 +42,28 @@ const LIB_WITH_PATH_COMPARISON: &str = text_block_fnl! {
     "}"
 };
 
-/// A manifest declaring `rust-version`, which the rule reads to decide
-/// whether the rewrite would compile for the crate being linted.
-///
-/// The empty `[workspace]` keeps cargo from walking up and enrolling
-/// the fixture into the perfectionist workspace it is nested inside,
-/// which is what the generated manifest this one replaces also does.
+/// A manifest carrying the one thing the generated fixture manifest
+/// does not, which is why this fixture writes its own: a
+/// `rust-version` for the version gate to read. The package name is
+/// the caller's, since cargo fingerprints the build by the manifest's
+/// and two fixtures of one name share that fingerprint.
 fn manifest(package_name: &str, rust_version: &str) -> String {
-    format!(
-        r#"[package]
-name = "{package_name}"
-version = "0.0.0"
-edition = "2024"
-rust-version = "{rust_version}"
-
-[lib]
-path = "src/lib.rs"
-
-[workspace]
-"#,
-    )
+    text_block_fnl! {
+        "[package]"
+        r#"name = "{package_name}""#
+        r#"version = "0.0.0""#
+        r#"edition = "2024""#
+        r#"rust-version = "{rust_version}""#
+        ""
+        "[lib]"
+        r#"path = "src/lib.rs""#
+        ""
+        "# Declared empty so cargo does not enroll the fixture into the"
+        "# perfectionist workspace it is nested inside."
+        "[workspace]"
+    }
+    .replace("{package_name}", package_name)
+    .replace("{rust_version}", rust_version)
 }
 
 fn run_with_rust_version(package_name: &str, rust_version: &str) -> String {
