@@ -143,9 +143,9 @@ declare_tool_lint! {
 
 const CONFIG_KEY: &str = "perfectionist::ancestor_private_import_paths";
 
-/// The rule has no configuration knobs. Not dead code: the read
-/// below rejects a mistyped key in the rule's `dylint.toml` table,
-/// and gen-docs needs the struct for `Configuration: none.`
+/// The rule has no configuration knobs. Not dead code: reading it with
+/// `config_or_default` rejects a mistyped key in the rule's `dylint.toml`
+/// table, and gen-docs needs the struct for `Configuration: none.`
 #[derive(Debug, Default, serde::Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "snake_case")]
 struct Config {}

@@ -135,9 +135,9 @@ const DROPS_A_TYPE: &str = "the fold names a type the suggestion drops; apply it
 const DROPS_A_COMMENT: &str = "the suggestion keeps the text of the initial value and the \
                                receiver only, so move the fold's other comments by hand";
 
-/// The rule has no configuration knobs. Not dead code: the read
-/// below rejects a mistyped key in the rule's `dylint.toml` table,
-/// and gen-docs needs the struct for `Configuration: none.`
+/// The rule has no configuration knobs. Not dead code: reading it with
+/// `config_or_default` rejects a mistyped key in the rule's `dylint.toml`
+/// table, and gen-docs needs the struct for `Configuration: none.`
 #[derive(Debug, Default, serde::Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "snake_case")]
 struct Config {}
