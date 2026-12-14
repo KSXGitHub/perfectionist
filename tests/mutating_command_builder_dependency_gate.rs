@@ -40,18 +40,15 @@ use text_block_macros::text_block_fnl;
 
 const LINT: &str = "perfectionist::mutating_command_builder";
 
-/// Cargo enrols a path dependency inside the project directory as a
-/// member of the fixture's workspace, and refuses a workspace root
-/// nested inside another, so a member cannot carry the `[workspace]`
-/// table the generated manifest does.
+/// A workspace member may not be a workspace root itself, which the
+/// generated `[workspace]` table would make it.
 fn no_workspace(mut manifest: Manifest<()>) -> Manifest<()> {
     manifest.workspace = None;
     manifest
 }
 
-/// The dependency stanzas each fixture varies go in `tables`, appended
-/// rather than restated, so that the package and lib stanzas stay in
-/// one place.
+/// Appending the stanzas a fixture varies keeps the package and lib
+/// ones in one place.
 fn with_tables(manifest: String, tables: &str) -> String {
     format!("{manifest}\n{tables}")
 }
