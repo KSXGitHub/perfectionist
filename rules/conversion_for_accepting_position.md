@@ -12,12 +12,12 @@
 Flags a free conversion on one side of a comparison where the
 other side already compares against the unconverted value:
 
-| Avoid                        | Prefer            | Types                         |
-|------------------------------|-------------------|-------------------------------|
-| `os_str == OsStr::new("x")`  | `os_str == "x"`   | `os_str: &OsStr`              |
-| `os_str < OsStr::new("x")`   | `os_str < "x"`    | `os_str: &OsStr`              |
-| `text != owned.as_str()`     | `text != owned`   | `text: &str`, `owned: String` |
-| `buffer.as_slice() == b"xy"` | `buffer == b"xy"` | `buffer: Vec<u8>`             |
+| Avoid                        | Prefer            |
+|------------------------------|-------------------|
+| `os_str == OsStr::new("x")`  | `os_str == "x"`   |
+| `os_str < OsStr::new("x")`   | `os_str < "x"`    |
+| `text != owned.as_str()`     | `text != owned`   |
+| `buffer.as_slice() == b"xy"` | `buffer == b"xy"` |
 
 A conversion is *free* when it hands back a borrow of storage
 that already exists, which is what these do: `OsStr::new`,
