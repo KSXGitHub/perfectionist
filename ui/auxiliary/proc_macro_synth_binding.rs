@@ -1006,6 +1006,36 @@ pub fn synth_doc_comment(input: TokenStream) -> TokenStream {
     wrap_const_block(body)
 }
 
+/// `#[derive(SynthAncestorPrivateImportPath)]` +
+/// `#[synth_ancestor_private_import_path]` →
+/// `fn _synth_ancestor_private_import_path() { let _ = super::LIMIT; }`,
+/// where every token of the statement inherits the user-span of
+/// `synth_ancestor_private_import_path` and the wrapping `fn` keeps the
+/// derive's call-site span.
+///
+/// The path's own span is then a user span, which
+/// `Span::from_expansion` and `report_in_external_macro: false` both
+/// let through. Only the enclosing item's `def_span` still says where
+/// the path lives, which is what `hir_in_external_macro` reads.
+///
+/// `LIMIT` is a `const` the fixture imports privately into the parent
+/// of the module the derive is invoked in.
+#[proc_macro_derive(
+    SynthAncestorPrivateImportPath,
+    attributes(synth_ancestor_private_import_path)
+)]
+pub fn synth_ancestor_private_import_path(input: TokenStream) -> TokenStream {
+    let attr_span = find_attr_span(input, "synth_ancestor_private_import_path").expect(
+        "`#[derive(SynthAncestorPrivateImportPath)]` requires a \
+         `#[synth_ancestor_private_import_path]`",
+    );
+    let body = respan(
+        "let _ = super::LIMIT;".parse().expect("valid tokens"),
+        attr_span,
+    );
+    wrap_fn_block("_synth_ancestor_private_import_path", body)
+}
+
 /// Every token of `stream`, groups walked into, moved to `span`.
 fn respan(stream: TokenStream, span: Span) -> TokenStream {
     stream

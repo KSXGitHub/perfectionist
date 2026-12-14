@@ -1,3 +1,4 @@
+ancestor_private_import_paths: 2 1
 conversion_for_accepting_position: true false
 import_granularity_mismatch: 1 1
 macro_trailing_comma: 3 labels

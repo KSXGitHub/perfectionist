@@ -99,6 +99,7 @@ macro_rules! rule_index {
 rule_index! {
     allow_attributes => AllowAttributes,
     allow_attributes_without_reason => AllowAttributesWithoutReason,
+    ancestor_private_import_paths => AncestorPrivateImportPaths,
     arbitrary_source_item_ordering => ArbitrarySourceItemOrdering,
     avoidable_string_escapes => AvoidableStringEscapes,
     bare_email => BareEmail,
