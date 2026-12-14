@@ -42,7 +42,7 @@ pub fn fixture_cargo_toml_with_rust_version(package_name: &str, rust_version: &s
 fn cargo_toml(package_name: &str, rust_version: Option<&str>) -> String {
     let mut package = Package::<()>::new(package_name, "0.0.0");
     package.edition = Inheritable::Set(Edition::E2024);
-    package.rust_version = rust_version.map(|version| Inheritable::Set(version.to_owned()));
+    package.rust_version = rust_version.map(str::to_owned).map(Inheritable::Set);
     let manifest = Manifest::<()> {
         package: Some(package),
         lib: Some(Product {
