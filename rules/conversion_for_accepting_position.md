@@ -19,9 +19,7 @@ other side already compares against the unconverted value:
 | `text != owned.as_str()`      | `text != owned`     |
 | `buffer.as_slice() == b"xy"`  | `buffer == b"xy"`   |
 
-where `owned` is a `String` and `buffer` a `Vec<u8>`. `OsStr`
-compares equal to `str`, so the wrapper satisfies nothing the
-comparison had not already.
+where `owned` is a `String` and `buffer` a `Vec<u8>`.
 
 A conversion is *free* when it hands back a borrow of storage
 that already exists, which is what these do: `OsStr::new`,
