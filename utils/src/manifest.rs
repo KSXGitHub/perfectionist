@@ -27,14 +27,8 @@ pub fn fixture_cargo_toml(package_name: &str) -> String {
     cargo_toml(package_name, None)
 }
 
-/// The fixture manifest with a `rust-version` declared, which a rule
-/// gated on the linted crate's minimum supported Rust version reads to
-/// decide what it may suggest. A `ui/` fixture is compiled without
-/// cargo, so it carries no such version and cannot exercise the gate.
-///
-/// The package name is the caller's, because cargo fingerprints a
-/// build by the manifest's name and two fixtures sharing one share
-/// that fingerprint.
+/// Carry a `rust-version` for a rule gated on the linted crate's.
+/// A `ui/` fixture compiles without cargo and carries none.
 pub fn fixture_cargo_toml_with_rust_version(package_name: &str, rust_version: &str) -> String {
     cargo_toml(package_name, Some(rust_version))
 }
