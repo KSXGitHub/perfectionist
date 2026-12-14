@@ -48,18 +48,10 @@ declare_tool_lint! {
     ///
     /// Left alone:
     ///
-    /// - A conversion the comparison needs. `path_buf == "x"` does not
-    ///   compile, because std gives `PathBuf` a comparison against
-    ///   `str` and none against `&str`, so the wrapper in
-    ///   `path_buf == Path::new("x")` is what makes the operands meet.
     /// - A conversion whose removal changes the answer.
     ///   `os_str == path.as_os_str()` compares bytes, and
     ///   `os_str == path` compares path components, which disagree on
     ///   inputs such as `"a/b"` against `"a//b"`.
-    /// - A conversion under a wrapper, as in
-    ///   `path.file_name() == Some(OsStr::new("x"))`. An `Option`
-    ///   compares two of the same type, so the wrapper is what makes
-    ///   the operands meet.
     /// - A conversion inside the body of the `PartialEq` or
     ///   `PartialOrd` impl the rewrite would dispatch back to, which
     ///   would spell that impl in terms of itself.
