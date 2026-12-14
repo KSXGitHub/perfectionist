@@ -23,20 +23,14 @@ pub struct DylintLibrary {
     pub path: String,
 }
 
-pub fn fixture_cargo_toml(package_name: &str) -> String {
-    cargo_toml(package_name, None)
-}
-
-pub fn fixture_cargo_toml_with_rust_version(package_name: &str, rust_version: &str) -> String {
-    cargo_toml(package_name, Some(rust_version))
-}
-
-fn cargo_toml(package_name: &str, rust_version: Option<&str>) -> String {
+pub fn fixture_cargo_toml(
+    package_name: &str,
+    modify: impl FnOnce(Package<()>) -> Package<()>,
+) -> String {
     let mut package = Package::<()>::new(package_name, "0.0.0");
     package.edition = Inheritable::Set(Edition::E2024);
-    package.rust_version = rust_version.map(str::to_owned).map(Inheritable::Set);
     let manifest = Manifest::<()> {
-        package: Some(package),
+        package: Some(modify(package)),
         lib: Some(Product {
             path: Some("src/lib.rs".to_owned()),
             ..Default::default()

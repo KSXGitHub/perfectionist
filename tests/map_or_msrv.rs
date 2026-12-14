@@ -14,7 +14,7 @@
 pub mod _utils;
 
 use _utils::{
-    cargo_manifest_dir, fixture_cargo_toml_with_rust_version, run_project_with_sources,
+    Inheritable, cargo_manifest_dir, fixture_cargo_toml, run_project_with_sources,
     shared_target_dir,
 };
 use text_block_macros::text_block_fnl;
@@ -53,7 +53,10 @@ const SOURCE: &str = text_block_fnl! {
 /// Lint [`SOURCE`] as a crate pinned to `rust_version` and hand back
 /// the diagnostics.
 fn lint_at(package_name: &str, rust_version: &str) -> String {
-    let manifest = fixture_cargo_toml_with_rust_version(package_name, rust_version);
+    let manifest = fixture_cargo_toml(package_name, |mut package| {
+        package.rust_version = Some(Inheritable::Set(rust_version.to_owned()));
+        package
+    });
     let (_temp, stderr, success) = run_project_with_sources(
         package_name,
         cargo_manifest_dir(),
