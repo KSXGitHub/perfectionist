@@ -43,7 +43,8 @@ the rule says nothing about:
 - A parameter no branch in the body reads: one the body only
   passes on, or stores, or hands to a method that branches on
   it. An `if` condition, a `match` scrutinee or guard, and a
-  `let ... else` initialiser each count as a branch, and a
+  `let ... else` initialiser each count as a branch; the `match`
+  that `?`, `.await` or a `for` loop lowers to does not. A
   closure the body writes or a macro it invokes counts as the
   body. A binding the body copies the parameter into stands in
   for it; a binding it computes from the parameter does not.

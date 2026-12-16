@@ -128,6 +128,15 @@ LL | fn const_option_argument(key: u32, limit: Option<u32>) -> u32 {
    |
    = help: drop the parameter and inline the value it always has
 
+warning: parameter `on` of `tried_either` is only ever passed a constant: `true`, `false`
+  --> $DIR/constant_branch_parameter.rs:LL:CC
+   |
+LL | fn tried_either(on: bool) -> Option<u32> {
+   |                 ^^^^^^^^
+   |
+   = help: either give each case its own function, sharing only code that does not read the parameter
+   = help: or let the parameter carry data the body uses rather than a branch it picks
+
 warning: parameter `flag` of `through_macro` is only ever passed a constant: `true`, `false`
   --> $DIR/constant_branch_parameter.rs:LL:CC
    |
