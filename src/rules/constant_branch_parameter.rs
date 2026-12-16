@@ -1,5 +1,5 @@
 use crate::binding_uses::names;
-use crate::common::DefaultState;
+use crate::common::{DefaultState, is_author_written_match};
 use crate::rule_index::{Register, rule};
 use crate::test_code::item_in_test_code;
 use clippy_utils::diagnostics::span_lint_hir_and_then;
@@ -53,7 +53,8 @@ declare_tool_lint! {
     /// - A parameter no branch in the body reads: one the body only
     ///   passes on, or stores, or hands to a method that branches on
     ///   it. An `if` condition, a `match` scrutinee or guard, and a
-    ///   `let ... else` initialiser each count as a branch, and a
+    ///   `let ... else` initialiser each count as a branch; the `match`
+    ///   that `?`, `.await` or a `for` loop lowers to does not. A
     ///   closure the body writes or a macro it invokes counts as the
     ///   body. A binding the body copies the parameter into stands in
     ///   for it; a binding it computes from the parameter does not.
@@ -516,7 +517,7 @@ fn branches_on<'tcx>(cx: &LateContext<'tcx>, body: &'tcx hir::Body<'tcx>, bindin
             }
             match expr.kind {
                 ExprKind::If(condition, ..) => self.decide(condition),
-                ExprKind::Match(scrutinee, arms, _) => {
+                ExprKind::Match(scrutinee, arms, source) if is_author_written_match(source) => {
                     self.decide(scrutinee);
                     for guard in arms.iter().filter_map(|arm| arm.guard) {
                         self.decide(guard);

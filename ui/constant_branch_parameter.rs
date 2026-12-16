@@ -287,6 +287,63 @@ fn relays(machine: &mut Machine) {
     relay(machine, false);
 }
 
+fn fallible(on: bool) -> Option<u32> {
+    Some(u32::from(on))
+}
+
+async fn pending(on: bool) -> u32 {
+    u32::from(on)
+}
+
+fn sequence(on: bool) -> Vec<u32> {
+    vec![u32::from(on)]
+}
+
+// Not flagged: `?` lowers to a `match` on the expression it follows,
+// a branch the compiler writes rather than one the body writes on the
+// parameter it passes on.
+fn tried(on: bool) -> Option<u32> {
+    let value = fallible(on)?;
+    Some(value + 1)
+}
+
+fn tries() -> u32 {
+    tried(true).unwrap_or(0) + tried(false).unwrap_or(0)
+}
+
+// Not flagged: `.await` lowers to a `match` on the future it follows.
+async fn awaited(on: bool) -> u32 {
+    pending(on).await + 1
+}
+
+async fn awaits() -> u32 {
+    awaited(true).await + awaited(false).await
+}
+
+// Not flagged: `for` lowers to a `match` on the iterator it walks.
+fn iterated(on: bool) -> u32 {
+    let mut total = 0;
+    for value in sequence(on) {
+        total += value;
+    }
+    total
+}
+
+fn iterates() -> u32 {
+    iterated(true) + iterated(false)
+}
+
+// Bad: the `if` inside the expression `?` follows is the body's own
+// branch on the parameter, whatever the `?` lowers to around it.
+fn tried_either(on: bool) -> Option<u32> {
+    let value = fallible(if on { false } else { true })?;
+    Some(value)
+}
+
+fn tries_either() -> u32 {
+    tried_either(true).unwrap_or(0) + tried_either(false).unwrap_or(0)
+}
+
 // Not flagged: the body derives a new value from the parameter instead
 // of copying it, and the rule follows only a copy. The parameter is as
 // fixed here as in any case this rule reports, so this is one it
