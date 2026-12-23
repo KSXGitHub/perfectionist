@@ -25,6 +25,17 @@ declare_tool_lint! {
     /// holding one of those, so the choice is fixed before the program
     /// runs.
     ///
+    /// The body branches on the parameter in:
+    ///
+    /// - an `if` condition that names it;
+    /// - a `match` scrutinee or guard that names it;
+    /// - a `let ... else` initialiser that names it;
+    /// - a `?` or a `for` loop applied to it.
+    ///
+    /// A closure the body writes or a macro it invokes counts as the
+    /// body. A binding the body copies the parameter into stands in for
+    /// it; a binding it computes from the parameter does not.
+    ///
     /// ### Why restrict this?
     ///
     /// This is a stylistic preference, not a correctness issue. The
@@ -52,15 +63,11 @@ declare_tool_lint! {
     /// - A parameter the signature leaves unnamed, written `_`.
     /// - A parameter no branch in the body reads: one the body only
     ///   passes on, or stores, or hands to a method that branches on
-    ///   it. An `if` condition, a `match` scrutinee or guard, a
-    ///   `let ... else` initialiser, and a `?` or a `for` loop on the
-    ///   parameter each count as a branch, and a closure the body
-    ///   writes or a macro it invokes counts as the body. A binding
-    ///   the body copies the parameter into stands in for it; a
-    ///   binding it computes from the parameter does not.
-    /// - An argument that is none of those forms and names no `const`
-    ///   holding one. A `const` another crate declares does not count,
-    ///   and nor does an expression computed from a `const`.
+    ///   it.
+    /// - An argument that is not `true`, `false`, `None` or `Some(..)`
+    ///   and names no `const` holding one. A `const` another crate
+    ///   declares does not count, and nor does an expression computed
+    ///   from a `const`.
     /// - Test code, unless `exempt_tests` is `false`.
     ///
     /// The callers counted are those of the compilation the lint runs
