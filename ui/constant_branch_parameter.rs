@@ -457,7 +457,7 @@ fn bumps() -> Option<u32> {
 // Bad: the chain of method calls `?` is applied to starts from the
 // parameter, so the variant `?` picks by is the parameter's own.
 fn bumped_ref(key: Option<u32>) -> Option<u32> {
-    let value = key.as_ref()?;
+    let value = key.as_ref().copied()?;
     Some(value + 1)
 }
 
