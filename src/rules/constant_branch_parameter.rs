@@ -1,5 +1,5 @@
 use crate::binding_uses::names;
-use crate::common::DefaultState;
+use crate::common::{DefaultState, is_author_written_match};
 use crate::rule_index::{Register, rule};
 use crate::test_code::item_in_test_code;
 use clippy_utils::diagnostics::span_lint_hir_and_then;
@@ -52,11 +52,9 @@ declare_tool_lint! {
     /// - A parameter the signature leaves unnamed, written `_`.
     /// - A parameter no branch in the body reads: one the body only
     ///   passes on, or stores, or hands to a method that branches on
-    ///   it. An `if` condition, a `match` scrutinee or guard, and a
-    ///   `let ... else` initialiser each count as a branch, and a
-    ///   closure the body writes or a macro it invokes counts as the
-    ///   body. A binding the body copies the parameter into stands in
-    ///   for it; a binding it computes from the parameter does not.
+    ///   it.
+    /// - A parameter the body branches on only through a value computed
+    ///   from it, as in `let verbose = !quiet;`.
     /// - An argument that is none of those forms and names no `const`
     ///   holding one. A `const` another crate declares does not count,
     ///   and nor does an expression computed from a `const`.
@@ -478,8 +476,9 @@ fn is_bool_or_option(cx: &LateContext<'_>, ty: ty::Ty<'_>) -> bool {
 }
 
 /// Whether `body` picks between two flows on the parameter bound at
-/// `binding`: the condition of an `if`, the scrutinee or a guard of a
-/// `match`, or the initialiser of a `let ... else`.
+/// `binding`: the condition of an `if`, the expression a `match` picks
+/// its arm by (see [`match_decider`]) or one of its guards, or the
+/// initialiser of a `let ... else`.
 ///
 /// Closure bodies are walked as well, since a branch written inside one
 /// is still this body choosing on its own parameter. A body that only
@@ -516,8 +515,10 @@ fn branches_on<'tcx>(cx: &LateContext<'tcx>, body: &'tcx hir::Body<'tcx>, bindin
             }
             match expr.kind {
                 ExprKind::If(condition, ..) => self.decide(condition),
-                ExprKind::Match(scrutinee, arms, _) => {
-                    self.decide(scrutinee);
+                ExprKind::Match(scrutinee, arms, source) => {
+                    if let Some(decider) = match_decider(scrutinee, source) {
+                        self.decide(decider);
+                    }
                     for guard in arms.iter().filter_map(|arm| arm.guard) {
                         self.decide(guard);
                     }
@@ -554,6 +555,32 @@ fn branches_on<'tcx>(cx: &LateContext<'tcx>, body: &'tcx hir::Body<'tcx>, bindin
     };
     find.visit_body(body);
     find.found
+}
+
+/// The expression a `match` picks its arm by, if any.
+///
+/// For a `match` the author wrote, that is the scrutinee. For one that
+/// `?`, `.await` or a `for` loop lowers to, it is the origin of the
+/// operand the author wrote: the operand itself, or the receiver a
+/// chain of method calls on it starts from, as long as that origin is
+/// a path. So `key?` and `key.as_ref()?` pick by `key`, while
+/// `checked(flag)?` picks by what `checked` returns, which is not
+/// `flag`.
+fn match_decider<'tcx>(
+    scrutinee: &'tcx Expr<'tcx>,
+    source: hir::MatchSource,
+) -> Option<&'tcx Expr<'tcx>> {
+    if is_author_written_match(source) {
+        return Some(scrutinee);
+    }
+    let ExprKind::Call(_, [operand]) = scrutinee.kind else {
+        return None;
+    };
+    let mut origin = operand;
+    while let ExprKind::MethodCall(_, receiver, ..) = origin.kind {
+        origin = receiver;
+    }
+    matches!(origin.kind, ExprKind::Path(_)).then_some(origin)
 }
 
 /// Whether `qpath`, resolved at `hir_id`, names `item`'s constructor.
