@@ -54,21 +54,14 @@ declare_tool_lint! {
     ///   passes on, or stores, or hands to a method that branches on
     ///   it. An `if` condition, a `match` scrutinee or guard, and a
     ///   `let ... else` initialiser each count as a branch wherever
-    ///   they name the parameter, a call's argument included, and a
-    ///   closure the body writes or a macro it invokes counts as the
-    ///   body. A binding the body copies the parameter into stands in
-    ///   for it; a binding it computes from the parameter does not, so
-    ///   `match checked(flag)` counts as a branch on `flag` where
-    ///   `let result = checked(flag);` followed by `match result` does
-    ///   not.
-    /// - A parameter that only reaches a `?`, an `.await` or a `for`
-    ///   loop through a call it is an argument of, as in
-    ///   `checked(flag)?`. Each of those counts as a branch on the
-    ///   value it is applied to: the parameter itself, a binding that
-    ///   stands in for it, or the receiver a chain of method calls
-    ///   starts from, so `key?` and `key.as_ref()?` both count as a
-    ///   branch on `key`. A branch written inside the expression they
-    ///   apply to still counts.
+    ///   they name the parameter, a call's argument included. A `?`,
+    ///   an `.await` or a `for` loop counts as a branch when applied
+    ///   to the parameter or to a method called on it, as in `key?` or
+    ///   `key.as_ref()?`, and not when applied to a call the parameter
+    ///   is passed to, as in `checked(flag)?`. A closure the body
+    ///   writes or a macro it invokes counts as the body. A binding the
+    ///   body copies the parameter into stands in for it; a binding it
+    ///   computes from the parameter does not.
     /// - An argument that is none of those forms and names no `const`
     ///   holding one. A `const` another crate declares does not count,
     ///   and nor does an expression computed from a `const`.
@@ -490,9 +483,9 @@ fn is_bool_or_option(cx: &LateContext<'_>, ty: ty::Ty<'_>) -> bool {
 }
 
 /// Whether `body` picks between two flows on the parameter bound at
-/// `binding`: the condition of an `if`, what a `match` chooses on (which
-/// [`match_decider`] reads) or one of its guards, or the initialiser of a
-/// `let ... else`.
+/// `binding`: the condition of an `if`, the expression a `match` picks
+/// its arm by (see [`match_decider`]) or one of its guards, or the
+/// initialiser of a `let ... else`.
 ///
 /// Closure bodies are walked as well, since a branch written inside one
 /// is still this body choosing on its own parameter. A body that only
@@ -571,20 +564,15 @@ fn branches_on<'tcx>(cx: &LateContext<'tcx>, body: &'tcx hir::Body<'tcx>, bindin
     find.found
 }
 
-/// What a `match` chooses its arm on, or `None` where that is a value
-/// no binding holds.
+/// The expression a `match` picks its arm by, if any.
 ///
-/// A `match` the author wrote chooses on its whole scrutinee. The
-/// scrutinee of one that `?`, `.await` or a `for` loop lowers to is a
-/// lang-item call the lowering wrote, wrapping the operand the author
-/// wrote, so that operand is what it chooses on. The operand decides
-/// only through the value it starts from: a binding, or the receiver a
-/// chain of method calls starts from, so that `key?`, `key.as_ref()?`
-/// and `for value in key.iter()` each choose on `key`. An operand that
-/// starts from anything else, such as a call the parameter is an
-/// argument of, chooses on what that call returns, a value the rule no
-/// more follows than it follows `let result = checked(flag);`. The walk
-/// still enters the operand, so a branch written inside it is found.
+/// For a `match` the author wrote, that is the scrutinee. For one that
+/// `?`, `.await` or a `for` loop lowers to, it is the origin of the
+/// operand the author wrote: the operand itself, or the receiver a
+/// chain of method calls on it starts from, as long as that origin is
+/// a path. So `key?` and `key.as_ref()?` pick by `key`, while
+/// `checked(flag)?` picks by what `checked` returns, which is not
+/// `flag`.
 fn match_decider<'tcx>(
     scrutinee: &'tcx Expr<'tcx>,
     source: hir::MatchSource,

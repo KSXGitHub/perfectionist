@@ -454,8 +454,8 @@ fn bumps() -> Option<u32> {
     bumped(None).or(bumped(Some(1)))
 }
 
-// Bad: a chain of method calls `?` applies to starts from the
-// parameter, so the variant `?` picks on is the parameter's own.
+// Bad: the chain of method calls `?` is applied to starts from the
+// parameter, so the variant `?` picks by is the parameter's own.
 fn bumped_ref(key: Option<u32>) -> Option<u32> {
     let value = key.as_ref()?;
     Some(value + 1)
@@ -471,7 +471,7 @@ impl Machine {
     }
 }
 
-// Not flagged: the method call `?` applies to starts from the machine,
+// Not flagged: the method call `?` is applied to starts from the machine,
 // and the parameter is only an argument of it, so splitting this
 // function would leave the two halves identical.
 fn tried_method(machine: &Machine, flag: bool) -> Result<u32, ()> {
@@ -498,8 +498,8 @@ fn drains(total: u32) -> u32 {
     drained(total, None) + drained(total, Some(1))
 }
 
-// Bad: the call `?` wraps holds an `if` on the parameter, which is a
-// branch the body writes, wherever it sits.
+// Bad: the call `?` is applied to holds an `if` on the parameter, which
+// is a branch the body writes, wherever it sits.
 fn tried_inner(flag: bool, strict: bool) -> Result<u32, ()> {
     let value = checked(if strict { flag } else { true })?;
     Ok(value)
