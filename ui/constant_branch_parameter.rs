@@ -395,4 +395,147 @@ fn caps(key: u32, limits: &Limits) -> u32 {
     capped(key, (limits.cap)(key)) + capped(key, (limits.cap)(key))
 }
 
+fn checked(flag: bool) -> Result<u32, ()> {
+    if flag { Ok(1) } else { Err(()) }
+}
+
+async fn fetch(flag: bool) -> u32 {
+    u32::from(flag)
+}
+
+fn entries(flag: bool) -> Vec<u32> {
+    vec![u32::from(flag)]
+}
+
+// Not flagged: `?` lowers to a `match` on what the call returns, and
+// the parameter is only an argument of that call, so splitting this
+// function would leave the two halves identical.
+fn tried(flag: bool) -> Result<u32, ()> {
+    let value = checked(flag)?;
+    Ok(value + 1)
+}
+
+fn tries() -> Result<u32, ()> {
+    Ok(tried(true)? + tried(false)?)
+}
+
+// Not flagged: `.await` lowers to a `match` on the future the call
+// returns, and the parameter is only an argument of that call.
+async fn awaited(flag: bool) -> u32 {
+    fetch(flag).await + 1
+}
+
+async fn awaits() -> u32 {
+    awaited(true).await + awaited(false).await
+}
+
+// Not flagged: a `for` loop lowers to a `match` on the iterator the
+// call returns, and the parameter is only an argument of that call.
+fn looped(flag: bool) -> u32 {
+    let mut sum = 0;
+    for entry in entries(flag) {
+        sum += entry;
+    }
+    sum
+}
+
+fn loops() -> u32 {
+    looped(true) + looped(false)
+}
+
+// Bad: `?` applied to the parameter itself picks the early return from
+// the parameter's own variant, which is a branch on it.
+fn bumped(key: Option<u32>) -> Option<u32> {
+    let value = key?;
+    Some(value + 1)
+}
+
+fn bumps() -> Option<u32> {
+    bumped(None).or(bumped(Some(1)))
+}
+
+// Bad: a chain of method calls `?` applies to starts from the
+// parameter, so the variant `?` picks on is the parameter's own.
+fn bumped_ref(key: Option<u32>) -> Option<u32> {
+    let value = key.as_ref()?;
+    Some(value + 1)
+}
+
+fn bumps_ref() -> Option<u32> {
+    bumped_ref(None).or(bumped_ref(Some(1)))
+}
+
+impl Machine {
+    fn checked(&self, flag: bool) -> Result<u32, ()> {
+        if flag { Ok(self.state) } else { Err(()) }
+    }
+}
+
+// Not flagged: the method call `?` applies to starts from the machine,
+// and the parameter is only an argument of it, so splitting this
+// function would leave the two halves identical.
+fn tried_method(machine: &Machine, flag: bool) -> Result<u32, ()> {
+    let value = machine.checked(flag)?;
+    Ok(value + 1)
+}
+
+fn tries_method(machine: &Machine) -> Result<u32, ()> {
+    Ok(tried_method(machine, true)? + tried_method(machine, false)?)
+}
+
+// Bad: a `for` loop over an `Option` parameter runs its body once or
+// not at all, picked by the parameter's own variant.
+#[expect(for_loops_over_fallibles, reason = "the loop is the shape under test")]
+fn drained(total: u32, extra: Option<u32>) -> u32 {
+    let mut sum = total;
+    for value in extra {
+        sum += value;
+    }
+    sum
+}
+
+fn drains(total: u32) -> u32 {
+    drained(total, None) + drained(total, Some(1))
+}
+
+// Bad: the call `?` wraps holds an `if` on the parameter, which is a
+// branch the body writes, wherever it sits.
+fn tried_inner(flag: bool, strict: bool) -> Result<u32, ()> {
+    let value = checked(if strict { flag } else { true })?;
+    Ok(value)
+}
+
+fn tries_inner(flag: bool) -> Result<u32, ()> {
+    Ok(tried_inner(flag, true)? + tried_inner(flag, false)?)
+}
+
+// Bad: a `match` the author writes on a call reads the parameter
+// wherever its scrutinee names it, a call's argument included.
+fn matched_inline(flag: bool) -> u32 {
+    match checked(flag) {
+        Ok(value) => value,
+        Err(()) => 0,
+    }
+}
+
+fn matches_inline() -> u32 {
+    matched_inline(true) + matched_inline(false)
+}
+
+// Not flagged: binding what the call returns before matching on it
+// leaves a binding computed from the parameter, which the rule does not
+// follow. The program is the one `matched_inline` holds, so this is one
+// the rule misses.
+fn matched_bound(flag: bool) -> u32 {
+    let result = checked(flag);
+    match result {
+        Ok(value) => value,
+        Err(()) => 0,
+    }
+}
+
+fn matches_bound() -> u32 {
+    matched_bound(true) + matched_bound(false)
+}
+
 fn main() {}

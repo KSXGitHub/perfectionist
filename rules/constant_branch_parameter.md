@@ -43,10 +43,22 @@ the rule says nothing about:
 - A parameter no branch in the body reads: one the body only
   passes on, or stores, or hands to a method that branches on
   it. An `if` condition, a `match` scrutinee or guard, and a
-  `let ... else` initialiser each count as a branch, and a
+  `let ... else` initialiser each count as a branch wherever
+  they name the parameter, a call's argument included, and a
   closure the body writes or a macro it invokes counts as the
   body. A binding the body copies the parameter into stands in
-  for it; a binding it computes from the parameter does not.
+  for it; a binding it computes from the parameter does not, so
+  `match checked(flag)` counts as a branch on `flag` where
+  `let result = checked(flag);` followed by `match result` does
+  not.
+- A parameter that only reaches a `?`, an `.await` or a `for`
+  loop through a call it is an argument of, as in
+  `checked(flag)?`. Each of those counts as a branch on the
+  value it is applied to: the parameter itself, a binding that
+  stands in for it, or the receiver a chain of method calls
+  starts from, so `key?` and `key.as_ref()?` both count as a
+  branch on `key`. A branch written inside the expression they
+  apply to still counts.
 - An argument that is none of those forms and names no `const`
   holding one. A `const` another crate declares does not count,
   and nor does an expression computed from a `const`.

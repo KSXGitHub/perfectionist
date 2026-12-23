@@ -154,4 +154,49 @@ LL | fn staged(items: &[u32], verbose: bool) -> u32 {
    = help: either give each case its own function, sharing only code that does not read the parameter
    = help: or let the parameter carry data the body uses rather than a branch it picks
 
+warning: parameter `key` of `bumped` is only ever passed a constant: `None`, `Some(..)`
+  --> $DIR/constant_branch_parameter.rs:LL:CC
+   |
+LL | fn bumped(key: Option<u32>) -> Option<u32> {
+   |           ^^^^^^^^^^^^^^^^
+   |
+   = help: either give each case its own function, sharing only code that does not read the parameter
+   = help: or let the parameter carry data the body uses rather than a branch it picks
+
+warning: parameter `key` of `bumped_ref` is only ever passed a constant: `None`, `Some(..)`
+  --> $DIR/constant_branch_parameter.rs:LL:CC
+   |
+LL | fn bumped_ref(key: Option<u32>) -> Option<u32> {
+   |               ^^^^^^^^^^^^^^^^
+   |
+   = help: either give each case its own function, sharing only code that does not read the parameter
+   = help: or let the parameter carry data the body uses rather than a branch it picks
+
+warning: parameter `extra` of `drained` is only ever passed a constant: `None`, `Some(..)`
+  --> $DIR/constant_branch_parameter.rs:LL:CC
+   |
+LL | fn drained(total: u32, extra: Option<u32>) -> u32 {
+   |                        ^^^^^^^^^^^^^^^^^^
+   |
+   = help: either give each case its own function, sharing only code that does not read the parameter
+   = help: or let the parameter carry data the body uses rather than a branch it picks
+
+warning: parameter `strict` of `tried_inner` is only ever passed a constant: `true`, `false`
+  --> $DIR/constant_branch_parameter.rs:LL:CC
+   |
+LL | fn tried_inner(flag: bool, strict: bool) -> Result<u32, ()> {
+   |                            ^^^^^^^^^^^^
+   |
+   = help: either give each case its own function, sharing only code that does not read the parameter
+   = help: or let the parameter carry data the body uses rather than a branch it picks
+
+warning: parameter `flag` of `matched_inline` is only ever passed a constant: `true`, `false`
+  --> $DIR/constant_branch_parameter.rs:LL:CC
+   |
+LL | fn matched_inline(flag: bool) -> u32 {
+   |                   ^^^^^^^^^^
+   |
+   = help: either give each case its own function, sharing only code that does not read the parameter
+   = help: or let the parameter carry data the body uses rather than a branch it picks
+
 warning: N warnings emitted

@@ -1,5 +1,5 @@
 use crate::binding_uses::names;
-use crate::common::DefaultState;
+use crate::common::{DefaultState, is_author_written_match};
 use crate::rule_index::{Register, rule};
 use crate::test_code::item_in_test_code;
 use clippy_utils::diagnostics::span_lint_hir_and_then;
@@ -53,10 +53,22 @@ declare_tool_lint! {
     /// - A parameter no branch in the body reads: one the body only
     ///   passes on, or stores, or hands to a method that branches on
     ///   it. An `if` condition, a `match` scrutinee or guard, and a
-    ///   `let ... else` initialiser each count as a branch, and a
+    ///   `let ... else` initialiser each count as a branch wherever
+    ///   they name the parameter, a call's argument included, and a
     ///   closure the body writes or a macro it invokes counts as the
     ///   body. A binding the body copies the parameter into stands in
-    ///   for it; a binding it computes from the parameter does not.
+    ///   for it; a binding it computes from the parameter does not, so
+    ///   `match checked(flag)` counts as a branch on `flag` where
+    ///   `let result = checked(flag);` followed by `match result` does
+    ///   not.
+    /// - A parameter that only reaches a `?`, an `.await` or a `for`
+    ///   loop through a call it is an argument of, as in
+    ///   `checked(flag)?`. Each of those counts as a branch on the
+    ///   value it is applied to: the parameter itself, a binding that
+    ///   stands in for it, or the receiver a chain of method calls
+    ///   starts from, so `key?` and `key.as_ref()?` both count as a
+    ///   branch on `key`. A branch written inside the expression they
+    ///   apply to still counts.
     /// - An argument that is none of those forms and names no `const`
     ///   holding one. A `const` another crate declares does not count,
     ///   and nor does an expression computed from a `const`.
@@ -478,8 +490,9 @@ fn is_bool_or_option(cx: &LateContext<'_>, ty: ty::Ty<'_>) -> bool {
 }
 
 /// Whether `body` picks between two flows on the parameter bound at
-/// `binding`: the condition of an `if`, the scrutinee or a guard of a
-/// `match`, or the initialiser of a `let ... else`.
+/// `binding`: the condition of an `if`, what a `match` chooses on (which
+/// [`match_decider`] reads) or one of its guards, or the initialiser of a
+/// `let ... else`.
 ///
 /// Closure bodies are walked as well, since a branch written inside one
 /// is still this body choosing on its own parameter. A body that only
@@ -516,8 +529,10 @@ fn branches_on<'tcx>(cx: &LateContext<'tcx>, body: &'tcx hir::Body<'tcx>, bindin
             }
             match expr.kind {
                 ExprKind::If(condition, ..) => self.decide(condition),
-                ExprKind::Match(scrutinee, arms, _) => {
-                    self.decide(scrutinee);
+                ExprKind::Match(scrutinee, arms, source) => {
+                    if let Some(decider) = match_decider(scrutinee, source) {
+                        self.decide(decider);
+                    }
                     for guard in arms.iter().filter_map(|arm| arm.guard) {
                         self.decide(guard);
                     }
@@ -554,6 +569,37 @@ fn branches_on<'tcx>(cx: &LateContext<'tcx>, body: &'tcx hir::Body<'tcx>, bindin
     };
     find.visit_body(body);
     find.found
+}
+
+/// What a `match` chooses its arm on, or `None` where that is a value
+/// no binding holds.
+///
+/// A `match` the author wrote chooses on its whole scrutinee. The
+/// scrutinee of one that `?`, `.await` or a `for` loop lowers to is a
+/// lang-item call the lowering wrote, wrapping the operand the author
+/// wrote, so that operand is what it chooses on. The operand decides
+/// only through the value it starts from: a binding, or the receiver a
+/// chain of method calls starts from, so that `key?`, `key.as_ref()?`
+/// and `for value in key.iter()` each choose on `key`. An operand that
+/// starts from anything else, such as a call the parameter is an
+/// argument of, chooses on what that call returns, a value the rule no
+/// more follows than it follows `let result = checked(flag);`. The walk
+/// still enters the operand, so a branch written inside it is found.
+fn match_decider<'tcx>(
+    scrutinee: &'tcx Expr<'tcx>,
+    source: hir::MatchSource,
+) -> Option<&'tcx Expr<'tcx>> {
+    if is_author_written_match(source) {
+        return Some(scrutinee);
+    }
+    let ExprKind::Call(_, [operand]) = scrutinee.kind else {
+        return None;
+    };
+    let mut origin = operand;
+    while let ExprKind::MethodCall(_, receiver, ..) = origin.kind {
+        origin = receiver;
+    }
+    matches!(origin.kind, ExprKind::Path(_)).then_some(origin)
 }
 
 /// Whether `qpath`, resolved at `hir_id`, names `item`'s constructor.
