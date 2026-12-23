@@ -42,16 +42,12 @@ the rule says nothing about:
 - A parameter the signature leaves unnamed, written `_`.
 - A parameter no branch in the body reads: one the body only
   passes on, or stores, or hands to a method that branches on
-  it. An `if` condition, a `match` scrutinee or guard, and a
-  `let ... else` initialiser each count as a branch wherever
-  they name the parameter, a call's argument included. A `?`,
-  an `.await` or a `for` loop counts as a branch when applied
-  to the parameter or to a method called on it, as in `key?` or
-  `key.as_ref()?`, and not when applied to a call the parameter
-  is passed to, as in `checked(flag)?`. A closure the body
-  writes or a macro it invokes counts as the body. A binding the
-  body copies the parameter into stands in for it; a binding it
-  computes from the parameter does not.
+  it. An `if` condition, a `match` scrutinee or guard, a
+  `let ... else` initialiser, and a `?` or a `for` loop on the
+  parameter each count as a branch, and a closure the body
+  writes or a macro it invokes counts as the body. A binding
+  the body copies the parameter into stands in for it; a
+  binding it computes from the parameter does not.
 - An argument that is none of those forms and names no `const`
   holding one. A `const` another crate declares does not count,
   and nor does an expression computed from a `const`.
